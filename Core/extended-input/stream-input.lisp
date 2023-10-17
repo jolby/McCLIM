@@ -43,18 +43,18 @@
    ;; suitable because it is not clear when it should be emptied.
    (input-buffer :initarg :input-buffer :accessor stream-input-buffer))
   (:default-initargs
-   :input-buffer (or *input-buffer* (make-instance 'concurrent-event-queue))))
+   :input-buffer (or *input-buffer* (make-instance 'concurrent-queue))))
 
 (defgeneric stream-append-gesture (stream gesture)
   (:method ((stream input-stream-kernel) gesture)
     (check-type gesture input-gesture-object)
-    (event-queue-append (stream-input-buffer stream) gesture)))
+    (queue-append (stream-input-buffer stream) gesture)))
 
 ;;; This function is like (a fictional) PEEK-NO-HANG but only locally in the
 ;;; buffer, i.e it does not trigger wait on the event queue.
 (defgeneric stream-gesture-available-p (stream)
   (:method ((stream input-stream-kernel))
-    (event-queue-peek (stream-input-buffer stream))))
+    (queue-peek (stream-input-buffer stream))))
 
 ;;; Default input-stream-kernel methods.
 
@@ -120,7 +120,7 @@
             (stream-input-wait stream :timeout timeout
                                       :input-wait-test input-wait-test)
           (if available
-              (process-gesture (event-queue-read input-buffer))
+              (process-gesture (queue-read input-buffer))
               ;; STREAM-READ-GESTURE specialized on the string input stream
               ;; may return (values nil :eof) (see "XXX Evil hack" below),
               ;; however that should not happen for INPUT-STREAM-KERNEL,
@@ -144,13 +144,13 @@
 
 (defmethod stream-unread-gesture ((stream input-stream-kernel) gesture)
   (check-type gesture input-gesture-object)
-  (event-queue-prepend (stream-input-buffer stream) gesture)
+  (queue-prepend (stream-input-buffer stream) gesture)
   nil)
 
 (defmethod stream-clear-input ((stream input-stream-kernel))
   (let ((queue (stream-input-buffer stream)))
-    (setf (event-queue-head queue) nil
-          (event-queue-tail queue) nil)))
+    (setf (queue-head queue) nil
+          (queue-tail queue) nil)))
 
 ;;; Trampolines for stream-read-gesture and stream-unread-gesture.
 (defun read-gesture (&key (stream *standard-input*) timeout peek-p
@@ -245,7 +245,7 @@
         with result = (make-array 1 :element-type 'character
                                     :adjustable t
                                     :fill-pointer 0)
-        for char = (event-queue-read-no-hang input-buffer)
+        for char = (queue-read-no-hang input-buffer)
         do (cond ((null char)
                   (return (values result nil)))
                  ((char= #\Newline char)
@@ -416,7 +416,7 @@ keys read."))
         with result = (make-array 1 :element-type 'character
                                     :adjustable t
                                     :fill-pointer 0)
-        for char = (event-queue-read-no-hang input-buffer)
+        for char = (queue-read-no-hang input-buffer)
         do (cond ((null char)
                   (return (values result nil)))
                  ((not (characterp char))

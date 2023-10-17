@@ -128,8 +128,8 @@
           (find-pane-for-frame fm frame))
     (generate-panes fm frame)
     (setf (slot-value frame 'state) :disabled)
-    (when (typep event-queue 'event-queue)
-      (setf (event-queue-port event-queue) (port fm)))
+    (when (typep event-queue 'queue)
+      (setf (queue-port event-queue) (port fm)))
     frame))
 
 (defmethod disown-frame
@@ -139,7 +139,7 @@
               (calling-frame (frame-calling-frame frame))
               (calling-queue (frame-event-queue calling-frame))
               (another-queue-p (not (eql calling-queue event-queue))))
-    (setf (event-queue-port event-queue) nil))
+    (setf (queue-port event-queue) nil))
   (let ((tpl-sheet (frame-top-level-sheet frame)))
     (sheet-disown-child (sheet-parent tpl-sheet) tpl-sheet))
   (setf (frame-panes frame) nil)

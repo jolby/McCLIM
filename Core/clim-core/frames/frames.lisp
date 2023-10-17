@@ -166,7 +166,7 @@
                     panes in the frame.")
    (input-buffer
     :initarg :frame-input-buffer
-    :initform (make-instance 'concurrent-event-queue :port nil)
+    :initform (make-instance 'concurrent-queue :port nil)
     :accessor frame-input-buffer
     :documentation "The input buffer queue that, by default, will be shared by
                     all input streams in the frame.")
@@ -190,7 +190,7 @@
     :initform nil
     :accessor frame-reading-command-p)
    (command-queue
-    :initform (make-instance 'concurrent-event-queue :port nil)
+    :initform (make-instance 'concurrent-queue :port nil)
     :reader frame-command-queue)
    (documentation-state
     :accessor frame-documentation-state
@@ -248,8 +248,8 @@
       (return-from initialize-instance))
     (setf (frame-event-queue obj)
           (if *multiprocessing-p*
-              (make-instance 'concurrent-event-queue)
-              (make-instance 'simple-event-queue)))))
+              (make-instance 'concurrent-queue)
+              (make-instance 'simple-queue)))))
 
 (defmethod shared-initialize :after
     ((obj standard-application-frame) slot-names
@@ -580,7 +580,7 @@
 (defmethod read-frame-command :around
     ((frame application-frame) &key (stream *standard-input*))
   (declare (ignore stream))
-  (or (event-queue-read-no-hang (frame-command-queue frame))
+  (or (queue-read-no-hang (frame-command-queue frame))
       (letf (((frame-reading-command-p frame) t))
         (call-next-method))))
 
@@ -621,7 +621,7 @@
     ;; In both cases executing the command is not immedietely possible, so we
     ;; enqueue the command for EXECUTE-FRAME-COMMAND to pick it up during the
     ;; next iteration. -- jd 2020-12-09
-    (event-queue-append (frame-command-queue frame) command)))
+    (queue-append (frame-command-queue frame) command)))
 
 (defmethod execute-frame-command ((frame standard-application-frame) command)
   (check-type command cons)
@@ -638,19 +638,18 @@
             (execute-frame-command frame command))))
       (let* ((sheet (frame-top-level-sheet frame))
              (queue (sheet-event-queue sheet)))
-        (event-queue-append queue (make-instance 'execute-command-event
-                                                 :sheet sheet
-                                                 :frame frame
-                                                 :command command)))))
+        (queue-append queue (make-instance 'execute-command-event
+                                           :sheet sheet
+                                           :frame frame
+                                           :command command)))))
 
 (defun schedule-command (frame command delay)
   (let* ((sheet (frame-top-level-sheet frame))
-         (queue (sheet-event-queue sheet))
          (event (make-instance 'execute-command-event
                                :sheet sheet
                                :frame frame
                                :command command)))
-    (schedule-event-queue queue event delay)))
+    (schedule-event sheet event delay)))
 
 (defmethod execute-frame-command ((frame application-frame) command)
   (check-type command cons)
@@ -859,7 +858,7 @@ frames and will not have focus.
   "An simple event loop for applications that want all events to be handled by
  handle-event methods"
   (let ((queue (frame-event-queue frame)))
-    (loop for event = (event-queue-read queue)
+    (loop for event = (queue-read queue)
        ;; EVENT-QUEUE-READ in single-process mode calls PROCESS-NEXT-EVENT itself.
        do (handle-event (event-sheet event) event))))
 

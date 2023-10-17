@@ -15,50 +15,43 @@
 ;;; STANDARD-SHEET-INPUT-MIXIN
 
 (defclass standard-sheet-input-mixin ()
-  ((queue :initform (if *multiprocessing-p*
-                        (make-instance 'concurrent-event-queue)
-                        (make-instance 'simple-event-queue))
-          :reader sheet-event-queue
-          :initarg :event-queue)))
+  ((event-queue :initform (if *multiprocessing-p*
+                              (make-instance 'concurrent-queue)
+                              (make-instance 'simple-queue))
+                :reader sheet-event-queue
+                :initarg :event-queue)))
 
 (defmethod dispatch-event ((sheet standard-sheet-input-mixin) event)
   (queue-event sheet event))
 
 (defmethod queue-event ((sheet standard-sheet-input-mixin) event)
-  (with-slots (queue) sheet
-    (event-queue-append queue event)))
+  (queue-append (sheet-event-queue sheet) event))
 
 (defmethod schedule-event ((sheet standard-sheet-input-mixin) event delay)
-  (with-slots (queue) sheet
-    (schedule-event-queue queue event delay)))
+  (queue-schedule (sheet-event-queue sheet) event delay))
 
 (defmethod handle-event ((sheet standard-sheet-input-mixin) event)
-  ;; Standard practice is to ignore events
+  ;; Standard practice is to ignore events.
   (declare (ignore sheet event))
   (when (next-method-p)
     (call-next-method)))
 
 (defmethod event-read ((sheet standard-sheet-input-mixin))
-  (with-slots (queue) sheet
-    (event-queue-read queue)))
+  (queue-read (sheet-event-queue sheet)))
 
 (defmethod event-read-no-hang ((sheet standard-sheet-input-mixin))
-  (with-slots (queue) sheet
-    (event-queue-read-no-hang queue)))
+  (queue-read-no-hang (sheet-event-queue sheet)))
 
 (defmethod event-peek ((sheet standard-sheet-input-mixin) &optional event-type)
-  (with-slots (queue) sheet
-    (if event-type
-        (event-queue-peek-if (lambda (x) (typep x event-type)) queue)
-        (event-queue-peek queue))))
+  (if event-type
+      (queue-peek-if (lambda (x) (typep x event-type)) (sheet-event-queue sheet))
+      (queue-peek (sheet-event-queue sheet))))
 
 (defmethod event-unread ((sheet standard-sheet-input-mixin) event)
-  (with-slots (queue) sheet
-    (event-queue-prepend queue event)))
+  (queue-prepend (sheet-event-queue sheet) event))
 
 (defmethod event-listen ((sheet standard-sheet-input-mixin))
-  (with-slots (queue) sheet
-    (event-queue-listen queue)))
+  (queue-listen (sheet-event-queue sheet)))
 
 (defclass no-event-queue-mixin ()
   ())
@@ -157,8 +150,7 @@
 
 (defmethod event-read-with-timeout ((sheet standard-sheet-input-mixin)
                                     &key (timeout nil) (wait-function nil))
-  (with-slots (queue) sheet
-    (event-queue-read-with-timeout queue timeout wait-function)))
+  (queue-read-or-wait (sheet-event-queue sheet) timeout wait-function))
 
 (defmethod event-read-with-timeout ((sheet sheet-mute-input-mixin)
                                     &key (timeout nil) (wait-function nil))
@@ -172,8 +164,7 @@
 
 (defmethod event-listen-or-wait ((sheet standard-sheet-input-mixin)
                                  &key (timeout nil) (wait-function nil))
-  (with-slots (queue) sheet
-    (event-queue-listen-or-wait queue :timeout timeout :wait-function wait-function)))
+  (queue-listen-or-wait (sheet-event-queue sheet) timeout wait-function))
 
 (defmethod event-listen-or-wait ((sheet sheet-mute-input-mixin)
                                  &key (timeout nil) (wait-function nil))

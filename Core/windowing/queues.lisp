@@ -9,12 +9,27 @@
 ;;;
 ;;; ---------------------------------------------------------------------------
 ;;;
-;;; The implementation for event and repaint queues. The protocol is the same,
-;;; with a difference that the repaint queue specializes regions and the event
-;;; queue specializes events.
+;;; The implementation of FIFO queues. There are special provisions for
+;;; compressing events, but the queue may handle arbitrary items.
 ;;;
 ;;; SIMPLE-QUEUE is not thread-safe and works with immediate i/o mixins.
 ;;; CONCURRENT-QUEUE is thread-safe and works with standard  i/o mixins.
+;;;
+;;; The interface:
+;;;
+;;; - (queue-schedule queue item seconds) - the item is appended with delay
+;;; - (queue-append   queue item) - the item is appended  immedietely (back)
+;;; - (queue-prepend  queue item) - the item is prepended immedietely (front)
+;;;
+;;; - (queue-peek queue)
+;;; - (queue-peek-if fun queue)
+;;;
+;;; - (queue-listen queue)
+;;; - (queue-listen-or-wait queue timeout wait-function)
+;;;
+;;; - (queue-read queue)
+;;; - (queue-read-no-hang queue)
+;;; - (queue-read-or-wait queue timeout wait-function)
 
 (in-package "CLIM-INTERNALS")
 
@@ -32,7 +47,7 @@
                   :accessor event-schedule-time
                   :documentation "The next time an event should be scheduled.")
    (schedule :initform nil
-             :accessor event-queue-schedule
+             :accessor schedule-queue
              :documentation "Time ordered queue of events to schedule."))
   (:documentation "Experimental timer event extension."))
 
@@ -54,14 +69,14 @@
   (:method ((queue schedule-mixin))
     (when-let* ((schedule-time (event-schedule-time queue))
                 (execute-p (>= (now) schedule-time))
-                (entry (pop (event-queue-schedule queue))))
+                (entry (pop (schedule-queue queue))))
       (setf (event-schedule-time queue)
-            (if-let ((next-entry (first (event-queue-schedule queue))))
+            (if-let ((next-entry (first (schedule-queue queue))))
               (schedule-entry-time next-entry)
               nil))
-      (event-queue-append queue (schedule-entry-event entry)))))
+      (queue-append queue (schedule-entry-event entry)))))
 
-(defmethod schedule-event-queue ((queue schedule-mixin) event delay)
+(defmethod queue-schedule ((queue schedule-mixin) event delay)
   (with-slots (schedule) queue
     (let* ((alarm (+ (now) delay))
            (entry (make-schedule-entry alarm event)))
@@ -80,16 +95,16 @@
                    (setf (cdr previous) (list* entry (cdr previous))))))))))
 
 
-(defclass simple-event-queue (event-queue schedule-mixin)
+(defclass simple-queue (queue schedule-mixin)
   ((head :initform nil
-         :accessor event-queue-head
+         :accessor queue-head
          :documentation "Head pointer of event queue.")
    (tail :initform nil
-         :accessor event-queue-tail
+         :accessor queue-tail
          :documentation "Tail pointer of event queue.")
    (port :initform nil
          :initarg  :port
-         :accessor event-queue-port
+         :accessor queue-port
          :documentation "The port which will be generating events for the queue."))
   (:documentation "Event queue which works under assumption that there are no
 concurrent threads. Most notably it calls process-next-event by itself. Doesn't
@@ -97,23 +112,23 @@ use condition-variables nor locks."))
 
 ;;; We want to force port output just in case we wait for an event yet to be
 ;;; performed by a user (which may be prompted on a screen). -- jd 2018-12-26
-(defun do-port-force-output (port-event-queue)
-  (when-let ((port (event-queue-port port-event-queue)))
+(defun do-port-force-output (port-queue)
+  (when-let ((port (queue-port port-queue)))
     (port-force-output port)))
 
-(defun %event-queue-read (queue)
-  (let ((res (pop (event-queue-head queue))))
-    (when (null (event-queue-head queue))
-      (setf (event-queue-tail queue) nil))
+(defun %queue-read (queue)
+  (let ((res (pop (queue-head queue))))
+    (when (null (queue-head queue))
+      (setf (queue-tail queue) nil))
     res))
 
-(defmethod event-queue-read ((queue simple-event-queue))
+(defmethod queue-read ((queue simple-queue))
   (do-port-force-output queue)
   (check-schedule queue)
-  (process-next-event (event-queue-port queue) :timeout 0)
+  (process-next-event (queue-port queue) :timeout 0)
   (loop
-     with port = (event-queue-port queue)
-     as result = (%event-queue-read queue)
+     with port = (queue-port queue)
+     as result = (%queue-read queue)
      if result do (return result)
      else do
        (if-let ((decay (compute-decay nil (event-schedule-time queue))))
@@ -121,34 +136,33 @@ use condition-variables nor locks."))
          (process-next-event port))
        (check-schedule queue)))
 
-(defmethod event-queue-read-no-hang ((queue simple-event-queue))
+(defmethod queue-read-no-hang ((queue simple-queue))
   (do-port-force-output queue)
   (check-schedule queue)
-  (process-next-event (event-queue-port queue) :timeout 0)
-  (%event-queue-read queue))
+  (process-next-event (queue-port queue) :timeout 0)
+  (%queue-read queue))
 
-(defmethod event-queue-read-with-timeout ((queue simple-event-queue) timeout wait-function)
+(defmethod queue-read-or-wait ((queue simple-queue) timeout wait-function)
   (do-port-force-output queue)
   ;; Preemptive check (timeout may be past due or wait-function may
   ;; already return true). -- jd 2020-01-22
   (check-schedule queue)
-  (let ((port (event-queue-port queue)))
+  (let ((port (queue-port queue)))
     (multiple-value-bind (available reason)
-        (process-next-event port :timeout 0
-                                 :wait-function wait-function)
+        (process-next-event port :timeout 0 :wait-function wait-function)
       (declare (ignore available))
       (cond ((eq reason :wait-function)
-             (return-from event-queue-read-with-timeout
+             (return-from queue-read-or-wait
                (values nil :wait-function)))
-            ((event-queue-head queue)
-             (return-from event-queue-read-with-timeout
-               (%event-queue-read queue)))))
+            ((queue-head queue)
+             (return-from queue-read-or-wait
+               (%queue-read queue)))))
     (loop
       with timeout-time = (and timeout (+ timeout (now)))
       do (cond ((maybe-funcall wait-function)
                 (return (values nil :wait-function)))
-               ((event-queue-head queue)
-                (return (%event-queue-read queue)))
+               ((queue-head queue)
+                (return (%queue-read queue)))
                ((and timeout-time (> (now) timeout-time))
                 (return (values nil :timeout)))
                ((multiple-value-bind (available reason)
@@ -161,24 +175,22 @@ use condition-variables nor locks."))
                     (return (values nil reason)))))
                (t (check-schedule queue))))))
 
-(defmethod event-queue-append ((queue simple-event-queue) item)
+(defmethod queue-append ((queue simple-queue) item)
   (labels ((append-event ()
-             (if (null (event-queue-head queue))
-                 (setf (event-queue-tail queue)
-                       (setf (event-queue-head queue) (cons item nil)))
-                 (setf (event-queue-tail queue)
-                       (setf (cdr (event-queue-tail queue)) (cons item nil)))))
+             (if (null (queue-head queue))
+                 (setf (queue-tail queue)
+                       (setf (queue-head queue) (cons item nil)))
+                 (setf (queue-tail queue)
+                       (setf (cdr (queue-tail queue)) (cons item nil)))))
            (prepend-event ()
-             (if (null (event-queue-head queue))
-                 (setf (event-queue-tail queue)
-                       (setf (event-queue-head queue) (cons item nil)))
-                 (push item (event-queue-head queue))))
+             (if (null (queue-head queue))
+                 (setf (queue-tail queue)
+                       (setf (queue-head queue) (cons item nil)))
+                 (push item (queue-head queue))))
            (event-delete-if (predicate)
-             (when (not (null (event-queue-head queue)))
-               (setf (event-queue-head queue)
-                     (delete-if predicate (event-queue-head queue))
-                     (event-queue-tail queue)
-                     (last (event-queue-head queue))))))
+             (when (not (null (queue-head queue)))
+               (setf (queue-head queue) (delete-if predicate (queue-head queue))
+                     (queue-tail queue) (last (queue-head queue))))))
     (typecase item
       ;;
       ;; Motion Event Compression
@@ -223,16 +235,15 @@ use condition-variables nor locks."))
              (did-something-p nil))
          (labels ((fun (xs)
                     (cond ((null xs)
-                           ;; We reached the queue's tail: Append the
-                           ;; new event, construct a new one if
-                           ;; necessary.
+                           ;; We reached the queue's tail: Append the new event,
+                           ;; construct a new one if necessary.
                            (when did-something-p
                              (setf item
                                    (make-instance 'window-repaint-event
                                                   :timestamp (event-timestamp item)
                                                   :sheet     (event-sheet item)
                                                   :region    region)))
-                           (setf (event-queue-tail queue) (cons item nil)) )
+                           (setf (queue-tail queue) (cons item nil)) )
                           ((and (typep (car xs) 'window-repaint-event)
                                 (eq (event-sheet (car xs)) sheet))
                            ;; This is a repaint event for the same
@@ -262,51 +273,51 @@ use condition-variables nor locks."))
                           (t
                            (setf (cdr xs) (fun (cdr xs)))
                            xs))))
-           (setf (event-queue-head queue) (fun (event-queue-head queue))))))
+           (setf (queue-head queue) (fun (queue-head queue))))))
       ;; Regular events are just appended:
       (otherwise
        (append-event)))))
 
-(defmethod event-queue-prepend ((queue simple-event-queue) item)
-  (if (null (event-queue-tail queue))
-      (setf (event-queue-head queue) (cons item nil)
-            (event-queue-tail queue) (event-queue-head queue))
-      (push item (event-queue-head queue))))
+(defmethod queue-prepend ((queue simple-queue) item)
+  (if (null (queue-tail queue))
+      (setf (queue-head queue) (cons item nil)
+            (queue-tail queue) (queue-head queue))
+      (push item (queue-head queue))))
 
-(defmethod event-queue-peek ((queue simple-event-queue))
+(defmethod queue-peek ((queue simple-queue))
   (do-port-force-output queue)
   (check-schedule queue)
-  (process-next-event (event-queue-port queue) :timeout 0)
-  (first (event-queue-head queue)))
+  (process-next-event (queue-port queue) :timeout 0)
+  (first (queue-head queue)))
 
-(defmethod event-queue-peek-if (predicate (queue simple-event-queue))
+(defmethod queue-peek-if (predicate (queue simple-queue))
   (do-port-force-output queue)
   (check-schedule queue)
   ;; Slurp as many elements as available.
-  (loop with port = (event-queue-port queue)
+  (loop with port = (queue-port queue)
         while (process-next-event port :timeout 0))
-  (find-if predicate (event-queue-head queue)))
+  (find-if predicate (queue-head queue)))
 
-(defmethod event-queue-listen-or-wait ((queue simple-event-queue)
-                                       &key timeout wait-function)
+(defmethod queue-listen-or-wait
+    ((queue simple-queue) timeout wait-function)
   (do-port-force-output queue)
   (check-schedule queue)
-  (let ((port (event-queue-port queue)))
+  (let ((port (queue-port queue)))
    (multiple-value-bind (available reason)
        (process-next-event port :timeout 0
                                 :wait-function wait-function)
      (declare (ignore available))
      (cond ((eq reason :wait-function)
-            (return-from event-queue-listen-or-wait
+            (return-from queue-listen-or-wait
               (values nil :wait-function)))
-           ((event-queue-head queue)
-            (return-from event-queue-listen-or-wait
+           ((queue-head queue)
+            (return-from queue-listen-or-wait
               t))))
     (loop
       with timeout-time = (and timeout (+ timeout (now)))
       do (cond ((maybe-funcall wait-function)
                 (return (values nil :wait-function)))
-               ((event-queue-head queue)
+               ((queue-head queue)
                 (return t))
                ((and timeout-time (> (now) timeout-time))
                 (return (values nil :timeout)))
@@ -320,57 +331,56 @@ use condition-variables nor locks."))
                     (return (values nil reason)))))
                (t (check-schedule queue))))))
 
-(defmethod event-queue-listen ((queue simple-event-queue))
-  (event-queue-listen-or-wait queue :timeout 0))
+(defmethod queue-listen ((queue simple-queue))
+  (queue-listen-or-wait queue nil 0))
 
 
-;;; XXX SBCL doesn't reacquire lock when condition-variable
-;;; prematurely returns (i.e due to timeout). That means we can't use
-;;; recursive locks for the concurrent-event-queue. --jd 2019-06-26
+;;; XXX SBCL doesn't reacquire lock when condition-variable prematurely returns.
+;;; This means that we can't use recursive locks. --jd 2019-06-26
 
-(defclass concurrent-event-queue (simple-event-queue)
+(defclass concurrent-queue (simple-queue)
   ((lock :initform (make-lock "Event queue")
-         :reader event-queue-lock)
+         :reader queue-lock)
    (processes :initform (make-condition-variable)
-              :accessor event-queue-processes
+              :accessor queue-processes
               :documentation "Condition variable for waiting processes")
    (schedule-lock :initform (make-lock "Event queue schedule")
-                  :reader event-queue-schedule-lock
+                  :reader schedule-queue-lock
                   :documentation "Protects SCHEDULE-TIME and SCHEDULE slots.")))
 
-(defmethod event-queue-read ((queue concurrent-event-queue))
+(defmethod queue-read ((queue concurrent-queue))
   (do-port-force-output queue)
-  (let ((lock (event-queue-lock queue))
-        (cv (event-queue-processes queue)))
+  (let ((lock (queue-lock queue))
+        (cv (queue-processes queue)))
     (loop
        (check-schedule queue)
        (with-lock-held (lock)
-         (if-let ((result (%event-queue-read queue)))
+         (if-let ((result (%queue-read queue)))
            (return result)
            (let* ((schedule-time (event-schedule-time queue))
                   (decay (compute-decay nil schedule-time)))
              (condition-wait cv lock decay)))))))
 
-(defmethod event-queue-read-no-hang ((queue concurrent-event-queue))
+(defmethod queue-read-no-hang ((queue concurrent-queue))
   (do-port-force-output queue)
   (check-schedule queue)
-  (with-lock-held ((event-queue-lock queue))
-    (%event-queue-read queue)))
+  (with-lock-held ((queue-lock queue))
+    (%queue-read queue)))
 
-(defmethod event-queue-read-with-timeout ((queue concurrent-event-queue)
-                                          timeout wait-function)
+(defmethod queue-read-or-wait ((queue concurrent-queue)
+                                     timeout wait-function)
   (do-port-force-output queue)
   ;; We need to LOOP because of possible spurious wakeup (sbcl/bt quirk).
   (loop
-     with lock = (event-queue-lock queue)
-     with cv = (event-queue-processes queue)
+     with lock = (queue-lock queue)
+     with cv = (queue-processes queue)
      with timeout-time = (and timeout (+ timeout (now)))
      with event = nil
      do (check-schedule queue)
         (when (maybe-funcall wait-function)
           (return (values nil :wait-function)))
         (with-lock-held (lock)
-          (cond ((setf event (%event-queue-read queue))
+          (cond ((setf event (%queue-read queue))
                  (return event))
                 ((and timeout-time (> (now) timeout-time))
                  (return (values nil :timeout))))
@@ -378,43 +388,43 @@ use condition-variables nor locks."))
                  (decay (compute-decay timeout-time schedule-time)))
             (condition-wait cv lock decay)))))
 
-(defmethod event-queue-append ((queue concurrent-event-queue) item)
+(defmethod queue-append ((queue concurrent-queue) item)
   (declare (ignore item))
-  (with-lock-held ((event-queue-lock queue))
+  (with-lock-held ((queue-lock queue))
     (call-next-method)
-    (condition-notify (event-queue-processes queue))))
+    (condition-notify (queue-processes queue))))
 
-(defmethod event-queue-prepend ((queue concurrent-event-queue) item)
+(defmethod queue-prepend ((queue concurrent-queue) item)
   (declare (ignore item))
-  (with-lock-held ((event-queue-lock queue))
+  (with-lock-held ((queue-lock queue))
     (call-next-method)
-    (condition-notify (event-queue-processes queue))))
+    (condition-notify (queue-processes queue))))
 
-(defmethod event-queue-peek ((queue concurrent-event-queue))
+(defmethod queue-peek ((queue concurrent-queue))
   (do-port-force-output queue)
   (check-schedule queue)
-  (with-lock-held ((event-queue-lock queue))
-    (first (event-queue-head queue))))
+  (with-lock-held ((queue-lock queue))
+    (first (queue-head queue))))
 
-(defmethod event-queue-peek-if (predicate (queue concurrent-event-queue))
+(defmethod queue-peek-if (predicate (queue concurrent-queue))
   (do-port-force-output queue)
   (check-schedule queue)
-  (with-lock-held ((event-queue-lock queue))
-    (find-if predicate (event-queue-head queue))))
+  (with-lock-held ((queue-lock queue))
+    (find-if predicate (queue-head queue))))
 
-(defmethod event-queue-listen-or-wait ((queue concurrent-event-queue)
-                                       &key timeout wait-function)
+(defmethod queue-listen-or-wait
+    ((queue concurrent-queue) timeout wait-function)
   (do-port-force-output queue)
   ;; We need to LOOP because of possible spurious wakeup (sbcl/bt quirk).
   (loop
-     with lock = (event-queue-lock queue)
-     with cv = (event-queue-processes queue)
+     with lock = (queue-lock queue)
+     with cv = (queue-processes queue)
      with timeout-time = (and timeout (+ timeout (now)))
      do (check-schedule queue)
         (when (maybe-funcall wait-function)
           (return (values nil :wait-function)))
         (with-lock-held (lock)
-          (cond ((event-queue-head queue)
+          (cond ((queue-head queue)
                  (return t))
                 ((and timeout-time (> (now) timeout-time))
                  (return (values nil :timeout)))
@@ -432,11 +442,11 @@ use condition-variables nor locks."))
                                              (event-schedule-time queue))))
                    (condition-wait cv lock decay)))))))
 
-(defmethod check-schedule :around ((queue concurrent-event-queue))
-  (with-lock-held ((event-queue-schedule-lock queue))
+(defmethod check-schedule :around ((queue concurrent-queue))
+  (with-lock-held ((schedule-queue-lock queue))
     (call-next-method)))
 
-(defmethod schedule-event-queue :around ((queue concurrent-event-queue) event delay)
+(defmethod queue-schedule :around ((queue concurrent-queue) event delay)
   (declare (ignore event delay))
-  (with-lock-held ((event-queue-schedule-lock queue))
+  (with-lock-held ((schedule-queue-lock queue))
     (call-next-method)))
