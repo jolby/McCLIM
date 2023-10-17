@@ -437,19 +437,6 @@ use condition-variables nor locks."))
   (with-lock-held ((event-queue-schedule-lock queue))
     (call-next-method)))
 
-(defmethod handle-event ((client sheet) (event lambda-event))
-  (declare (ignore client))
-  (funcall (lambda-event-thunk event)))
-
-(defmacro with-synchronization (sheet test &body body)
-  `(if ,test
-       (progn ,@body)
-       ,(once-only (sheet)
-          `(dispatch-event ,sheet
-                           (make-instance 'lambda-event
-                                          :sheet ,sheet
-                                          :thunk (lambda () ,@body))))))
-
 
 ;;; STANDARD-SHEET-INPUT-MIXIN
 
