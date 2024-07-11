@@ -87,14 +87,6 @@
 (defmethod find-port-type ((type (eql :clx)))
   (values 'clx-port 'parse-clx-server-path))
 
-(defmethod initialize-instance :after ((port clx-port) &key)
-  (let ((options (cdr (port-server-path port))))
-    (push (apply #'make-instance 'clx-frame-manager :port port options)
-          (slot-value port 'frame-managers))
-    (setf (slot-value port 'pointer)
-          (make-instance 'clx-basic-pointer :port port)))
-  (initialize-clx port))
-
 (defmethod print-object ((object clx-port) stream)
   (print-unreadable-object (object stream :identity t :type t)
     (when (slot-boundp object 'display)

@@ -558,7 +558,7 @@ of resulting sequence are equal."
   (invalidate-port-font-cache port))
 
 (defmethod port-all-font-families ((port ttf-port-mixin) &key invalidate-cache preload)
-  (when invalidate-cache
+  (when (or (null (font-families port)) invalidate-cache)
     (invalidate-port-font-cache port)
     (register-all-ttf-fonts port :preload preload)
     (register-standard-fonts port :preload preload))

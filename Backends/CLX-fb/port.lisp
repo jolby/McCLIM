@@ -8,15 +8,6 @@
 (defmethod find-port-type ((type (eql :clx-fb)))
   (values 'clx-fb-port (nth-value 1 (find-port-type :clx))))
 
-(defmethod initialize-instance :after ((port clx-fb-port) &rest args)
-  (declare (ignore args))
-  (push (make-instance 'clx-fb-frame-manager :port port)
-        (slot-value port 'frame-managers))
-  (setf (slot-value port 'pointer)
-        (make-instance 'clim-clx::clx-basic-pointer :port port))
-  (initialize-clx port)
-  (clim-extensions:port-all-font-families port))
-
 (defmethod realize-mirror ((port clx-fb-port) (sheet mirrored-sheet-mixin))
   (let* ((window (clim-clx::%realize-mirror port sheet))
          (mirror (make-instance 'clx-fb-mirror :mirror window)))
