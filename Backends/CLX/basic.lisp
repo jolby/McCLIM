@@ -25,11 +25,6 @@
    (cursor-table :initform (make-hash-table :test #'eq)
                  :accessor clx-port-cursor-table)))
 
-(defun clx-io-loop (port)
-  (loop (with-simple-restart
-            (restart-event-loop "Restart CLIM's event loop.")
-          (loop (process-next-event port)) )))
-
 (defmethod initialize-instance :after ((port clx-basic-port) &rest args)
   (declare (ignore args))
   (let ((options (cdr (port-server-path port))))
@@ -55,11 +50,7 @@
     (push (apply #'make-instance 'clx-frame-manager :port port options)
           (slot-value port 'frame-managers))
     (clime:port-all-font-families port)
-    (when clim-sys:*multiprocessing-p*
-      (setf (port-event-process port)
-            (clim-sys:make-process
-             (climi::curry #'clx-io-loop port)
-             :name (format nil "~S's I/O process." port))))))
+    (restart-port port)))
 
 (defclass clx-basic-pointer (standard-pointer)
   ()

@@ -554,7 +554,7 @@ of resulting sequence are equal."
     (clrhash text-style-cache))
   (setf (font-families port) nil))
 
-(defmethod destroy-port :after ((port ttf-port-mixin))
+(defmethod destroy-port :before ((port ttf-port-mixin))
   (invalidate-port-font-cache port))
 
 (defmethod port-all-font-families ((port ttf-port-mixin) &key invalidate-cache preload)
