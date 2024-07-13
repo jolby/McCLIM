@@ -141,16 +141,13 @@
            (degraft-medium medium (port medium) sheet)))
         (t (error "~s is not a medium." medium))))
 
-(defmethod do-graphics-with-options ((sheet sheet) func &rest options)
-  (with-sheet-medium (medium sheet)
+(defmethod invoke-with-drawing-options
+    ((self sheet) cont &rest opts)
+  (with-sheet-medium (medium self)
     (let ((*foreground-ink* (medium-foreground medium))
           (*background-ink* (medium-background medium)))
-      (apply #'do-graphics-with-options-internal medium sheet func options))))
-
-(defmethod invoke-with-drawing-options
-    ((sheet sheet) continuation &rest drawing-options)
-  (with-medium-options (sheet drawing-options)
-    (funcall continuation sheet)))
+      (apply #'do-graphics-with-options-internal
+             medium self cont opts))))
 
 (defmethod invoke-with-clipping-region ((sheet sheet) cont region)
   (with-sheet-medium (medium sheet)
@@ -170,84 +167,84 @@
     `(defun ,name (,sheet ,@position-args
                    &rest ,medium-options &key ,@extra-keys &allow-other-keys)
        (with-stream-designator (,sheet *standard-output*)
-         (with-medium-options (,sheet ,medium-options)
+         (with-drawing-options* (,sheet ,medium-options)
            ,@body)))))
 
 (define-drawing-function (draw-point sheet point) ()
   (multiple-value-bind (x y) (point-position point)
-    (medium-draw-point* medium x y)))
+    (medium-draw-point* sheet x y)))
 
 (define-drawing-function (draw-point* sheet x y) ()
-  (medium-draw-point* medium x y))
+  (medium-draw-point* sheet x y))
 
 (define-drawing-function (draw-points sheet point-seq) ()
-  (medium-draw-points* medium (expand-point-seq point-seq)))
+  (medium-draw-points* sheet (expand-point-seq point-seq)))
 
 (define-drawing-function (draw-points* sheet coord-seq) ()
-  (medium-draw-points* medium coord-seq))
+  (medium-draw-points* sheet coord-seq))
 
 (define-drawing-function (draw-line sheet point1 point2) ()
   (multiple-value-bind (x1 y1) (point-position point1)
     (multiple-value-bind (x2 y2) (point-position point2)
-      (medium-draw-line* medium x1 y1 x2 y2))))
+      (medium-draw-line* sheet x1 y1 x2 y2))))
 
 (define-drawing-function (draw-line* sheet x1 y1 x2 y2) ()
-  (medium-draw-line* medium x1 y1 x2 y2))
+  (medium-draw-line* sheet x1 y1 x2 y2))
 
 (define-drawing-function (draw-lines sheet point-seq) ()
-  (medium-draw-lines* medium (expand-point-seq point-seq)))
+  (medium-draw-lines* sheet (expand-point-seq point-seq)))
 
 (define-drawing-function (draw-lines* sheet coord-seq) ()
-  (medium-draw-lines* medium coord-seq))
+  (medium-draw-lines* sheet coord-seq))
 
 (define-drawing-function (draw-polygon sheet point-seq)
     ((filled t)
      (closed t))
-  (medium-draw-polygon* medium (expand-point-seq point-seq) closed filled))
+  (medium-draw-polygon* sheet (expand-point-seq point-seq) closed filled))
 
 (define-drawing-function (draw-polygon* sheet coord-seq)
     ((filled t)
      (closed t))
-  (medium-draw-polygon* medium coord-seq closed filled))
+  (medium-draw-polygon* sheet coord-seq closed filled))
 
 (define-drawing-function (draw-bezigon sheet point-seq)
     ((filled t)
      (closed t))
-  (medium-draw-bezigon* medium (expand-point-seq point-seq) closed filled))
+  (medium-draw-bezigon* sheet (expand-point-seq point-seq) closed filled))
 
 (define-drawing-function (draw-bezigon* sheet coord-seq)
     ((filled t)
      (closed t))
-  (medium-draw-bezigon* medium coord-seq closed filled))
+  (medium-draw-bezigon* sheet coord-seq closed filled))
 
 (define-drawing-function (draw-rectangle sheet point1 point2)
     ((filled t))
   (multiple-value-bind (x1 y1) (point-position point1)
     (multiple-value-bind (x2 y2) (point-position point2)
-      (medium-draw-rectangle* medium x1 y1 x2 y2 filled))))
+      (medium-draw-rectangle* sheet x1 y1 x2 y2 filled))))
 
 (define-drawing-function (draw-rectangle* sheet x1 y1 x2 y2)
     ((filled t))
-  (medium-draw-rectangle* medium x1 y1 x2 y2 filled))
+  (medium-draw-rectangle* sheet x1 y1 x2 y2 filled))
 
 (define-drawing-function (draw-rectangles sheet points)
     ((filled t))
   (loop for point in points
         nconcing (multiple-value-list (point-position point))
           into position-seq
-        finally (medium-draw-rectangles* medium position-seq filled)))
+        finally (medium-draw-rectangles* sheet position-seq filled)))
 
 (define-drawing-function (draw-rectangles* sheet position-seq)
     ((filled t))
-  (medium-draw-rectangles* medium position-seq filled))
+  (medium-draw-rectangles* sheet position-seq filled))
 
 (define-drawing-function (draw-triangle sheet p1 p2 p3)
     ((filled t))
-  (medium-draw-polygon* medium (expand-point-seq (list p1 p2 p3)) t filled))
+  (medium-draw-polygon* sheet (expand-point-seq (list p1 p2 p3)) t filled))
 
 (define-drawing-function (draw-triangle* sheet x1 y1 x2 y2 x3 y3)
     ((filled t))
-  (medium-draw-polygon* medium (list x1 y1 x2 y2 x3 y3) t filled))
+  (medium-draw-polygon* sheet (list x1 y1 x2 y2 x3 y3) t filled))
 
 (define-drawing-function (draw-ellipse sheet center-point
                                        radius-1-dx radius-1-dy radius-2-dx radius-2-dy)
@@ -257,7 +254,7 @@
   (multiple-value-setq (start-angle end-angle)
     (normalize-angle* start-angle end-angle))
   (multiple-value-bind (center-x center-y) (point-position center-point)
-    (medium-draw-ellipse* medium
+    (medium-draw-ellipse* sheet
                           center-x center-y
                           radius-1-dx radius-1-dy radius-2-dx radius-2-dy
                           start-angle end-angle filled)))
@@ -267,7 +264,7 @@
     ((filled t)
      (start-angle 0.0)
      (end-angle (* 2.0 pi)))
-  (medium-draw-ellipse* medium
+  (medium-draw-ellipse* sheet
                         center-x center-y
                         radius-1-dx radius-1-dy radius-2-dx radius-2-dy
                         start-angle end-angle filled))
@@ -277,7 +274,7 @@
      (start-angle 0.0)
      (end-angle (* 2.0 pi)))
   (multiple-value-bind (center-x center-y) (point-position center-point)
-    (medium-draw-ellipse* medium
+    (medium-draw-ellipse* sheet
                           center-x center-y
                           radius 0 0 radius
                           start-angle end-angle filled)))
@@ -286,7 +283,7 @@
     ((filled t)
      (start-angle 0.0)
      (end-angle (* 2.0 pi)))
-  (medium-draw-ellipse* medium
+  (medium-draw-ellipse* sheet
                         center-x center-y
                         radius 0 0 radius
                         start-angle end-angle filled))
@@ -303,7 +300,7 @@
         (if toward-point-p
             (point-position toward-point)
             (values (1+ x) y))
-      (medium-draw-text* medium string x y
+      (medium-draw-text* sheet string x y
                          start end
                          align-x align-y
                          toward-x toward-y transform-glyphs))))
@@ -316,7 +313,7 @@
      (toward-x (1+ x))
      (toward-y y)
      transform-glyphs)
-  (medium-draw-text* medium string x y
+  (medium-draw-text* sheet string x y
                      start end
                      align-x align-y
                      toward-x toward-y transform-glyphs))
@@ -324,7 +321,7 @@
 (define-drawing-function (draw-pattern* sheet pattern x y)
     ()
   (check-type pattern pattern)
-  (medium-draw-pattern* medium pattern x y))
+  (medium-draw-pattern* sheet pattern x y))
 
 (defun draw-arrow (sheet point-1 point-2
                    &rest drawing-options
@@ -342,7 +339,7 @@
                          (head-filled nil) angle
                     &allow-other-keys)
   (with-stream-designator (sheet *standard-output*)
-    (with-medium-options (sheet drawing-options)
+    (with-drawing-options* (sheet drawing-options)
       (with-translation (sheet x2 y2)
         (unless angle
           (let ((dx (- x1 x2))
@@ -418,7 +415,7 @@
   (check-type x-radius (real 0))
   (check-type y-radius (real 0))
   (with-stream-designator (sheet *standard-output*)
-    (with-medium-options (sheet drawing-options)
+    (with-drawing-options* (sheet drawing-options)
       (if (or (coordinate= x-radius 0) (coordinate= y-radius 0))
           (draw-circle* sheet center-x center-y (max x-radius y-radius)
                         :filled filled)

@@ -803,7 +803,7 @@ second curve point, yielding (200 50)."
 ;;; Generic drawing.
 
 (defun draw-bezier-design* (sheet design &rest options)
-  (climi::with-medium-options (sheet options)
+  (climi::with-drawing-options* (sheet options)
     (medium-draw-bezier-design* sheet design)))
 
 (defmethod draw-design (medium (design bezier-design)

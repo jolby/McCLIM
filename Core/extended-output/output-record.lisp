@@ -374,7 +374,7 @@ the associated sheet can be determined."
   self)
 
 (defmethod draw-design (medium (self basic-output-record) &rest drawing-options)
-  (with-medium-options (medium drawing-options)
+  (with-drawing-options* (medium drawing-options)
     (replay-output-record self medium)))
 
 

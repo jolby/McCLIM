@@ -65,8 +65,9 @@
 (defgeneric (setf graphics-state) (new-value graphics-state))
 
 ;;; 10.2 Drawing Option Binding Forms
-(pledge :macro with-medium-options ((medium args) &body body))
-(pledge :macro with-drawing-options ((medium &rest drawing-options &key ink transformation clipping-region line-style text-style &allow-other-keys) &body body))
+(pledge :macro with-drawing-options ((medium &rest drawing-options) &body body))
+(pledge :macro with-drawing-options* ((medium args) &body body))
+
 (defgeneric invoke-with-drawing-options (medium cont &rest drawing-options &key &allow-other-keys))
 
 ;;; 10.2.1 Transformation "Convenience" Forms
@@ -346,7 +347,7 @@ for a dashed line, rendered on MEDIUM with the style LINE-STYLE."))
 (declfun design-ink* (design x y))
 (defgeneric design-equalp (design1 design2))
 (defgeneric draw-design (medium design &key ink filled clipping-region transformation line-style line-thickness line-unit line-dashes line-joint-shape line-cap-shape text-style text-family text-face text-size))
-(declfun draw-pattern* (medium pattern x y &key clipping-region transformation))
+(declfun draw-pattern* (medium pattern x y &key &allow-other-keys))
 
 ;;; 14.7 Design Protocol
 
