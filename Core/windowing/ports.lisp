@@ -449,10 +449,9 @@
 
 (defmacro with-port-locked ((port) &body body)
   (let ((fn (gensym "CONT.")))
-    `(labels ((,fn ()
-                ,@body))
-       (declare (dynamic-extent #',fn))
-       (invoke-with-port-locked ,port #',fn))))
+    `(flet ((,fn () ,@body))
+       (declare (dynamic-extent (function ,fn)))
+       (invoke-with-port-locked ,port (function ,fn)))))
 
 (defmethod invoke-with-port-locked ((port basic-port) continuation)
   (with-recursive-lock-held ((port-lock port))

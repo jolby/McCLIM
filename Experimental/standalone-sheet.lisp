@@ -21,7 +21,7 @@
 ;;;     sheet-parent-mixin
 ;;;     sheet-leaf-mixin xor sheet-single-child-mixin xor sheet-multiple-child-mixin
 ;;;
-;;;   Repainting (xor): [clim-repainting-mixin is a default]
+;;;   Repainting (xor):
 ;;;
 ;;;     standard-repainting-mixin
 ;;;     immediate-repainting-mixin

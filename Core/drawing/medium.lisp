@@ -603,11 +603,12 @@
                (compose-transformations
                 (make-translation-transformation fx fy)
                 (draw-text-rotation* fx fy tx ty)))))
-    (if transform-glyphs
-        (compose-transformations (medium-transformation medium)
-                                 (text-transformation x0 y0 x1 y1))
-        (with-transformed-positions* ((medium-transformation medium) x0 y0 x1 y1)
-          (text-transformation x0 y0 x1 y1)))))
+    (let ((transf (medium-transformation medium)))
+      (if transform-glyphs
+          (compose-transformations
+           transf (text-transformation x0 y0 x1 y1))
+          (with-transformed-positions* (transf x0 y0 x1 y1)
+            (text-transformation x0 y0 x1 y1))))))
 
 
 (defclass multiline-medium-mixin (medium) ())
