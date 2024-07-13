@@ -83,7 +83,7 @@
   (unless (region-equal region +nowhere+)
     (with-output-buffered (sheet)
       (handle-repaint sheet region)
-      (loop for child in (sheet-children sheet)
+      (loop for child in (reverse (sheet-children sheet))
             unless (sheet-direct-mirror child)
               do (let* ((tr (sheet-transformation child))
                         (cr (untransform-region tr region)))
