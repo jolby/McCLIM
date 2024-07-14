@@ -12,9 +12,7 @@
 
 (in-package #:clim-internals)
 
-;;; Mixin is used to store text-style and ink when filling-output it is invoked.
-
-(defclass filling-output-mixin (gs-ink-mixin gs-text-style-mixin)
+(defclass filling-output-mixin ()
   ((lbs :accessor line-break-strategy :initarg :line-break-strategy
         :documentation "T for a default word wrap or a list of break characters.")
    (alb :accessor after-line-break :initarg :after-line-break

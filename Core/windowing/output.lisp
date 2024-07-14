@@ -51,6 +51,7 @@
   (frob medium-page-direction medium)
   (frob (setf medium-page-direction) page-direction medium)
   (frob medium-current-text-style medium)
+  (frob medium-merged-text-style medium)
   (frob medium-beep medium)
   (frob medium-buffering-output-p medium))
 
