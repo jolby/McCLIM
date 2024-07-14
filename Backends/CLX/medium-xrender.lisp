@@ -203,15 +203,18 @@
         (invert-drawable (clx-drawable pixmap) flipper w h))
       picture)))
 
-;;; KLUDGE by default we maintain only a single picture for colors and fill it
-;;; on demand with the RGBA value. Sometimes though we need to hold two unique
-;;; pictures to blend them together (when necessary). That's why we allow to
-;;; overwrite the uniform picture key.
-(defvar *reuse-uniform-picture-p* nil)
+;;; KLUDGE usually we maintain only a single picture for colors and fill it on
+;;; demand with the RGBA value. Sometimes though we need to hold two unique
+;;; pictures to blend them together. That's why we allow to overwrite the
+;;; uniform picture key.
+;;;
+;;; FIXME XRender has a non-consing variant for uniform fillings, but CLX does
+;;; not implement it as of today. In other words: fix CLX. -- jd 2024-07-14
+(defvar *uniform-picture-key* :uniform)
 
 (defun clx-render-uniform-picture (medium design)
   (let* ((pixmap (ensure-help-buffer (medium-drawable medium)
-                     (if *reuse-uniform-picture-p* :uniform design)
+                     *uniform-picture-key*
                    (create-pixmap medium 1 1 32)))
          (picture
            (ensure-clx-drawable-object (pixmap 'clx-picture)
@@ -225,9 +228,10 @@
 
 ;;; FIXME this could be probably optimized further (drawable-width calls etc).
 (defun clx-render-over-compositum (medium design)
-  (let* ((*reuse-uniform-picture-p* nil)
-         (fg (medium-source-picture medium (compositum-foreground design)))
-         (bg (medium-source-picture medium (compositum-background design))))
+  (let ((fg (let ((*uniform-picture-key* :uniform.fg))
+              (medium-source-picture medium (compositum-foreground design))))
+        (bg (let ((*uniform-picture-key* :uniform.bg))
+              (medium-source-picture medium (compositum-background design)))))
     (let ((w (max (xlib:drawable-width  (clx-drawable fg))
                   (xlib:drawable-width  (clx-drawable bg))))
           (h (max (xlib:drawable-height (clx-drawable fg))
