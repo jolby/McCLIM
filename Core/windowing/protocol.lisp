@@ -119,6 +119,9 @@ call depends on a port."))
 (defgeneric queue-read (queue)
   (:documentation "Reads one item from the queue (blocking)."))
 
+(defgeneric queue-drain (queue)
+  (:documentation "Reads all elements from the queue and empties it."))
+
 (defgeneric queue-read-no-hang (queue)
   (:documentation "Reads one item from the queue. If queue is empty returns NIL."))
 
