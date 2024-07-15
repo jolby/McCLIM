@@ -30,10 +30,11 @@
 (define-application-frame stream-test ()
   ()
   (:menu-bar nil)
+  (:geometry :width 800 :height 600)
   (:panes
    (tester (make-clim-stream-pane :type 'echo-interactor-pane))
    (shower :application))
   (:layouts
    (default (vertically ()
-              tester
+              (100 tester)
               shower))))
