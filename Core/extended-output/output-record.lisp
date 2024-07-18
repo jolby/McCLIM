@@ -1046,7 +1046,7 @@ the associated sheet can be determined."
                                                   (x-offset 0) (y-offset 0))
                  (declare (ignore region))
                  (with-slots (,@slot-names) record
-                   (let ((,medium (sheet-medium stream)))
+                   (with-sheet-medium (,medium stream)
                      ;; The medium graphics state is set up in :around methods.
                      (with-translation (,medium x-offset y-offset)
                        (,method-name ,medium ,@arg-names)))))))))))
