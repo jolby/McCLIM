@@ -671,7 +671,6 @@
                  ((:top-to-bottom :right-to-left)
                   (incf current-dy hs))
                  ((:bottom-to-top :left-to-right)
-                  (format *debug-io* "decf by ~s~%" hs)
                   (decf current-dy hs)))))
            (handle-last (idx0)
              (multiple-value-bind (ws hs dx dy baseline)
