@@ -169,7 +169,6 @@ is not empty or none of the above happened before a timeout.
 (pledge :mixin sheet-mute-input-mixin)
 (pledge :mixin delegate-sheet-input-mixin)
 (define-accessor delegate-sheet-delegate (new-value instance))
-(pledge :mixin clim-sheet-input-mixin)
 
 ;;; 8.2 Standard Device Events
 (define-protocol-class event nil nil (:default-initargs :timestamp nil))
@@ -284,7 +283,6 @@ and button states of the pointer."))
 (pledge :mixin sheet-mute-repainting-mixin)
 (pledge :mixin always-repaint-background-mixin)
 (pledge :mixin never-repaint-background-mixin)
-(pledge :mixin clim-repainting-mixin)
 
 ;;; 8.5 Sheet Notification Protocol
 

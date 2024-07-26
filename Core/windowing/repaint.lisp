@@ -146,12 +146,6 @@
   (declare (ignore sheet region))
   (values))
 
-(defclass clim-repainting-mixin (immediate-repainting-mixin)
-  ;; (#+clim-mp standard-repainting-mixin #-clim-mp immediate-repainting-mixin)
-  ()
-  (:documentation "Internal class that implements the repainting protocol."))
-
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;
 ;;; No Standard.
