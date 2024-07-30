@@ -51,6 +51,7 @@ advised of the possiblity of such damages.
 
 (defmethod post-mouse-documentation (stream string)
   (declare (ignore stream))
+  #+ (or)
   (clim-extensions:frame-display-pointer-documentation-string
    *application-frame* string))
 
