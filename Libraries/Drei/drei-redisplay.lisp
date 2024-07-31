@@ -1129,8 +1129,7 @@ on `region' and call the default method, which will in turn call
       (if (adjust-pane drei-pane)
           (display-drei-pane frame drei-pane)
           ;; Point must be on top of all other cursors.
-          (dolist (cursor (cursors drei-pane)
-                          (fix-pane-viewport drei-pane (view drei-pane)))
+          (dolist (cursor (cursors drei-pane))
             (replay cursor drei-pane))))))
 
 (defmethod handle-redisplay ((pane drei-pane) (view drei-buffer-view) (region region))
@@ -1179,42 +1178,6 @@ needed."
       (backward-object (point view))
       (beginning-of-line (point view)))))
 
-(defgeneric fix-pane-viewport (pane view)
-  (:documentation "Fix the size and scrolling of `pane', which
-has `view'."))
-
-(defmethod fix-pane-viewport ((pane drei-pane) (view drei-view))
-  (let* ((output-width (drei-bounding-rectangle-width pane))
-         (viewport (pane-viewport pane))
-         (viewport-width (and viewport (bounding-rectangle-width viewport)))
-         (pane-width (bounding-rectangle-width pane)))
-    ;; If the width of the output is greater than the width of the
-    ;; sheet, make the sheet wider. If the sheet is wider than the
-    ;; viewport, but doesn't really need to be, make it thinner.
-    (when (and viewport
-               (> pane-width viewport-width)
-               (>= viewport-width output-width))
-      (change-stream-space-requirements pane :width output-width))))
-
-(defmethod fix-pane-viewport :after ((pane drei-pane) (view point-mark-view))
-  (when (and (pane-viewport pane) (active pane))
-    (with-bounding-rectangle* (x1 nil x2 y2) (point-cursor pane)
-      (multiple-value-bind (x-position y-position) (transform-position (sheet-transformation pane) 0 0)
-        (let ((viewport-width (bounding-rectangle-width (or (pane-viewport pane) pane)))
-              (viewport-height (bounding-rectangle-height (or (pane-viewport pane) pane))))
-          (cond ((> x2 (+ (abs x-position) viewport-width))
-                 (scroll-extent pane (round (- x2 viewport-width)) 0))
-                ((> (abs x-position) x2)
-                 (scroll-extent pane (if (> viewport-width x1)
-                                         0
-                                         (round x1))
-                                0)))
-          (when (and (> y2 (+ y-position viewport-height))
-                     (not (end-of-buffer-p (bot view))))
-            (full-redisplay pane)
-            ;; We start all over!
-            (display-drei-pane (pane-frame pane) pane)))))))
-
 (defmethod pane-needs-redisplay :around ((pane drei-pane))
   (values (call-next-method) nil))
 
@@ -1245,8 +1208,7 @@ non-NIL."
       (if (adjust-pane drei-pane)
           (display-drei-pane frame drei-pane)
           ;; Point must be on top of all other cursors.
-          (dolist (cursor (cursors drei-pane)
-                   (fix-pane-viewport drei-pane (view drei-pane)))
+          (dolist (cursor (cursors drei-pane))
             (replay cursor drei-pane))))))
 
 (defgeneric full-redisplay (pane)
