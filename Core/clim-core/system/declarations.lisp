@@ -96,7 +96,8 @@ encapsulated by the input editing stream `stream'."))
 `stream's \"rescan in progress\" flag, which is true if stream is
 performing a rescan operation, otherwise it is false. All
 extended input streams must implement a method for this, but
-non-input editing streams will always returns false."))
+non-input editing streams will always returns false.")
+  (:method ((stream extended-input-stream)) nil))
 
 (defgeneric reset-scan-pointer (stream &optional scan-pointer)
   (:documentation "Sets the input editing stream stream's scan
