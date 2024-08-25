@@ -112,21 +112,21 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
 
 (defmethod highlight-output-record ((record output-record) stream state)
   (with-identity-transformation (stream)
-    (ecase state
-      (:highlight
-       ;; We can't "just" draw-rectangle :filled nil because the path lines
-       ;; rounding may get outside the bounding rectangle. -- jd 2019-02-01
-       (multiple-value-bind (x1 y1 x2 y2) (bounding-rectangle* record)
-         (draw-design stream
-                      (if (or (> (1+ x1) (1- x2))
-                              (> (1+ y1) (1- y2)))
-                          (bounding-rectangle record)
-                          (region-difference
-                           (bounding-rectangle record)
-                           (make-rectangle* (1+ x1) (1+ y1) (1- x2) (1- y2))))
-                      :ink +foreground-ink+)))
-      (:unhighlight
-       (dispatch-repaint stream (bounding-rectangle record))))))
+    (flet ((compute-region ()
+             ;; We can't "just" draw-rectangle :filled nil because the path lines
+             ;; rounding may get outside the bounding rectangle. -- jd 2019-02-01
+             (multiple-value-bind (x1 y1 x2 y2) (bounding-rectangle* record)
+               (if (or (> (1+ x1) (1- x2))
+                       (> (1+ y1) (1- y2)))
+                   (bounding-rectangle record)
+                   (region-difference
+                    (bounding-rectangle record)
+                    (make-rectangle* (1+ x1) (1+ y1) (1- x2) (1- y2)))))))
+     (ecase state
+       (:highlight
+        (draw-design stream (compute-region) :ink +foreground-ink+))
+       (:unhighlight
+        (dispatch-repaint stream (compute-region)))))))
 
 
 (defclass updating-output-stream-mixin (updating-output-map-mixin)
@@ -349,12 +349,9 @@ according to the flags RECORD and DRAW."
 ;;;        to explicit repaint requests from the user, not exposes from X.
 ;;; FIXME: Use DRAW-DESIGN, that is fix DRAW-DESIGN.
 (defmethod handle-repaint ((stream output-recording-stream) region)
-  (unless (region-equal region +nowhere+) ; ignore repaint requests for +nowhere+
-    (let ((region (if (region-equal region +everywhere+)
-                      ;; fallback to the sheet's region for +everwhere+.
-                      (sheet-region stream)
-                      (bounding-rectangle region))))
-      (stream-replay stream region))))
+  (let ((region-1 (region-intersection region (sheet-region stream))))
+    (unless (region-equal region-1 +nowhere+)
+      (stream-replay stream region-1))))
 
 (defmethod scroll-extent :around ((stream output-recording-stream) x y)
   (declare (ignore x y))
