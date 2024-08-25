@@ -9,8 +9,8 @@
 ;;;  (c) copyright 2001 by Arnaud Rouanet <rouanet@emi.u-bordeaux.fr>
 ;;;  (c) copyright 2001-2002, 2014 by Robert Strandh <robert.strandh@gmail.com>
 ;;;  (c) copyright 2002-2003 by Gilbert Baumann <unk6@rz.uni-karlsruhe.de>
-;;;  (c) copyright 2020 by Daniel Kochmański <daniel@turtleware.eu>
 ;;;  (c) copyright 2021 by Jan Moringen <jmoringe@techfak.uni-bielefeld.de>
+;;;  (c) copyright 2020-2024 by Daniel Kochmański <daniel@turtleware.eu>
 ;;;
 ;;; ---------------------------------------------------------------------------
 ;;;
@@ -22,8 +22,9 @@
 (defclass clim-stream-pane (text-selection-mixin
                             standard-extended-input-stream
                             standard-extended-output-stream
-                            ;; sheet-leaf-mixin
-                            sheet-multiple-child-mixin   ; needed for GADGET-OUTPUT-RECORD
+                            ;; Needed for GADGET-OUTPUT-RECORD.
+                            #- (or) sheet-multiple-child-mixin
+                            #+ (or) sheet-leaf-mixin
                             basic-pane)
   ((redisplay-needed :initarg :display-time)
    (display-function :initform (constantly nil)

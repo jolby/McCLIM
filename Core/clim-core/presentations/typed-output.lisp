@@ -220,9 +220,8 @@
 (defmethod highlight-output-record-tree ((record displayed-output-record) stream state)
   (highlight-output-record record stream state))
 
-#+nil ;; certainly interesting, but does it belong /here/? -- jd
-(defmethod highlight-output-record ((record standard-presentation)
-                                    stream state)
+#+ (or) ;; certainly interesting, but does it belong /here/? -- jd
+(defmethod highlight-output-record ((record standard-presentation) stream state)
   (map-over-output-records
    (lambda (child)
      (highlight-output-record child stream state))

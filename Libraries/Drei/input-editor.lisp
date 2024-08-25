@@ -508,18 +508,17 @@ input-editing-stream. Bound when executing a command.")
              (prog1 activation-gesture
                (unless peek-p
                  (setf activation-gesture nil)))))
-         ;; In McCLIM, stream-process-gesture is responsible for
-         ;; inserting characters into the buffer, changing the
-         ;; insertion pointer and possibly setting up the
-         ;; activation-gesture slot.
+         ;; In McCLIM, stream-process-gesture is responsible for inserting
+         ;; characters into the buffer, changing the insertion pointer and
+         ;; possibly setting up the activation-gesture slot.
          (loop with gesture and type
                do (setf (values gesture type)
                         (apply #'stream-read-gesture
                                (encapsulating-stream-stream stream) rest-args))
                when (null gesture)
-               do (return-from stream-read-gesture (values gesture type))
+                 do (return-from stream-read-gesture (values gesture type))
                when (stream-process-gesture stream gesture type)
-               do (loop-finish)))))))
+                 do (loop-finish)))))))
 
 (defmethod stream-unread-gesture ((stream drei-input-editing-mixin)
                                   gesture)
