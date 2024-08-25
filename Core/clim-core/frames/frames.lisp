@@ -840,38 +840,29 @@ frames and will not have focus.
   (declare (ignore input-context stream event))
   nil)
 
-(defun frame-highlight-at-position (frame stream x y modifier input-context
-                                    &key (highlight t))
+(defun frame-highlight-at-position (frame stream x y modifier input-context)
   "Given stream x,y; key modifiers; input-context, find the applicable
    presentation and maybe highlight it."
-  (flet ((maybe-unhighlight (presentation)
-           (when (and (frame-highlited-presentation frame)
-                      (or (not highlight)
-                          (not (eq presentation
-                                   (car (frame-highlited-presentation frame))))))
-             (highlight-presentation-1 (car (frame-highlited-presentation frame))
-                                       (cdr (frame-highlited-presentation frame))
-                                       :unhighlight)
-             (setf (frame-highlited-presentation frame) nil))))
-    (if (output-recording-stream-p stream)
-        (let ((presentation (find-innermost-applicable-presentation
-                             input-context
-                             stream
-                             x y
-                             :frame frame
-                             :modifier-state modifier)))
-          (maybe-unhighlight presentation)
-          (when (and presentation
-                     highlight
-                     (not (eq presentation
-                              (car (frame-highlited-presentation frame)))))
-            (setf (frame-highlited-presentation frame)
-                  (cons presentation stream))
-            (highlight-presentation-1 presentation stream :highlight))
-          presentation)
-        (progn
-          (maybe-unhighlight nil)
-          nil))))
+  (let ((presentation (find-innermost-applicable-presentation
+                       input-context
+                       stream
+                       x y
+                       :frame frame
+                       :modifier-state modifier)))
+    (when (and (frame-highlited-presentation frame)
+               (not (eq presentation
+                        (car (frame-highlited-presentation frame)))))
+      (highlight-presentation-1 (car (frame-highlited-presentation frame))
+                                (cdr (frame-highlited-presentation frame))
+                                :unhighlight)
+      (setf (frame-highlited-presentation frame) nil))
+    (when (and presentation
+               (not (eq presentation
+                        (car (frame-highlited-presentation frame)))))
+      (setf (frame-highlited-presentation frame)
+            (cons presentation stream))
+      (highlight-presentation-1 presentation stream :highlight))
+    presentation))
 
 (defmethod frame-input-context-track-pointer :before
     ((frame standard-application-frame) input-context
