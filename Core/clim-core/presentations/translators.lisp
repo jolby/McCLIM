@@ -729,16 +729,18 @@ a presentation"
                   :modifier-state 0
                   :button +pointer-left-button+)))
 
+(defun highlight-current-presentation (frame input-context)
+  (when-let* ((port (port frame))
+              (port-pointer (port-pointer port))
+              (event (synthesize-pointer-motion-event port port-pointer))
+              (sheet (event-sheet event)))
+    (frame-input-context-track-pointer frame input-context sheet event)))
+
 (defun highlight-applicable-presentation (frame stream input-context
                                           &optional (prefer-pointer-window t))
-  (when-let* ((event (stream-gesture-available-p stream))
-              (sheet (typecase event
-                       (pointer-event
-                        (event-sheet event))
-                       (keyboard-event
-                        (pointer-sheet (port-pointer (port stream)))))))
-    (when (or prefer-pointer-window (eq stream sheet))
-      (frame-input-context-track-pointer frame input-context sheet event))))
+  (when (or prefer-pointer-window
+            (eq stream (pointer-sheet (port-pointer (port frame)))))
+    (highlight-current-presentation frame input-context)))
 
 ;;; FIXME missing functions
 ;;;

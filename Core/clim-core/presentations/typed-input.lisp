@@ -45,18 +45,12 @@
                                             (event-sheet button-event)
                                             button-event))
 
-(defun highlight-current-presentation (frame input-context)
-  (when-let* ((port (port *application-frame*))
-              (port-pointer (port-pointer port))
-              (event (synthesize-pointer-motion-event port port-pointer))
-              (sheet (event-sheet event)))
-    (frame-input-context-track-pointer frame input-context sheet event)))
-
-(defmacro with-input-context ((type &key override)
-                              (&optional
-                                 object-var type-var event-var options-var)
-                              form
-                              &body pointer-cases)
+;;; FIXME rewrite as a trampoline to INVOKE-WITH-INPUT-CONTEXT. -- jd 2024-08-25
+(defmacro with-input-context
+    ((type &key override)
+     (&optional object-var type-var event-var options-var)
+     form
+     &body pointer-cases)
   (let ((vars `(,(or object-var (gensym "OBJECT"))
                 ,(or type-var (gensym "TYPE"))
                 ,(or event-var (gensym "EVENT"))
@@ -77,7 +71,7 @@
                    (*input-wait-test* #'input-context-wait-test)
                    (*input-wait-handler* #'input-context-event-handler))
                (highlight-current-presentation *application-frame* *input-context*)
-               (return-from ,return-block ,form )))
+               (return-from ,return-block ,form)))
          (declare (ignorable ,@vars))
          (cond ,@(mapcar #'(lambda (pointer-case)
                              (destructuring-bind (case-type &body case-body)
