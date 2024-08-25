@@ -786,3 +786,17 @@ be forms containing FORM."
 (defmacro declmacro (name lambda-list)
   (declare (ignore lambda-list))
   `(quote ,name))
+
+(defvar *level* 1)
+(defun invoke-with-xxx (cont fmt &rest args)
+  (fresh-line *debug-io*)
+  (dotimes (x *level*)
+    (princ ">" *debug-io*))
+  (princ " " *debug-io*)
+  (apply #'format *debug-io* fmt args)
+  (let ((*level* (1+ *level*)))
+    (funcall cont)))
+
+(defmacro xxx ((fmt &rest args) &body body)
+  `(flet ((cont () ,@body))
+     (invoke-with-xxx #'cont ,fmt ,@args)))
