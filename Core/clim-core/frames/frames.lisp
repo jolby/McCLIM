@@ -445,7 +445,7 @@
         (multiple-value-bind (redisplayp clearp)
             (pane-needs-redisplay pane-object)
           (when (or force-p clearp)
-            (setf (frame-highlited-presentation frame) nil))
+            (unhighlight-highlighted-presentation pane))
           (when (or force-p redisplayp)
             (do-redisplay-pane pane-object #'call-next-method clearp)
             (unless (or (eq redisplayp :command-loop) (eq redisplayp :no-clear))
@@ -849,20 +849,7 @@ frames and will not have focus.
                        x y
                        :frame frame
                        :modifier-state modifier)))
-    (when (and (frame-highlited-presentation frame)
-               (not (eq presentation
-                        (car (frame-highlited-presentation frame)))))
-      (highlight-presentation-1 (car (frame-highlited-presentation frame))
-                                (cdr (frame-highlited-presentation frame))
-                                :unhighlight)
-      (setf (frame-highlited-presentation frame) nil))
-    (when (and presentation
-               (not (eq presentation
-                        (car (frame-highlited-presentation frame)))))
-      (setf (frame-highlited-presentation frame)
-            (cons presentation stream))
-      (highlight-presentation-1 presentation stream :highlight))
-    presentation))
+    (set-highlighted-presentation stream presentation)))
 
 (defmethod frame-input-context-track-pointer :before
     ((frame standard-application-frame) input-context
