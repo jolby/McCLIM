@@ -719,32 +719,12 @@ be forms containing FORM."
     `(progn
        (defclass ,name ,super-classes ,slots ,@options)
 
-       ;; This adds a DUMMY slot to the protocol class that signals an
-       ;; error in its initfunction. Thus attempting to make an
-       ;; instance of the class signals an error.
-       ;;
-       ;; For subclasses, the slot is not added (as the method is
-       ;; EQL-specialized on the protocol class itself) so that no
-       ;; runtime time or space overhead is incurred.
-       (defmethod c2mop:compute-slots ((class (eql (find-class ',name))))
-         (list* (make-instance 'c2mop:standard-effective-slot-definition
-                               :name         'dummy
-                               :allocation   :instance
-                               :initform     '#1=(error "~S is a protocol class ~
-                                                         and thus cannot be ~
-                                                         instantiated"
-                                                        ',name)
-                               :initfunction (lambda () #1#))
-                (call-next-method)))
-
        (let ((the-class (find-class ',name)))
          (setf (documentation the-class 'type) "CLIM protocol class"))
 
        (defgeneric ,protocol-predicate (object)
-         (:method ((object t))
-           nil)
-         (:method ((object ,name))
-           t)
+         (:method ((object t)) nil)
+         (:method ((object ,name)) t)
          (:documentation ,predicate-docstring))
 
        ',name)))
