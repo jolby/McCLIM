@@ -768,16 +768,12 @@ a presentation"
                                                :unhighlight))))
   nil)
 
-(defun highlight-current-presentation (frame)
-  (when-let* ((port (port frame))
-              (port-pointer (port-pointer port))
-              (event (synthesize-pointer-motion-event port port-pointer))
-              (sheet (event-sheet event)))
-    (frame-input-context-wait-handler frame sheet event)))
-
 (defun highlight-applicable-presentation (frame stream input-context
                                           &optional (prefer-pointer-window t))
-  (when (or prefer-pointer-window
-            (eq stream (pointer-sheet (port-pointer (port frame)))))
-    (let ((*input-context* input-context))
-      (highlight-current-presentation frame input-context))))
+  (let* ((*input-context* input-context)
+         (port (port frame))
+         (port-pointer (port-pointer port))
+         (event (synthesize-pointer-motion-event port port-pointer))
+         (sheet (event-sheet event)))
+    (when (or prefer-pointer-window (eq stream sheet))
+      (frame-input-context-wait-handler frame sheet event))))

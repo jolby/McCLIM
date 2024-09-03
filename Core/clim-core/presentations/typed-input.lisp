@@ -43,7 +43,12 @@
 
 (defun input-context-wait-handler (stream)
   (declare (ignore stream))
-  (highlight-current-presentation *application-frame*))
+  (let* ((frame *application-frame*)
+         (port (port frame))
+         (pptr (port-pointer port))
+         (event (synthesize-pointer-motion-event port pptr))
+         (sheet (event-sheet event)))
+    (frame-input-context-wait-handler frame sheet event)))
 
 (defun input-context-button-press-handler (stream button-event)
   (declare (ignore stream))

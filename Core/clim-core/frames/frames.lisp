@@ -840,7 +840,10 @@ frames and will not have focus.
   (declare (ignore frame stream event))
   nil)
 
-(defun frame-highlight-at-position (frame stream event)
+(defmethod frame-input-context-wait-handler
+    ((frame standard-application-frame)
+     (stream output-recording-stream)
+     event)
   (let* ((input-context *input-context*)
          (modifier (event-modifier-state event))
          (x (device-event-x event))
@@ -851,12 +854,6 @@ frames and will not have focus.
                         :modifier-state modifier)))
     (set-highlighted-presentation stream presentation)
     (update-pointer-documentation frame input-context stream event)))
-
-(defmethod frame-input-context-wait-handler
-    ((frame standard-application-frame)
-     (stream output-recording-stream)
-     event)
-  (frame-highlight-at-position frame stream event))
 
 (defun simple-event-loop (&optional (frame *application-frame*))
   "An simple event loop for applications that want all events to be handled by
