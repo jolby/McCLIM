@@ -53,25 +53,22 @@
 
 ;;; We update the existing cached record to maintain equality when we compare
 ;;; the old and the new pointer documentation state.
-(defun pointer-documentation-blank-area (sheet event)
-  (when-let ((pd-stream *pointer-documentation-output*))
-    (let ((record (%pointer-documentation-blank-area pd-stream))
-          (x (device-event-x event))
-          (y (device-event-y event)))
-      (if record
-          (setf (presentation-type record)
-                `((blank-area :sheet ,sheet :region ,(make-point x y))
-                  :description "Blank Area")
-                (presentation-object record) event
-                (rectangle-edges* record) (bounding-rectangle* sheet))
-          (setf record (make-blank-area-presentation sheet x y event)
-                (%pointer-documentation-blank-area pd-stream) record))
-      record)))
+(defun pointer-documentation-blank-area (sheet x y)
+  (let* ((pd-stream *pointer-documentation-output*)
+         (record (%pointer-documentation-blank-area pd-stream))
+         (event (make-instance 'pointer-event :modifier-state +no-key+ :sheet sheet :x x :y y)))
+    (if record
+        (setf (presentation-type record)
+              `((blank-area :sheet ,sheet :region ,(make-point x y))
+                :description "Blank Area")
+              (presentation-object record) event
+              (rectangle-edges* record) (bounding-rectangle* sheet))
+        (setf record (make-blank-area-presentation sheet x y event)
+              (%pointer-documentation-blank-area pd-stream) record))
+    record))
 
-(defun compute-pointer-documentation-state (frame input-context stream event)
-  (let* ((current-modifier (event-modifier-state event))
-         (x (device-event-x event))
-         (y (device-event-y event))
+(defun compute-pointer-documentation-state (frame input-context stream x y)
+  (let* ((current-modifier (port-modifier-state (port frame)))
          (result '())
          (other-modifiers '())
          (known-size nil))
@@ -104,69 +101,67 @@
                 input-context frame stream x y :for-menu :for-documentation)))
       (map-translators (stream-output-history stream))
       (setf known-size most-positive-fixnum)
-      (map-translators (pointer-documentation-blank-area stream event)))
+      (map-translators (pointer-documentation-blank-area stream x y)))
     (list current-modifier
           (sort result #'< :key #'car)
           (sort other-modifiers #'<))))
 
-(defun print-pointer-documentation (pstream stream state event)
+(defun print-pointer-documentation (pstream stream state x y)
   (unless state
     (return-from print-pointer-documentation nil))
   (destructuring-bind (current-modifier new-translators other-modifiers) state
-    (let ((x (device-event-x event))
-          (y (device-event-y event)))
-      (when new-translators
-        (loop for (button presentation translator ptype) in new-translators
-              for name = (cadr (assoc button +button-documentation+))
-              for first-one = t then nil
-              do (progn
-                   (unless first-one
-                     (write-string "; " pstream))
-                   (unless (zerop current-modifier)
-                     (print-modifiers pstream current-modifier :short)
-                     (write-string "-" pstream))
-                   (format pstream "~A: " name)
-                   (document-presentation-translator translator
-                                                     presentation
-                                                     ptype
-                                                     *application-frame*
-                                                     event
-                                                     stream
-                                                     x y
-                                                     :stream pstream
-                                                     :documentation-type
-                                                     :pointer))
-              finally (when new-translators
-                        (write-char #\. pstream))))
-      (when other-modifiers
-        (setf other-modifiers (sort other-modifiers #'cmp-modifiers))
-        (terpri pstream)
-        (write-string "To see other commands, press "	pstream)
-        (loop for modifier-tail on other-modifiers
-              for (modifier) = modifier-tail
-              for count from 0
-              do (progn
-                   (if (null (cdr modifier-tail))
-                       (progn
-                         (when (> count 1)
-                           (write-char #\, pstream))
-                         (when (> count 0)
-                           (write-string " or " pstream)))
+    (when new-translators
+      (loop for (button presentation translator ptype) in new-translators
+            for name = (cadr (assoc button +button-documentation+))
+            for first-one = t then nil
+            do (progn
+                 (unless first-one
+                   (write-string "; " pstream))
+                 (unless (zerop current-modifier)
+                   (print-modifiers pstream current-modifier :short)
+                   (write-string "-" pstream))
+                 (format pstream "~A: " name)
+                 (document-presentation-translator translator
+                                                   presentation
+                                                   ptype
+                                                   *application-frame*
+                                                   nil
+                                                   stream
+                                                   x y
+                                                   :stream pstream
+                                                   :documentation-type
+                                                   :pointer))
+            finally (when new-translators
+                      (write-char #\. pstream))))
+    (when other-modifiers
+      (setf other-modifiers (sort other-modifiers #'cmp-modifiers))
+      (terpri pstream)
+      (write-string "To see other commands, press "	pstream)
+      (loop for modifier-tail on other-modifiers
+            for (modifier) = modifier-tail
+            for count from 0
+            do (progn
+                 (if (null (cdr modifier-tail))
+                     (progn
+                       (when (> count 1)
+                         (write-char #\, pstream))
                        (when (> count 0)
-                         (write-string ", " pstream)))
-                   (print-modifiers pstream modifier :long)))
-        (write-char #\. pstream)))))
+                         (write-string " or " pstream)))
+                     (when (> count 0)
+                       (write-string ", " pstream)))
+                 (print-modifiers pstream modifier :long)))
+      (write-char #\. pstream))))
 
-(defun update-pointer-documentation (frame input-context stream event)
-  (when-let ((pd-stream *pointer-documentation-output*))
+(defun update-pointer-documentation (frame input-context stream x y)
+  (let ((pd-stream *pointer-documentation-output*))
     (let ((old-state (pointer-documentation-state pd-stream))
-          (new-state (compute-pointer-documentation-state frame input-context stream event)))
+          (new-state (compute-pointer-documentation-state frame input-context stream x y)))
       (unless (equal old-state new-state)
         (setf (pointer-documentation-state pd-stream) new-state)
         (with-output-buffered (pd-stream)
           (window-clear pd-stream)
           (with-drawing-options (pd-stream :clipping-region (sheet-region pd-stream))
-            (print-pointer-documentation pd-stream stream new-state event)))
+            (print-pointer-documentation pd-stream stream new-state x y)))
         (dispatch-repaint pd-stream +everywhere+)))))
 
 

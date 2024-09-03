@@ -852,7 +852,8 @@ frames and will not have focus.
                         :frame frame
                         :modifier-state modifier)))
     (set-highlighted-presentation stream presentation)
-    (update-pointer-documentation frame input-context stream event)))
+    (frame-document-highlighted-presentation frame presentation input-context stream x y
+                                             (frame-pointer-documentation-output frame))))
 
 (defun simple-event-loop (&optional (frame *application-frame*))
   "An simple event loop for applications that want all events to be handled by
@@ -887,11 +888,12 @@ frames and will not have focus.
    frame presentation input-context
    window-context x y (encapsulating-stream-stream stream)))
 
-;;; IMPLEMENTME
 (defmethod frame-document-highlighted-presentation
     ((frame standard-application-frame) presentation input-context
      window-context x y (stream clim-stream-pane))
-  (values))
+  (declare (ignore presentation))
+  (let ((*pointer-documentation-output* stream))
+    (update-pointer-documentation frame input-context window-context x y)))
 
 
 (defmethod frame-drag-and-drop-feedback
