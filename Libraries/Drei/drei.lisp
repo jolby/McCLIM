@@ -397,13 +397,10 @@ are not available (for example, if they are the editor-panes of
 `drei-instance'), it is possible for this function to return
 NIL."
   (flet ((available-minibuffer-p (pane)
-           (and (or (typep pane 'minibuffer-pane)
-                    (typep pane 'pointer-documentation-pane))
+           (and (typep pane 'minibuffer-pane)
                 (not (eq pane (editor-pane drei-instance))))))
     (find-if #'available-minibuffer-p
-             (list (minibuffer drei-instance)
-                   *minibuffer*
-                   *pointer-documentation-output*))))
+             (list (minibuffer drei-instance) *minibuffer*))))
 
 (defmacro with-bound-drei-special-variables ((drei-instance &key
                                                             (kill-ring nil kill-ring-p)
