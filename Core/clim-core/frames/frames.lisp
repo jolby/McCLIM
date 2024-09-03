@@ -837,8 +837,7 @@ frames and will not have focus.
 
 (defmethod frame-input-context-wait-handler
     ((frame standard-application-frame) stream event)
-  (declare (ignore frame stream event))
-  nil)
+  (unhighlight-highlighted-presentation stream))
 
 (defmethod frame-input-context-wait-handler
     ((frame standard-application-frame)

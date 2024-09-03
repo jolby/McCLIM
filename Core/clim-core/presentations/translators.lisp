@@ -755,8 +755,8 @@ a presentation"
 
 (defun unhighlight-highlighted-presentation
     (stream &optional (prefer-pointer-window t))
-  (declare (ignore prefer-pointer-window))
-  (when-let* ((frame (pane-frame stream))
+  (declare (ignore stream prefer-pointer-window))
+  (when-let* ((frame *application-frame*)
               (highl (frame-highlited-presentation frame)))
     (setf (frame-highlited-presentation frame) nil)
     (destructuring-bind (presentation . stream) highl
