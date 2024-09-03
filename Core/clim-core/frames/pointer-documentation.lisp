@@ -81,14 +81,15 @@
                        (output-record-hit-detection-rectangle* presentation)
                      (* (- max-x min-x) (- max-y min-y)))))
              (consider-gesture (translator presentation context button size)
-               (let* ((existing (assoc-value result button))
-                      (existing-context (third existing))
+               (let* ((new-type (input-context-type context))
+                      (existing (assoc-value result button))
+                      (existing-type (third existing))
                       (existing-size (fourth existing)))
                  (when (or (not existing)
-                           (and (eq context existing-context)
+                           (and (eq new-type existing-type)
                                 (< size existing-size)))
                    (setf (assoc-value result button)
-                         (list presentation translator context size)))))
+                         (list presentation translator new-type size)))))
              (consider-translator (translator presentation context)
                (let ((gesture (gestures-for-pointer-documentation (gesture translator))))
                    (loop with size = (presentation-size presentation)
@@ -115,7 +116,7 @@
     (let ((x (device-event-x event))
           (y (device-event-y event)))
       (when new-translators
-        (loop for (button presentation translator context) in new-translators
+        (loop for (button presentation translator ptype) in new-translators
               for name = (cadr (assoc button +button-documentation+))
               for first-one = t then nil
               do (progn
@@ -127,7 +128,7 @@
                    (format pstream "~A: " name)
                    (document-presentation-translator translator
                                                      presentation
-                                                     (input-context-type context)
+                                                     ptype
                                                      *application-frame*
                                                      event
                                                      stream
