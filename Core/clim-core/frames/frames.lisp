@@ -835,13 +835,14 @@ frames and will not have focus.
   (declare (ignore stream button-press-event))
   nil)
 
-(defmethod frame-input-context-track-pointer
-    ((frame standard-application-frame) input-context stream event)
-  (declare (ignore input-context stream event))
+(defmethod frame-input-context-wait-handler
+    ((frame standard-application-frame) stream event)
+  (declare (ignore frame stream event))
   nil)
 
-(defun frame-highlight-at-position (frame input-context stream event)
-  (let* ((modifier (event-modifier-state event))
+(defun frame-highlight-at-position (frame stream event)
+  (let* ((input-context *input-context*)
+         (modifier (event-modifier-state event))
          (x (device-event-x event))
          (y (device-event-y event))
          (presentation (find-innermost-applicable-presentation
@@ -851,10 +852,11 @@ frames and will not have focus.
     (set-highlighted-presentation stream presentation)
     (update-pointer-documentation frame input-context stream event)))
 
-(defmethod frame-input-context-track-pointer
-    ((frame standard-application-frame) input-context
-     (stream output-recording-stream) event)
-  (frame-highlight-at-position frame input-context stream event))
+(defmethod frame-input-context-wait-handler
+    ((frame standard-application-frame)
+     (stream output-recording-stream)
+     event)
+  (frame-highlight-at-position frame stream event))
 
 (defun simple-event-loop (&optional (frame *application-frame*))
   "An simple event loop for applications that want all events to be handled by

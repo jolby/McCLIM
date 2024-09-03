@@ -41,9 +41,9 @@
     (when (eventp gesture)
       (output-recording-stream-p (event-sheet gesture)))))
 
-(defun input-context-event-handler (stream)
+(defun input-context-wait-handler (stream)
   (declare (ignore stream))
-  (highlight-current-presentation *application-frame* *input-context*))
+  (highlight-current-presentation *application-frame*))
 
 (defun input-context-button-press-handler (stream button-event)
   (declare (ignore stream))
@@ -57,7 +57,7 @@
                   (if override nil *input-context*)))
          (*pointer-button-press-handler* #'input-context-button-press-handler)
          (*input-wait-test* #'input-context-wait-test)
-         (*input-wait-handler* #'input-context-event-handler))
+         (*input-wait-handler* #'input-context-wait-handler))
     (funcall form-cont)))
 
 (defmacro with-input-context

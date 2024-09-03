@@ -240,7 +240,7 @@ no pointer events remain
        wait test, the input wait handler and the pointer button press handler:
 
        - input-context-wait-test            :: (and event-p pointer/keyboard-p)
-       - input-context-event-handler        :: highlight-applicable-presentation
+       - input-context-wait-handler         :: highlight-applicable-presentation
        - input-context-button-press-handler :: throw-highlighted-presentation
 
        /it is not clear whether the event is consumed or not, neither whether
