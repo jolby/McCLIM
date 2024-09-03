@@ -165,7 +165,8 @@
         (setf (pointer-documentation-state pd-stream) new-state)
         (with-output-buffered (pd-stream)
           (window-clear pd-stream)
-          (print-pointer-documentation pd-stream stream new-state event))
+          (with-drawing-options (pd-stream :clipping-region (sheet-region pd-stream))
+            (print-pointer-documentation pd-stream stream new-state event)))
         (dispatch-repaint pd-stream +everywhere+)))))
 
 
