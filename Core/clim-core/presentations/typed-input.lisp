@@ -20,24 +20,35 @@
 (defun input-context-type (context-entry)
   (car context-entry))
 
-;;; Many presentation functions, internal and external, take an input
-;;; context as an argument, but they really only need to look at one
-;;; presentation type.
+(defun input-context-cont (context-entry)
+  (cdr context-entry))
+
+(defun make-input-context-entry (ptype cont)
+  (cons (expand-presentation-type-abbreviation ptype) cont))
+
+;;; Many presentation functions, internal and external, take an input context as
+;;; an argument, but they really only need to look at one presentation type.
 (defun make-fake-input-context (ptype)
-  (list (cons (expand-presentation-type-abbreviation ptype)
-              #'(lambda (object type event options)
-                  (declare (ignore event options))
-                  (error "Fake input context called with object ~S type ~S. ~
-                          This shouldn't happen!"
-                         object type)))))
+  (flet ((input-context-fake-continuation (object type event options)
+           (declare (ignore event options))
+           (error "Fake input context called with object ~S type ~S. ~
+                   This shouldn't happen!"
+                  object type)))
+    (list ptype #'input-context-fake-continuation)))
 
 (defun input-context-wait-test (stream)
   (when-let ((gesture (stream-gesture-available-p stream)))
     (when (eventp gesture)
       (output-recording-stream-p (event-sheet gesture)))))
 
-(defun input-context-event-handler (stream)
-  (highlight-applicable-presentation *application-frame* stream *input-context*))
+(defun input-context-wait-handler (stream)
+  (declare (ignore stream))
+  (let* ((frame *application-frame*)
+         (port (port frame))
+         (pptr (port-pointer port))
+         (event (synthesize-pointer-motion-event port pptr))
+         (sheet (event-sheet event)))
+    (frame-input-context-wait-handler frame sheet event)))
 
 (defun input-context-button-press-handler (stream button-event)
   (declare (ignore stream))
@@ -45,46 +56,45 @@
                                             (event-sheet button-event)
                                             button-event))
 
-(defun highlight-current-presentation (frame input-context)
-  (when-let* ((port (port *application-frame*))
-              (port-pointer (port-pointer port))
-              (event (synthesize-pointer-motion-event port port-pointer))
-              (sheet (event-sheet event)))
-    (frame-input-context-track-pointer frame input-context sheet event)))
+(defun invoke-with-input-context (form-cont case-cont ptype &key override)
+  (let* ((*input-context*
+           (list* (make-input-context-entry ptype case-cont)
+                  (if override nil *input-context*)))
+         (*pointer-button-press-handler* #'input-context-button-press-handler)
+         (*input-wait-test* #'input-context-wait-test)
+         (*input-wait-handler* #'input-context-wait-handler))
+    (funcall form-cont)))
 
-(defmacro with-input-context ((type &key override)
-                              (&optional
-                                 object-var type-var event-var options-var)
-                              form
-                              &body pointer-cases)
+(defmacro with-input-context
+    ((type &rest args &key override)
+     (&optional (object-var  (gensym "OBJECT"))
+                (type-var    (gensym "TYPE"))
+                (event-var   (gensym "EVENT"))
+                (options-var (gensym "OPTIONS")))
+     form
+     &body pointer-cases)
+  (declare (ignore override))
   (let ((vars `(,(or object-var (gensym "OBJECT"))
                 ,(or type-var (gensym "TYPE"))
                 ,(or event-var (gensym "EVENT"))
                 ,(or options-var (gensym "OPTIONS"))))
-        (return-block (gensym "RETURN-BLOCK"))
+        (case-cont (gensym "POINTER-CASES"))
+        (form-cont (gensym "CONTINUATION"))
         (context-block (gensym "CONTEXT-BLOCK")))
-    `(block ,return-block
-       (multiple-value-bind ,vars
-           (block ,context-block
-             (let ((*input-context*
-                     (cons (cons (expand-presentation-type-abbreviation ,type)
-                                 #'(lambda (object type event options)
-                                     (return-from ,context-block
-                                       (values object type event options))))
-                           ,(if override nil '*input-context*)))
-                   (*pointer-button-press-handler*
-                     #'input-context-button-press-handler)
-                   (*input-wait-test* #'input-context-wait-test)
-                   (*input-wait-handler* #'input-context-event-handler))
-               (highlight-current-presentation *application-frame* *input-context*)
-               (return-from ,return-block ,form )))
-         (declare (ignorable ,@vars))
-         (cond ,@(mapcar #'(lambda (pointer-case)
-                             (destructuring-bind (case-type &body case-body)
-                                 pointer-case
-                               `((presentation-subtypep ,type-var ',case-type)
-                                 ,@case-body)))
-                         pointer-cases))))))
+    `(block ,context-block
+       (flet ((,case-cont ,vars
+                (declare (ignorable ,@vars))
+                (return-from ,context-block
+                  (cond ,@(mapcar #'(lambda (pointer-case)
+                                      (destructuring-bind (case-type &body case-body)
+                                          pointer-case
+                                        `((presentation-subtypep ,type-var ',case-type)
+                                          ,@case-body)))
+                                  pointer-cases))))
+              (,form-cont () ,form))
+         (invoke-with-input-context (function ,form-cont)
+                                    (function ,case-cont)
+                                    ,type ,@args)))))
 
 (define-presentation-generic-function %presentation-default-processor
     presentation-default-processor

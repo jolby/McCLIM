@@ -1,5 +1,27 @@
 * Changes in mcclim-0.9.9 relative to 0.9.8 Yule:
 
+** [2024-09-03 Tue] Rewrite POINTER-DOCUMENTATION to fix performance issues
+
+This involves better caching and more responsive handler when we wait for input.
+
+
+** [2024-07-14 Sun] fix a memory leak in clx backend
+
+** [2024-06-05 Wed] WITH-OUTPUT-TO-PIXMAP creates a pixmap with transparent background
+
+It is not necessary to clean it anymore. MEDIUM-CLEAR-AREA handles now
+transparency as expected too (i.e it uses :src operation instead of :over).
+
+** [2024-06-04 Tue] ps/pdf backends use the correct transformation for text
+
+** [2024-05-14 Tue] implement vertical text for backends using ttf renderer
+
+This change also makes transform-glyphs work as specified in the specificaiton.
+
+** [2024-03-24 Sun] allow selecting children of the presentation sequence
+
+** [2024-03-24 Sun] bugfix: repaint scroll bars consistently
+
 ** [2024-02-13 Tue] Performance improvements for X11 text rendering
 
 The untransformed text renders around 1.5x faster and the transformed text

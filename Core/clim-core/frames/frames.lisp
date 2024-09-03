@@ -445,7 +445,7 @@
         (multiple-value-bind (redisplayp clearp)
             (pane-needs-redisplay pane-object)
           (when (or force-p clearp)
-            (setf (frame-highlited-presentation frame) nil))
+            (unhighlight-highlighted-presentation pane))
           (when (or force-p redisplayp)
             (do-redisplay-pane pane-object #'call-next-method clearp)
             (unless (or (eq redisplayp :command-loop) (eq redisplayp :no-clear))
@@ -835,44 +835,25 @@ frames and will not have focus.
   (declare (ignore stream button-press-event))
   nil)
 
-(defmethod frame-input-context-track-pointer
-    ((frame standard-application-frame) input-context stream event)
-  (declare (ignore input-context stream event))
-  nil)
+(defmethod frame-input-context-wait-handler
+    ((frame standard-application-frame) stream event)
+  (unhighlight-highlighted-presentation stream))
 
-(defun frame-highlight-at-position (frame stream x y modifier input-context)
-  "Given stream x,y; key modifiers; input-context, find the applicable
-   presentation and maybe highlight it."
-  (let ((presentation (find-innermost-applicable-presentation
-                       input-context
-                       stream
-                       x y
-                       :frame frame
-                       :modifier-state modifier)))
-    (when (and (frame-highlited-presentation frame)
-               (not (eq presentation
-                        (car (frame-highlited-presentation frame)))))
-      (highlight-presentation-1 (car (frame-highlited-presentation frame))
-                                (cdr (frame-highlited-presentation frame))
-                                :unhighlight)
-      (setf (frame-highlited-presentation frame) nil))
-    (when (and presentation
-               (not (eq presentation
-                        (car (frame-highlited-presentation frame)))))
-      (setf (frame-highlited-presentation frame)
-            (cons presentation stream))
-      (highlight-presentation-1 presentation stream :highlight))
-    presentation))
-
-(defmethod frame-input-context-track-pointer :before
-    ((frame standard-application-frame) input-context
-     (stream output-recording-stream) event)
-  (frame-highlight-at-position frame stream
-                               (device-event-x event)
-                               (device-event-y event)
-                               (event-modifier-state event)
-                               input-context)
-  (update-pointer-documentation frame input-context stream event))
+(defmethod frame-input-context-wait-handler
+    ((frame standard-application-frame)
+     (stream output-recording-stream)
+     event)
+  (let* ((input-context *input-context*)
+         (modifier (event-modifier-state event))
+         (x (device-event-x event))
+         (y (device-event-y event))
+         (presentation (find-innermost-applicable-presentation
+                        input-context stream x y
+                        :frame frame
+                        :modifier-state modifier)))
+    (set-highlighted-presentation stream presentation)
+    (frame-document-highlighted-presentation frame presentation input-context stream x y
+                                             (frame-pointer-documentation-output frame))))
 
 (defun simple-event-loop (&optional (frame *application-frame*))
   "An simple event loop for applications that want all events to be handled by
@@ -893,6 +874,26 @@ frames and will not have focus.
 (defmethod reset-frame (frame &rest client-settings)
   (loop for (setting value) on client-settings by #'cddr
         do (setf (client-setting frame setting) value)))
+
+
+(defmethod frame-document-highlighted-presentation
+    ((frame standard-application-frame) presentation input-context
+     window-context x y stream)
+  (values))
+
+(defmethod frame-document-highlighted-presentation
+    ((frame standard-application-frame) presentation input-context
+     window-context x y (stream encapsulating-stream))
+  (frame-document-highlighted-presentation
+   frame presentation input-context
+   window-context x y (encapsulating-stream-stream stream)))
+
+(defmethod frame-document-highlighted-presentation
+    ((frame standard-application-frame) presentation input-context
+     window-context x y (stream clim-stream-pane))
+  (declare (ignore presentation))
+  (let ((*pointer-documentation-output* stream))
+    (update-pointer-documentation frame input-context window-context x y)))
 
 
 (defmethod frame-drag-and-drop-feedback

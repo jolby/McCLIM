@@ -729,18 +729,51 @@ a presentation"
                   :modifier-state 0
                   :button +pointer-left-button+)))
 
+(defun set-highlighted-presentation
+    (stream presentation &optional (prefer-pointer-window t))
+  (declare (ignore prefer-pointer-window))
+  (let* ((frame (pane-frame stream))
+         (highl (frame-highlited-presentation frame))
+         (highlighted-presentation (car highl))
+         (highlighted-stream (cdr highl))
+         (same-presentation-p (eq presentation highlighted-presentation))
+         (unhighlight-p (and highlighted-presentation (not same-presentation-p)))
+         (rehighlight-p (and presentation (not same-presentation-p))))
+    (flet ((highlight (record sheet state)
+             (funcall-presentation-generic-function highlight-presentation
+                                                    (presentation-type record)
+                                                    record sheet state)))
+      (when (or unhighlight-p rehighlight-p)
+        (with-output-recording-options (stream :record nil)
+          (when unhighlight-p
+            (highlight highlighted-presentation highlighted-stream :unhighlight))
+          (when rehighlight-p
+            (highlight presentation stream :highlight)))
+        (setf (frame-highlited-presentation frame)
+              (and presentation (cons presentation stream))))))
+  presentation)
+
+(defun unhighlight-highlighted-presentation
+    (stream &optional (prefer-pointer-window t))
+  (declare (ignore stream prefer-pointer-window))
+  (when-let* ((frame *application-frame*)
+              (highl (frame-highlited-presentation frame)))
+    (setf (frame-highlited-presentation frame) nil)
+    (destructuring-bind (presentation . stream) highl
+      (with-output-recording-options (stream :record nil)
+        (funcall-presentation-generic-function highlight-presentation
+                                               (presentation-type presentation)
+                                               presentation
+                                               stream
+                                               :unhighlight))))
+  nil)
+
 (defun highlight-applicable-presentation (frame stream input-context
                                           &optional (prefer-pointer-window t))
-  (when-let* ((event (stream-gesture-available-p stream))
-              (sheet (typecase event
-                       (pointer-event
-                        (event-sheet event))
-                       (keyboard-event
-                        (pointer-sheet (port-pointer (port stream)))))))
+  (let* ((*input-context* input-context)
+         (port (port frame))
+         (port-pointer (port-pointer port))
+         (event (synthesize-pointer-motion-event port port-pointer))
+         (sheet (event-sheet event)))
     (when (or prefer-pointer-window (eq stream sheet))
-      (frame-input-context-track-pointer frame input-context sheet event))))
-
-;;; FIXME missing functions
-;;;
-;;; set-highlighted-presentation
-;;; unhighlight-highlighted-presentation
+      (frame-input-context-wait-handler frame sheet event))))
