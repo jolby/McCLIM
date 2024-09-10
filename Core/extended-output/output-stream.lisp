@@ -73,6 +73,11 @@
         (cursor-offset cursor) (values 0 0)
         (cursor-extent cursor) (values 0 0)))
 
+(defun empty-stream-cursor (stream cursor)
+  (declare (ignore stream))
+  (setf (cursor-offset cursor) (values 0 0)
+        (cursor-extent cursor) (values 0 0)))
+
 (defmethod stream-force-output :after ((stream standard-extended-output-stream))
   (when (stream-close-text-output-record stream)
     (seos-finish-output stream))
@@ -146,7 +151,7 @@
          (:right-to-left (values (- cx hsize hspace) y0)))
      (unless nil                      ; soft-newline-p
        ;; This will close the output record if the stream is recorded.
-       (reset-stream-cursor stream cursor)
+       (empty-stream-cursor stream cursor)
        (force-output stream))
      (setf (cursor-position cursor) (values updated-cx updated-cy))))
   (when-let ((after-line-break-fn (after-line-break stream)))
