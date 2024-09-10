@@ -23,6 +23,10 @@
   (clim:run-frame-top-level
    (clim:make-application-frame 'coordinate-swizzling)))
 
+(define-coordinate-swizzling-command (com-clear :name t) ()
+  (window-clear (clim:find-pane-named clim:*application-frame* 'app))
+  (window-clear (clim:find-pane-named clim:*application-frame* 'int)))
+
 (define-coordinate-swizzling-command (com-fill :name t) ()
   (let ((pane (clim:find-pane-named clim:*application-frame* 'app))
         (time (get-internal-real-time)))
