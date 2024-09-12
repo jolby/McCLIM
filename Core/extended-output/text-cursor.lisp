@@ -118,6 +118,13 @@
         (cursor-extent target) (cursor-extent source))
   target)
 
+(defun increment-cursor-position (cursor dx dy)
+  (let ((dx (or dx 0))
+        (dy (or dy 0)))
+    (multiple-value-bind (x y) (cursor-position cursor)
+      (setf (cursor-position cursor)
+            (values (+ x dx) (+ y dy))))))
+
 ;;; This macro is used to ensure that the cursor is restored to its old state
 ;;; after the operation. -- jd 2024-01-05
 (defmacro with-cursor-off ((cursor) &body body)

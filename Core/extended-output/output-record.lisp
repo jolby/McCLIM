@@ -1633,9 +1633,9 @@ the associated sheet can be determined."
 (defmethod replay-output-record ((self standard-text-displayed-output-record) stream
                                  &optional region (x-offset 0) (y-offset 0))
   (declare (ignore region))
-  (let ((cursor (stream-text-cursor stream)))
+  (let ((cursor (make-instance 'standard-text-cursor :sheet stream)))
     (update-cursor cursor (start-cursor self))
-    (stream-increment-cursor-position stream x-offset y-offset)
+    (increment-cursor-position cursor x-offset y-offset)
     (with-identity-transformation (stream)
       (loop for record across (slot-value self 'objects)
             do (multiple-value-bind (x0 y0) (output-record-origin record)
