@@ -353,7 +353,9 @@ last line."
 error if there is no such line (note that even an empty buffer
 consists of a single line on display, as long as it has been
 redislayed at some point)."
-  (elt (displayed-lines view) (1- (displayed-lines-count view))))
+  (let ((count (displayed-lines-count view)))
+    (when (plusp count)
+      (elt (displayed-lines view) (1- count)))))
 
 (defun ensure-line-stroke-information-size (line min-size)
   "Ensure that the array of strokes in `line' contains at least
