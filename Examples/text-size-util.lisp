@@ -25,7 +25,8 @@
                  :accessor text-size*)
    (%rectangle   :initarg  :rectangle
                  :type     (member nil :text-size :text-bounding-rectangle)
-                 :accessor rectangle)
+                 :accessor rectangle
+                 :initform :text-size)
    (%hook        :initarg  :hook
                  :accessor hook
                  :initform nil))
