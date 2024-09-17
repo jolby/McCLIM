@@ -66,12 +66,10 @@ activated with GESTURE"))
            (funcall input-sensitizer
                     real-stream
                     #'(lambda ()
-                        (stream-add-output-record real-stream record)
-                        (when (stream-drawing-p real-stream)
-                          (replay record real-stream)))))
-          ;; We still want to replay it for the cursor visibility change...
+                        (stream-add-output-record real-stream record))))
+          ;; We still want to repaint it for the cursor visibility change...
           ((stream-drawing-p real-stream)
-           (replay record real-stream) ))
+           (dispatch-repaint real-stream record)))
     ;; FIXME this causes a line break even on an empty input. A most notable
     ;; example is when the command is accepted with :ECHO NIL -- jd 2022-12-09
     (setf (stream-cursor-position real-stream)
