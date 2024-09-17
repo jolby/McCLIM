@@ -222,7 +222,7 @@
         (setf (cursor-offset cursor) (values bx by))
         (setf (cursor-extent cursor) (values ex ey))
         (seos-record-output stream vector start split)
-        (when (/= split end)
+        (when (and split (/= split end))
           (go :break-line))))))
 
 

@@ -518,7 +518,7 @@ record."))
     (call-next-method)))
 
 (defmethod (setf active) :after (new-val (drei drei-area))
-  (replay drei (editor-pane drei)))
+  (dispatch-repaint (editor-pane drei) drei))
 
 (defmethod additional-command-tables append ((drei drei-area) (table drei-command-table))
   `(exclusive-input-editor-table))
