@@ -175,8 +175,3 @@
                                  &key (timeout nil) (wait-function nil))
   (event-listen-or-wait (delegate-sheet-delegate sheet)
                         :timeout timeout :wait-function wait-function))
-
-;;; Class actually used by panes.
-
-(defclass clim-sheet-input-mixin (standard-sheet-input-mixin)
-  ())

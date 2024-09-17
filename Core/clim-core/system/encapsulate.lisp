@@ -396,14 +396,10 @@
 (def-stream-method (setf medium-buffering-output-p)
     (buffered-p (stream standard-encapsulating-stream)))
 
-(defmethod invoke-with-drawing-options ((medium standard-encapsulating-stream)
-                                        continuation &rest drawing-options)
-  (flet ((trampoline (old-medium)
-           (declare (ignore old-medium))
-           (funcall continuation medium)))
-    (declare (dynamic-extent #'trampoline))
-    (apply #'invoke-with-drawing-options
-           (slot-value medium 'stream) #'trampoline drawing-options)))
+(defmethod invoke-with-drawing-options
+    ((self standard-encapsulating-stream) cont &rest opts)
+  (with-drawing-options* ((encapsulating-stream-stream self) opts)
+    (funcall cont self)))
 
 ;;; Extended Input Streams
 

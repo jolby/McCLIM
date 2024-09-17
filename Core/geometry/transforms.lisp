@@ -123,7 +123,7 @@ transformation protocol."))
 (defmethod print-object ((transformation standard-hairy-transformation) sink)
   (maybe-print-readably (transformation sink)
     (print-unreadable-object (transformation sink :identity nil :type t)
-      (apply #'format sink "~S ~S ~S ~S ~S ~S"
+      (apply #'format sink "~,2f ~,2f ~,2f ~,2f ~,2f ~,2f"
              (multiple-value-list (get-transformation transformation))))))
 
 (defmethod print-object ((transformation standard-transformation) sink)

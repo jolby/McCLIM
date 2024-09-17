@@ -6,7 +6,7 @@
                     &rest args
                     &key clipping-region transformation)
   (declare (ignorable clipping-region transformation args))
-  (climi::with-medium-options (medium args)
+  (climi::with-drawing-options* (medium args)
     (draw-pattern* medium image x y)))
 
 (clim-internals::def-graphic-op draw-image* (image x y))

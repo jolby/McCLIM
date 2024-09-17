@@ -113,49 +113,37 @@
         (with-clipping-region (orig-medium clipping-region)
           (funcall func orig-medium))))))
 
-;;; The generic function DO-GRAPHICS-WITH-OPTIONS is internal to the
-;;; CLIM-INTERNALS package.  It is used in the expansion of the macro
-;;; WITH-MEDIUM-OPTIONS.
-(defgeneric do-graphics-with-options (medium function &rest options)
-  (:method (medium func &rest options)
-    (declare (ignore options))
-    (maybe-funcall func medium))
-  (:method ((medium medium) func &rest options)
-    (let ((*foreground-ink* (medium-foreground medium))
-          (*background-ink* (medium-background medium)))
-      (apply #'do-graphics-with-options-internal medium medium func options))))
-
-(defmacro with-medium-options ((medium args) &body body)
-  `(flet ((graphics-op (medium)
-            (declare (ignorable medium))
-            ,@body))
-     (declare (dynamic-extent #'graphics-op))
-     (apply #'do-graphics-with-options ,medium #'graphics-op ,args)))
-
 (defmacro with-drawing-options ((medium &rest drawing-options) &body body)
   (with-stream-designator (medium '*standard-output*)
     (with-gensyms (gcontinuation cont-arg)
       `(flet ((,gcontinuation (,cont-arg)
                 (declare (ignore ,cont-arg))
                 ,@body))
-         (declare (dynamic-extent #',gcontinuation))
+         (declare (dynamic-extent (function ,gcontinuation)))
          (invoke-with-drawing-options
-          ,medium #',gcontinuation ,@drawing-options)))))
+          ,medium (function ,gcontinuation) ,@drawing-options)))))
 
-(defmethod invoke-with-drawing-options ((medium medium) continuation
-                                        &rest drawing-options
-                                        &key ink transformation clipping-region
-                                        line-style text-style
-                                        &allow-other-keys)
-  (declare (ignore ink transformation clipping-region line-style text-style))
-  (with-medium-options (medium drawing-options)
-    (funcall continuation medium)))
+;;; Same as the above, but applies args..
+(defmacro with-drawing-options* ((medium drawing-options) &body body)
+  (with-stream-designator (medium '*standard-output*)
+    (with-gensyms (gcontinuation cont-arg)
+      `(flet ((,gcontinuation (,cont-arg)
+                (declare (ignore ,cont-arg))
+                ,@body))
+         (declare (dynamic-extent #',gcontinuation))
+         (apply #'invoke-with-drawing-options
+                ,medium (function ,gcontinuation) ,drawing-options)))))
 
 ;;; Compatibility with real CLIM
-(defmethod invoke-with-drawing-options
-    (medium continuation &rest drawing-options)
-  (declare (ignore drawing-options))
-  (funcall continuation medium))
+(defmethod invoke-with-drawing-options (self cont &rest opts)
+  (declare (ignore opts))
+  (funcall cont self))
+
+(defmethod invoke-with-drawing-options ((self medium) cont &rest opts)
+  (let ((*foreground-ink* (medium-foreground self))
+        (*background-ink* (medium-background self)))
+    (apply #'do-graphics-with-options-internal
+           self self cont opts)))
 
 (defmethod invoke-with-identity-transformation
     ((medium medium) continuation)
@@ -209,50 +197,50 @@
 
 (defmethod draw-design (medium (design point)
                         &rest options &key &allow-other-keys)
-  (with-medium-options (medium options)
+  (with-drawing-options* (medium options)
     (medium-draw-point* medium (point-x design) (point-y design))))
 
 (defmethod draw-design (medium (design polyline)
                         &rest options &key &allow-other-keys)
-  (with-medium-options (medium options)
+  (with-drawing-options* (medium options)
     (let ((coords (expand-point-seq (polygon-points design)))
           (closed (polyline-closed design)))
      (medium-draw-polygon* medium coords closed nil))))
 
 (defmethod draw-design (medium (design polygon)
                         &rest options &key (filled t) &allow-other-keys)
-  (with-medium-options (medium options)
+  (with-drawing-options* (medium options)
     (let ((coords (expand-point-seq (polygon-points design))))
       (medium-draw-polygon* medium coords t filled))))
 
 (defmethod draw-design (medium (design polybezier)
                         &rest options &key &allow-other-keys)
-  (with-medium-options (medium options)
+  (with-drawing-options* (medium options)
     (let ((coords (expand-point-seq (bezigon-points design))))
       (medium-draw-bezigon* medium coords nil nil))))
 
 (defmethod draw-design (medium (design bezigon)
                         &rest options &key (closed t) (filled t) &allow-other-keys)
-  (with-medium-options (medium options)
+  (with-drawing-options* (medium options)
     (let ((coords (expand-point-seq (bezigon-points design))))
      (medium-draw-bezigon* medium coords closed filled))))
 
 (defmethod draw-design (medium (design line)
                         &rest options &key &allow-other-keys)
-  (with-medium-options (medium options)
+  (with-drawing-options* (medium options)
     (multiple-value-bind (x1 y1) (line-start-point* design)
       (multiple-value-bind (x2 y2) (line-end-point* design)
         (medium-draw-line* medium x1 y1 x2 y2)))))
 
 (defmethod draw-design (medium (design rectangle)
                         &rest options &key (filled t) &allow-other-keys)
-  (with-medium-options (medium options)
+  (with-drawing-options* (medium options)
     (multiple-value-bind (x1 y1 x2 y2) (rectangle-edges* design)
       (medium-draw-rectangle* medium x1 y1 x2 y2 filled))))
 
 (defmethod draw-design (medium (design ellipse)
                         &rest options &key (filled t) &allow-other-keys)
-  (with-medium-options (medium options)
+  (with-drawing-options* (medium options)
     (multiple-value-bind (cx cy) (ellipse-center-point* design)
       (multiple-value-bind (r1x r1y r2x r2y) (ellipse-radii design)
         (let ((sa (or (ellipse-start-angle design) 0.0))
@@ -261,7 +249,7 @@
 
 (defmethod draw-design (medium (design elliptical-arc)
                         &rest options &key &allow-other-keys)
-  (with-medium-options (medium options)
+  (with-drawing-options* (medium options)
     (multiple-value-bind (cx cy) (ellipse-center-point* design)
       (multiple-value-bind (r1x r1y r2x r2y) (ellipse-radii design)
         (let ((sa (or (ellipse-start-angle design) 0.0))

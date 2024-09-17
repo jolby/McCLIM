@@ -610,9 +610,9 @@
   +identity-transformation+)
 
 (defclass sheet-transformation-mixin ()
-  ((transformation :initform +identity-transformation+
-                   :initarg :transformation
-                   :accessor sheet-transformation)))
+  ((sheet-transformation :initform +identity-transformation+
+                         :initarg :transformation
+                         :accessor sheet-transformation)))
 
 (defclass sheet-translation-mixin (sheet-transformation-mixin)
   ())
