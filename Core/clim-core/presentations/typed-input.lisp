@@ -80,21 +80,24 @@
                 ,(or options-var (gensym "OPTIONS"))))
         (case-cont (gensym "POINTER-CASES"))
         (form-cont (gensym "CONTINUATION"))
-        (context-block (gensym "CONTEXT-BLOCK")))
+        (context-block (gensym "CONTEXT-BLOCK"))
+        (outer-context (gensym "OUTER-CONTEXT")))
     `(block ,context-block
-       (flet ((,case-cont ,vars
-                (declare (ignorable ,@vars))
-                (return-from ,context-block
-                  (cond ,@(mapcar #'(lambda (pointer-case)
-                                      (destructuring-bind (case-type &body case-body)
-                                          pointer-case
-                                        `((presentation-subtypep ,type-var ',case-type)
-                                          ,@case-body)))
-                                  pointer-cases))))
-              (,form-cont () ,form))
-         (invoke-with-input-context (function ,form-cont)
-                                    (function ,case-cont)
-                                    ,type ,@args)))))
+       (let ((,outer-context *input-context*))
+         (flet ((,case-cont ,vars
+                  (declare (ignorable ,@vars))
+                  (let ((*input-context* ,outer-context))
+                    (return-from ,context-block
+                      (cond ,@(mapcar #'(lambda (pointer-case)
+                                          (destructuring-bind (case-type &body case-body)
+                                              pointer-case
+                                            `((presentation-subtypep ,type-var ',case-type)
+                                              ,@case-body)))
+                                      pointer-cases)))))
+                (,form-cont () ,form))
+           (invoke-with-input-context (function ,form-cont)
+                                      (function ,case-cont)
+                                      ,type ,@args))))))
 
 (define-presentation-generic-function %presentation-default-processor
     presentation-default-processor
