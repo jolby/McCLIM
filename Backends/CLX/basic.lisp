@@ -25,6 +25,33 @@
    (cursor-table :initform (make-hash-table :test #'eq)
                  :accessor clx-port-cursor-table)))
 
+(defmethod initialize-instance :after ((port clx-basic-port) &rest args)
+  (declare (ignore args))
+  (let ((options (cdr (port-server-path port))))
+    (setf (clx-port-display port)
+          (xlib:open-display (getf options :host)
+                             :display (getf options :display-id)
+                             :protocol (getf options :protocol)))
+    (setf (xlib:display-error-handler (clx-port-display port))
+          #'clx-error-handler)
+    ;; Uncomment this when debugging CLX backend if asynchronous errors become
+    ;; troublesome.
+    #+ (or)
+    (setf (xlib:display-after-function (clx-port-display port))
+          #'xlib:display-finish-output)
+    (setf (clx-port-screen port)
+          (nth (getf options :screen-id)
+               (xlib:display-roots (clx-port-display port))))
+    (setf (clx-port-window port) (xlib:screen-root (clx-port-screen port)))
+    (make-cursor-table port)
+    (make-graft port)
+    (setf (slot-value port 'pointer)
+          (make-instance 'clim-clx::clx-basic-pointer :port port))
+    (push (apply #'make-instance 'clx-frame-manager :port port options)
+          (slot-value port 'frame-managers))
+    (clime:port-all-font-families port)
+    (restart-port port)))
+
 (defclass clx-basic-pointer (standard-pointer)
   ()
   (:default-initargs :cursor :upper-left))
@@ -41,45 +68,10 @@
                    (eq error-name 'xlib:match-error)))
     (apply #'xlib:default-error-handler display error-name args)))
 
-(defgeneric initialize-clx (port))
-
-(defmethod initialize-clx ((port clx-basic-port))
-  (let ((options (cdr (port-server-path port))))
-    (setf (clx-port-display port)
-          (xlib:open-display (getf options :host)
-                             :display (getf options :display-id)
-                             :protocol (getf options :protocol)))
-    (progn
-      (setf (xlib:display-error-handler (clx-port-display port))
-            #'clx-error-handler)
-      ;; Uncomment this when debugging CLX backend if asynchronous
-      ;; errors become troublesome.
-      #+nil
-      (setf (xlib:display-after-function (clx-port-display port))
-            #'xlib:display-finish-output))
-    (setf (clx-port-screen port)
-          (nth (getf options :screen-id)
-               (xlib:display-roots (clx-port-display port))))
-    (setf (clx-port-window port) (xlib:screen-root (clx-port-screen port)))
-    (make-cursor-table port)
-    (make-graft port)
-    (when clim-sys:*multiprocessing-p*
-      (setf (port-event-process port)
-        (clim-sys:make-process
-         (lambda ()
-           (loop
-             (with-simple-restart
-                 (restart-event-loop
-                  "Restart CLIM's event loop.")
-                 (loop
-                   (process-next-event port)) )))
-         :name (format nil "~S's event process." port))))))
-
 (defmethod destroy-port :before ((port clx-basic-port))
   (when-let ((display (clx-port-display port)))
     (setf (clx-port-display port) nil)
-    (handler-case
-        (xlib:close-display display)
+    (handler-case (xlib:close-display display)
       (stream-error ()
         (xlib:close-display display :abort t)))))
 

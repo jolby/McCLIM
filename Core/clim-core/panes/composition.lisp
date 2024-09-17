@@ -1116,6 +1116,7 @@
   (setf (pane-background pane) +deep-pink+))
 
 (defmethod compose-space ((pane viewport-pane) &rest args &key width height)
+  (declare (ignore width height))
   (apply #'compose-space (sheet-child pane) args))
 
 (defmethod allocate-space ((pane viewport-pane) width height)

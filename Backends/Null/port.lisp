@@ -47,9 +47,6 @@
 (defmethod shrink-mirror ((port null-port) (mirror mirrored-sheet-mixin))
   nil)
 
-(defmethod destroy-port :before ((port null-port))
-  nil)
-
 (defmethod process-next-event ((port null-port) &key wait-function (timeout nil))
   (cond ((maybe-funcall wait-function)
          (values nil :wait-function))

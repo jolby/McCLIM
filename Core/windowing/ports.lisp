@@ -47,21 +47,25 @@
                  (setf port-class class
                        server-path (if (null parser)
                                        path
-                                       (funcall parser path)))))))
+                                       (funcall parser path))))))
+           (search-port ()
+             (find server-path *all-ports* :test #'equal
+                                           :key #'port-server-path))
+           (create-port (class)
+             (let ((port (make-instance class :server-path server-path)))
+               (push port *all-ports*)
+               port)))
       (if (null server-path)
           (loop for port-type in *server-path-search-order*
                 do (try-port port-type (list port-type))
                 while (null port-class))
           (try-port (first server-path) server-path))
       (when (null port-class)
-        (if server-path
-            (error "No CLIM backends have been loaded!~%Server-path: ~s." server-path)
-            (error "No CLIM backends have been loaded!")))
+        (error "No CLIM backends have been loaded! (~s)." server-path))
       (with-lock-held (*all-ports-lock*)
-        (if-let ((port (find server-path *all-ports* :test #'equal :key #'port-server-path)))
+        (if-let ((port (search-port)))
           (values port t)
-          (values (first (push (make-instance port-class :server-path server-path) *all-ports*))
-                  nil))))))
+          (values (create-port port-class) nil))))))
 
 (defmacro with-port ((port-var server &rest args &key &allow-other-keys)
                      &body body)
@@ -138,11 +142,6 @@
         (setf (focused-sheet top-sheet) new-sheet))
       (note-input-focus-changed old-sheet nil)
       (note-input-focus-changed new-sheet t))))
-
-(defmethod destroy-port :before ((port basic-port))
-  (when (and *multiprocessing-p* (port-event-process port))
-    (destroy-process (port-event-process port))
-    (setf (port-event-process port) nil)))
 
 
 ;;; Mirrors
@@ -460,16 +459,30 @@
 (defun map-over-ports (function)
   (mapc function *all-ports*))
 
+(defun port-io-loop (port)
+  (loop (with-simple-restart
+            (restart-event-loop "Restart CLIM's I/O loop.")
+          (loop (process-next-event port)) )))
+
 (defmethod restart-port ((port basic-port))
-  nil)
+  (when-let ((process (port-event-process port)))
+    (when (process-state process)
+      (destroy-process process))
+    (setf (port-event-process port) nil))
+  (when *multiprocessing-p*
+    (setf (port-event-process port)
+          (clim-sys:make-process
+           (climi::curry #'port-io-loop port)
+           :name (format nil "~S's I/O process." port))))
+  t)
 
 (defmethod destroy-port ((port basic-port))
-  nil)
-
-(defmethod destroy-port :around ((port basic-port))
-  (unwind-protect
-       (call-next-method)
-    (setf *all-ports* (remove port *all-ports*))))
+  (when-let ((process (port-event-process port)))
+    (when (process-state process)
+      (destroy-process process))
+    (setf (port-event-process port) nil))
+  (setf *all-ports* (remove port *all-ports*))
+  t)
 
 ;;; Graft
 

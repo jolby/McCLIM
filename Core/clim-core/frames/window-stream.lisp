@@ -65,9 +65,9 @@
                          :height height
                          :initargs args
                          (typecase input-buffer
-                           (event-queue (list :frame-event-queue input-buffer))
-                           (vector      (list :frame-input-buffer input-buffer))
-                           (otherwise   nil)))))
+                           (queue  (list :frame-event-queue input-buffer))
+                           (vector (list :frame-input-buffer input-buffer))
+                           (otherwise nil)))))
       ;; Adopt and enable the pane
       (when (eq (frame-state frame) :disowned)
         (adopt-frame fm frame))
@@ -91,7 +91,7 @@
   (with-application-frame (frame)
     (handler-case
         (let ((queue (frame-event-queue frame)))
-          (loop for event = (event-queue-read queue)
+          (loop for event = (queue-read queue)
                 ;; EVENT-QUEUE-READ in single-process mode calls
                 ;; PROCESS-NEXT-EVENT itself.
                 do (handle-event (event-sheet event) event)))

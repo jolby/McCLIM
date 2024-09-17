@@ -109,56 +109,55 @@ depends on a port."))
 function returns when wait-function predicate yields true. Time of wait-function
 call depends on a port."))
 
-(define-protocol-class event-queue nil)
-(define-accessor event-queue-port (new-value instance))
-(define-accessor event-queue-head (new-value instance))
-(define-accessor event-queue-tail (new-value instance))
-(pledge :class simple-event-queue (event-queue))
-(pledge :class concurrent-event-queue (event-queue))
+(define-protocol-class queue nil)
+(define-accessor queue-port (new-value instance))
+(define-accessor queue-head (new-value instance))
+(define-accessor queue-tail (new-value instance))
+(pledge :class simple-queue (event-queue))
+(pledge :class concurrent-queue (event-queue))
 
-(defgeneric schedule-event-queue (queue event delay))
+(defgeneric queue-read (queue)
+  (:documentation "Reads one item from the queue (blocking)."))
 
-(defgeneric event-queue-read (event-queue)
-  (:documentation "Reads one event from the queue, if there is no event, hang
-until here is one."))
+(defgeneric queue-read-no-hang (queue)
+  (:documentation "Reads one item from the queue. If queue is empty returns NIL."))
 
-(defgeneric event-queue-read-no-hang (event-queue)
-  (:documentation "Reads one event from the queue, if there is no event just
-return NIL."))
-
-(defgeneric event-queue-read-with-timeout (event-queue timeout wait-function)
-  (:documentation "Waits until wait-function returns true, event queue
+(defgeneric queue-read-or-wait (queue timeout wait-function)
+  (:documentation "Waits until wait-function returns true, queue
 is not empty or none of the above happened before a timeout.
 
 - Returns (values nil :wait-function) if wait-function returns true
-- Reads and returns one event from the queue if it is not empty
+- Reads and returns one item from the queue if it is not empty
 - Returns (values nil :timeout) otherwise."))
 
-(defgeneric event-queue-append (event-queue item)
-  (:documentation "Append the item at the end of the queue. Does event compression."))
+(defgeneric queue-schedule (queue item delay)
+  (:documentation "Append the item at the end of the queue after DELAY seconds."))
 
-(defgeneric event-queue-prepend (event-queue item)
+(defgeneric queue-append (queue item)
+  (:documentation "Append the item at the end of the queue. Does item compression."))
+
+(defgeneric queue-prepend (queue item)
   (:documentation "Prepend the item to the beginning of the queue."))
 
-(defgeneric event-queue-peek (event-queue)
-  (:documentation "Peeks the first event in a queue. Queue is left unchanged.
+(defgeneric queue-peek (queue)
+  (:documentation "Peeks the first item in a queue. Queue is left unchanged.
 If queue is empty returns NIL."))
 
-(defgeneric event-queue-peek-if (predicate event-queue)
-  (:documentation "Goes through the whole event queue and returns the first
-event, which satisfies PREDICATE. Queue is left unchanged. Returns NIL if there
-is no such event."))
+(defgeneric queue-peek-if (predicate queue)
+  (:documentation "Goes through the whole queue and returns the first item,
+which satisfies PREDICATE. Queue is left unchanged. Returns NIL if there is no
+such item."))
 
-(defgeneric event-queue-listen (event-queue)
-  (:documentation "Returns true if there are any events in the queue. Otherwise
+(defgeneric queue-listen (queue)
+  (:documentation "Returns true if there are any items in the queue. Otherwise
 returns NIL."))
 
-(defgeneric event-queue-listen-or-wait (event-queue &key timeout wait-function)
-  (:documentation "Waits until wait-function returns true, event queue
+(defgeneric queue-listen-or-wait (queue timeout wait-function)
+  (:documentation "Waits until wait-function returns true, queue
 is not empty or none of the above happened before a timeout.
 
 - Returns (values nil :wait-function) when wait-function returns true
-- Returns true when there are events in the queue before a timeout
+- Returns true when there are items in the queue before a timeout
 - Returns (values nil :timeout) otherwise."))
 
 ;;; 8.1.2 Input Protocol Classes

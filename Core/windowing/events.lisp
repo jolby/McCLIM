@@ -95,6 +95,19 @@
 (define-event-class lambda-event (standard-event)
   ((thunk :initarg :thunk :reader lambda-event-thunk)))
 
+(defmethod handle-event ((client sheet) (event lambda-event))
+  (declare (ignore client))
+  (funcall (lambda-event-thunk event)))
+
+(defmacro with-synchronization (sheet test &body body)
+  `(if ,test
+       (progn ,@body)
+       ,(once-only (sheet)
+          `(dispatch-event ,sheet
+                           (make-instance 'lambda-event
+                                          :sheet ,sheet
+                                          :thunk (lambda () ,@body))))))
+
 ;;; We have three pairs of the pointer event coordinates in different
 ;;; coordinate systems:
 ;;;
@@ -240,22 +253,23 @@
                               :qualifier qualifier)))
     (schedule-event sheet event delay)))
 
-#+ (or)
-(progn ;; Not yet..
-  (define-event-class pulse-event (timer-event)
-    ((delay :initarg :delay :accessor pulse-event-delay)))
+(define-event-class pulse-event (timer-event)
+  ((delay :initarg :delay :accessor pulse-event-delay)))
 
-  (defmethod handle-event :after (sheet (event pulse-event))
-    (let ((delay (timer-event-delay event)))
-      (when delay
-        (schedule-event sheet event delay))))
+(defmethod handle-event :before (sheet (event pulse-event))
+  (when-let ((delay (pulse-event-delay event)))
+    (schedule-event sheet event delay)))
 
-  (defun schedule-pulse (sheet qualifier delay)
-    (let ((event (make-instance 'pulse-event
-                                :sheet sheet
-                                :delay delay
-                                :qualifier qualifier)))
-      (schedule-event sheet event delay))))
+(defun schedule-pulse (sheet qualifier delay)
+  (let ((event (make-instance 'pulse-event
+                              :sheet sheet
+                              :delay delay
+                              :qualifier qualifier)))
+    (schedule-event sheet event delay)
+    event))
+
+(defun delete-pulse (event)
+  (setf (pulse-event-delay event) nil))
 
 ;;; Constants dealing with events
 (defconstant +pointer-no-button+     #x00)
