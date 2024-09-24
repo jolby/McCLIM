@@ -81,13 +81,11 @@
   t)
 
 (defun invoke-display-function (frame pane)
-  (let ((display-function (pane-display-function pane)))
-    (cond ((consp display-function)
-           (apply (car display-function)
-                  frame pane (cdr display-function)))
-          (display-function
-           (funcall display-function frame pane))
-          (t nil))
+  (when-let ((display-function (pane-display-function pane)))
+    (if (consp display-function)
+        (apply (car display-function)
+               frame pane (cdr display-function))
+        (funcall display-function frame pane))
     (finish-output pane)))
 
 (defmethod spacing-value-to-device-units ((pane extended-output-stream) x)
