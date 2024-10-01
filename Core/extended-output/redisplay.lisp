@@ -102,13 +102,6 @@
                                     stream
                                     (output-record-displayer record)))))
 
-;;; Create the sub-record that holds the new contents of the updating output
-;;; record.
-(defun %invoke-updating (record stream displayer)
-  (letf (((stream-current-output-record stream) record))
-    (with-new-output-record (stream)
-      (funcall displayer stream))))
-
 (defun compute-new-output-records-1 (record stream displayer)
   "Like compute-new-output-records with an explicit displayer function."
   (check-type record standard-updating-output-record)
@@ -120,7 +113,9 @@
     (setf (output-record-parent record) nil)
     (add-output-record record (stream-current-output-record stream)))
   (reinitialize-instance record)
-  (%invoke-updating record stream displayer)
+  (letf (((stream-current-output-record stream) record))
+    (with-new-output-record (stream)
+      (funcall displayer stream)))
   (setf (output-record-dirty record) :updated))
 
 (defconstant +fixnum-bits+ (integer-length most-positive-fixnum))
@@ -237,8 +232,7 @@ in an equalp hash table")
   (when (eq unique-id *no-unique-id*)
     (setq unique-id (incf (id-counter parent-cache))))
   (let ((record (get-from-map parent-cache unique-id id-test)))
-    (cond ((or all-new (null record))
-           ;; This case covers the outermost updating-output too.
+    (cond ((null record)
            (with-new-output-record
                (stream record-type *current-updating-output*
                        :unique-id unique-id
@@ -252,8 +246,18 @@ in an equalp hash table")
                        :parent-updating-output *current-updating-output*)
              (setq record *current-updating-output*)
              (tracking-cursor (stream record)
-               (%invoke-updating record stream continuation))
+               (letf (((stream-current-output-record stream) record))
+                 (with-new-output-record (stream)
+                   (funcall continuation stream))))
              (add-to-map parent-cache record  unique-id id-test all-new)))
+          (all-new
+           (tracking-cursor (stream record)
+             (letf (((stream-current-output-record stream) record))
+               ;; WITH-NEW-OUTPUT-RECORD should take the display lock, so
+               ;; clearing and creating a new hierarchy is "atomic".
+               (with-new-output-record (stream)
+                 (clear-output-record record)
+                 (funcall continuation stream)))))
           ((or (not (state-matches-stream-p record stream))
                (not (funcall cache-test cache-value (output-record-cache-value record))))
            (let ((*current-updating-output* record))
@@ -436,26 +440,21 @@ in an equalp hash table")
 (defmethod incremental-redisplay ((stream updating-output-stream-mixin) position
                                   erases moves draws erase-overlapping move-overlapping)
   (declare (ignore position))
-  (flet ((clear-bbox (bbox)
-           (with-bounding-rectangle* (x1 y1 x2 y2) bbox
-             (medium-clear-area stream x1 y1 x2 y2))))
-    (with-output-recording-options (stream :record nil :draw t)
+  (let ((regions +nowhere+))
+    (flet ((add-region (region)
+             (setf regions (region-union regions region))))
       (loop for (record bbox) in erases
             do (note-output-record-lost-sheet record stream)
-               (clear-bbox bbox))
+               (add-region bbox))
       (loop for (record old-bbox) in moves
-            do (clear-bbox old-bbox)
-               (replay-output-record record stream))
+            do (add-region old-bbox)
+               (add-region record))
       (loop for (record bbox) in draws
             do (note-output-record-got-sheet record stream)
-               (replay-output-record record stream bbox))
-      (when (or erase-overlapping move-overlapping)
-        (let ((history (stream-output-history stream))
-              (regions +nowhere+))
-          (loop for (record bbox) in erase-overlapping
-                do (note-output-record-lost-sheet record stream)
-                   (setf regions (region-union regions bbox)))
-          (loop for (nil bbox) in move-overlapping
-                do (setf regions (region-union regions bbox)))
-          (map-over-region-set-regions #'clear-bbox regions)
-          (replay history stream regions))))))
+               (add-region bbox))
+      (loop for (record bbox) in erase-overlapping
+            do (note-output-record-lost-sheet record stream)
+               (add-region bbox))
+      (loop for (nil bbox) in move-overlapping
+            do (add-region bbox)))
+    (dispatch-repaint stream regions)))
