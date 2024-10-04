@@ -70,18 +70,21 @@
 ;;; Other Medium-specific Output Functions
 
 (defmethod medium-finish-output ((medium clx-medium))
-  (when (medium-buffering-output-p medium)
-    (when-let ((mirror (medium-drawable medium)))
-      (swap-buffers mirror)))
-  (xlib:display-finish-output (clx-port-display (port medium))))
+  (when-let ((port (port medium)))
+    (when (medium-buffering-output-p medium)
+      (when-let ((mirror (medium-drawable medium)))
+        (swap-buffers mirror)))
+    (xlib:display-finish-output (clx-port-display port))))
 
 (defmethod medium-force-output ((medium clx-medium))
-  (unless (medium-buffering-output-p medium)
-    (xlib:display-force-output (clx-port-display (port medium)))))
+  (when-let ((port (port medium)))
+    (unless (medium-buffering-output-p medium)
+      (xlib:display-force-output (clx-port-display port)))))
 
 
 (defmethod medium-beep ((medium clx-medium))
-  (xlib:bell (clx-port-display (port medium))))
+  (when-let ((port (port medium)))
+    (xlib:bell (clx-port-display port))))
 
 (defmethod medium-miter-limit ((medium clx-medium))
   #.(* pi (/ 11 180)))
