@@ -83,10 +83,11 @@
     :initarg :transformation
     :initform +identity-transformation+
     :accessor medium-transformation)
-   (clipping-region
+   (medium-region
     :type region
-    :initarg :clipping-region
+    :initarg :region
     :initform +everywhere+
+    :accessor medium-region
     :documentation "Clipping region in the SHEET coordinates.")
    (ink
     :initarg :ink
@@ -108,7 +109,23 @@
    (page-direction
     :initarg :page-direction
     :initform :top-to-bottom
-    :accessor medium-page-direction)))
+    :accessor medium-page-direction)
+   ;; Default values
+   (foreground
+    :initarg :foreground
+    :initform +black+
+    :accessor medium-foreground
+    :reader foreground)
+   (background
+    :initarg :background
+    :initform +white+
+    :accessor medium-background
+    :reader background)
+   (default-text-style
+    :initarg :default-text-style
+    :initform *default-text-style*
+    :accessor medium-default-text-style
+    :type text-style)))
 
 (defmethod (setf graphics-state) ((new-gs graphics-state) (gs graphics-state))
   #+(or) "This is a no-op, but :after methods don't work without a primary method.")
@@ -132,20 +149,7 @@
                         multiline-medium-mixin
                         complete-medium-state
                         medium)
-  (;; Default values
-   (foreground :initarg :foreground
-               :initform +black+
-               :accessor medium-foreground
-               :reader foreground)
-   (background :initarg :background
-               :initform +white+
-               :accessor medium-background
-               :reader background)
-   (default-text-style :initarg :default-text-style
-                       :initform *default-text-style*
-                       :accessor medium-default-text-style
-                       :type text-style)
-   (sheet :initarg :sheet
+  ((sheet :initarg :sheet
           :initform nil ;; NIL means that medium is not linked to a sheet
           :reader medium-sheet
           :writer (setf %medium-sheet))
@@ -165,20 +169,12 @@
 (defmethod (setf medium-drawable) (new-drawable (medium basic-medium))
   (setf (%medium-drawable medium) new-drawable))
 
-(defmethod initialize-instance :after ((medium basic-medium) &rest args)
-  (declare (ignore args))
-  ;; Initial CLIPPING-REGION is in coordinates given by the initial
-  ;; TRANSFORMATION, but we store it in SHEET's coords.
-  (with-slots (clipping-region) medium
-    (setf clipping-region (transform-region (medium-transformation medium)
-                                            clipping-region))))
-
 (defmethod medium-clipping-region ((medium basic-medium))
   (untransform-region (medium-transformation medium)
-                      (slot-value medium 'clipping-region)))
+                      (medium-region medium)))
 
 (defmethod (setf medium-clipping-region) (region (medium basic-medium))
-  (setf (slot-value medium 'clipping-region)
+  (setf (medium-region medium)
         (transform-region (medium-transformation medium) region)))
 
 (defmethod medium-merged-text-style ((medium medium))
