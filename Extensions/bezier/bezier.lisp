@@ -89,8 +89,8 @@
 (climi::def-grecording draw-bezier-design
     (climi::gs-line-style-mixin translatable-record-mixin)
     (design)
-  (let ((transformed-design (transform-region (medium-transformation medium) design))
-        (border (/ (climi::fix-line-style-unit climi::graphic medium) 2)))
+  (let ((transformed-design (transform-region (medium-transformation stream) design))
+        (border (/ (climi::fix-line-style-unit climi::graphic stream) 2)))
     (declare (ignore border))
     (setf design transformed-design)
     (bounding-rectangle* design)))

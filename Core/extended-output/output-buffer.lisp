@@ -85,7 +85,7 @@
 
 (defun recompute-page-region (stream)
   (flet ((fallback-dimensions ()
-           (let* ((text-style (stream-text-style stream))
+           (let* ((text-style (medium-text-style stream))
                   (chw (text-style-width  text-style stream))
                   (chh (text-style-height text-style stream)))
              (make-rectangle* 0 0 (* 80 chw) (* 43 chh)))))

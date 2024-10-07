@@ -53,7 +53,8 @@
   (frob medium-current-text-style medium)
   (frob medium-merged-text-style medium)
   (frob medium-beep medium)
-  (frob medium-buffering-output-p medium))
+  (frob medium-buffering-output-p medium)
+  (frob medium-miter-limit medium))
 
 ;;; Trampoline.
 (defmethod text-bounding-rectangle* ((sheet sheet-with-medium-mixin) string &rest args)
