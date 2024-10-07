@@ -114,13 +114,11 @@
    (foreground
     :initarg :foreground
     :initform +black+
-    :accessor medium-foreground
-    :reader foreground)
+    :accessor medium-foreground)
    (background
     :initarg :background
     :initform +white+
-    :accessor medium-background
-    :reader background)
+    :accessor medium-background)
    (default-text-style
     :initarg :default-text-style
     :initform *default-text-style*

@@ -1924,8 +1924,6 @@
 
    #:always-repaint-background-mixin
    #:never-repaint-background-mixin
-   #:background
-   #:foreground
    #:line-style-effective-thickness
    #:line-style-effective-dashes
    ;; medium
