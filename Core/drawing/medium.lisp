@@ -83,10 +83,11 @@
     :initarg :transformation
     :initform +identity-transformation+
     :accessor medium-transformation)
-   (clipping-region
+   (medium-region
     :type region
-    :initarg :clipping-region
+    :initarg :region
     :initform +everywhere+
+    :accessor medium-region
     :documentation "Clipping region in the SHEET coordinates.")
    (ink
     :initarg :ink
@@ -108,7 +109,23 @@
    (page-direction
     :initarg :page-direction
     :initform :top-to-bottom
-    :accessor medium-page-direction)))
+    :accessor medium-page-direction)
+   ;; Default values
+   (foreground
+    :initarg :foreground
+    :initform +black+
+    :accessor medium-foreground
+    :reader foreground)
+   (background
+    :initarg :background
+    :initform +white+
+    :accessor medium-background
+    :reader background)
+   (default-text-style
+    :initarg :default-text-style
+    :initform *default-text-style*
+    :accessor medium-default-text-style
+    :type text-style)))
 
 (defmethod (setf graphics-state) ((new-gs graphics-state) (gs graphics-state))
   #+(or) "This is a no-op, but :after methods don't work without a primary method.")
@@ -132,20 +149,7 @@
                         multiline-medium-mixin
                         complete-medium-state
                         medium)
-  (;; Default values
-   (foreground :initarg :foreground
-               :initform +black+
-               :accessor medium-foreground
-               :reader foreground)
-   (background :initarg :background
-               :initform +white+
-               :accessor medium-background
-               :reader background)
-   (default-text-style :initarg :default-text-style
-                       :initform *default-text-style*
-                       :accessor medium-default-text-style
-                       :type text-style)
-   (sheet :initarg :sheet
+  ((sheet :initarg :sheet
           :initform nil ;; NIL means that medium is not linked to a sheet
           :reader medium-sheet
           :writer (setf %medium-sheet))
@@ -165,20 +169,12 @@
 (defmethod (setf medium-drawable) (new-drawable (medium basic-medium))
   (setf (%medium-drawable medium) new-drawable))
 
-(defmethod initialize-instance :after ((medium basic-medium) &rest args)
-  (declare (ignore args))
-  ;; Initial CLIPPING-REGION is in coordinates given by the initial
-  ;; TRANSFORMATION, but we store it in SHEET's coords.
-  (with-slots (clipping-region) medium
-    (setf clipping-region (transform-region (medium-transformation medium)
-                                            clipping-region))))
-
 (defmethod medium-clipping-region ((medium basic-medium))
   (untransform-region (medium-transformation medium)
-                      (slot-value medium 'clipping-region)))
+                      (medium-region medium)))
 
 (defmethod (setf medium-clipping-region) (region (medium basic-medium))
-  (setf (slot-value medium 'clipping-region)
+  (setf (medium-region medium)
         (transform-region (medium-transformation medium) region)))
 
 (defmethod medium-merged-text-style ((medium medium))
@@ -330,11 +326,14 @@
   (declare (ignore buffered-p))
   (funcall continuation))
 
-(defmacro with-clipping-region ((medium clipping-region) &body body)
-  (let ((cont (gensym "CONT")))
-    `(flet ((,cont () ,@body))
-       (declare (dynamic-extent (function ,cont)))
-       (invoke-with-clipping-region ,medium (function ,cont) ,clipping-region))))
+(defmacro with-clipping-region ((stream clipping-region) &body body)
+  (with-stream-designator (stream '*standard-output*)
+    (with-gensyms (cont medium)
+      `(flet ((,cont (,medium)
+                (declare (ignore ,medium))
+                ,@body))
+         (declare (dynamic-extent (function ,cont)))
+         (invoke-with-clipping-region ,stream (function ,cont) ,clipping-region)))))
 
 ;;; This operator is specializable to allow creating compound output records
 ;;; responsible for clipping the output. -- jd 2022-11-03
@@ -342,18 +341,18 @@
   (:argument-precedence-order region medium continuation))
 
 (defmethod invoke-with-clipping-region (medium continuation (region null))
-  (declare (ignore medium region))
-  (funcall continuation))
+  (declare (ignore region))
+  (funcall continuation medium))
 
 (defmethod invoke-with-clipping-region ((medium medium) continuation region)
   (let ((old-region (medium-clipping-region medium)))
     (if (or (eq region +everywhere+)
             (eq region old-region)
             (region-contains-region-p region old-region))
-        (funcall continuation)
+        (funcall continuation medium)
         (letf (((medium-clipping-region medium)
                 (region-intersection region old-region)))
-          (funcall continuation)))))
+          (funcall continuation medium)))))
 
 
 ;;; Pixmaps

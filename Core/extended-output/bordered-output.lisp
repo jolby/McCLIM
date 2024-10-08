@@ -102,13 +102,15 @@
 
 (defmacro surrounding-output-with-border
     ((&optional (stream t)
-      &rest drawing-options
-      &key (shape :rectangle) (move-cursor t) &allow-other-keys)
+      &rest args &key (shape :rectangle) (move-cursor t) &allow-other-keys)
      &body body)
   (declare (ignore shape move-cursor))
   (with-stream-designator (stream '*standard-output*)
-    (gen-invoke-trampoline
-     'invoke-surrounding-output-with-border (list stream) drawing-options body)))
+    (with-gensyms (cont medium)
+      `(flet ((,cont (,medium)
+                (declare (ignore ,medium))
+                ,@body))
+         (invoke-surrounding-output-with-border ,stream (function ,cont) ,@args)))))
 
 (defmethod recompute-extent-for-changed-child
     ((record bordered-output-record) child x1 y1 x2 y2)
@@ -123,20 +125,19 @@
 
 (defun %prepare-bordered-output-record (border)
   (with-slots (under record over stream shape drawing-options) border
-    (with-sheet-medium (medium stream)
-      (flet ((capture-border (cont)
-               (with-identity-transformation (medium)
-                 (multiple-value-bind (cx cy) (output-record-position record)
-                   (with-output-to-output-record (stream)
-                     (setf (stream-cursor-position stream) (values cx cy))
-                     (apply cont shape stream record drawing-options))))))
-        (with-slots (under record over) border
-          (setf under (capture-border #'draw-output-border-under)
-                over  (capture-border #'draw-output-border-over))
-          (add-output-record under  border)
-          (add-output-record record border)
-          (add-output-record over   border)))
-      border)))
+    (flet ((capture-border (cont)
+             (with-identity-transformation (stream)
+               (multiple-value-bind (cx cy) (output-record-position record)
+                 (with-output-to-output-record (stream)
+                   (setf (stream-cursor-position stream) (values cx cy))
+                   (apply cont shape stream record drawing-options))))))
+      (with-slots (under record over) border
+        (setf under (capture-border #'draw-output-border-under)
+              over  (capture-border #'draw-output-border-over))
+        (add-output-record under  border)
+        (add-output-record record border)
+        (add-output-record over   border)))
+    border))
 
 (defmethod make-bordered-output-record
     (stream shape inner-record &rest drawing-options)

@@ -53,7 +53,8 @@
   (frob medium-current-text-style medium)
   (frob medium-merged-text-style medium)
   (frob medium-beep medium)
-  (frob medium-buffering-output-p medium))
+  (frob medium-buffering-output-p medium)
+  (frob medium-miter-limit medium))
 
 ;;; Trampoline.
 (defmethod text-bounding-rectangle* ((sheet sheet-with-medium-mixin) string &rest args)
@@ -140,23 +141,16 @@
            (degraft-medium medium (port medium) sheet)))
         (t (error "~s is not a medium." medium))))
 
-(defmethod invoke-with-drawing-options
-    ((self sheet) cont &rest opts)
-  (with-sheet-medium (medium self)
-    (let ((*foreground-ink* (medium-foreground medium))
-          (*background-ink* (medium-background medium)))
-      (apply #'do-graphics-with-options-internal
-             medium self cont opts))))
+(defmethod invoke-with-drawing-options ((self sheet) cont &rest opts)
+  (apply #'do-graphics-with-options-internal self cont opts))
 
-(defmethod invoke-with-clipping-region ((sheet sheet) cont region)
-  (with-sheet-medium (medium sheet)
+(defmethod invoke-with-clipping-region ((self sheet) cont region)
+  (with-sheet-medium (medium self)
     (invoke-with-clipping-region medium cont region)))
 
-(defmethod invoke-with-identity-transformation
-    ((sheet sheet) continuation)
-  (with-sheet-medium (medium sheet)
-    (letf (((medium-transformation medium) +identity-transformation+))
-      (funcall continuation sheet))))
+(defmethod invoke-with-identity-transformation ((self sheet) cont)
+  (with-sheet-medium (medium self)
+    (invoke-with-identity-transformation medium cont)))
 
 
 ;;; 12 Graphics

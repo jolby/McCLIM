@@ -81,14 +81,12 @@
 (defmethod stream-force-output :after ((stream standard-extended-output-stream))
   (when (stream-close-text-output-record stream)
     (seos-finish-output stream))
-  (with-sheet-medium (medium stream)
-    (medium-force-output medium)))
+  (medium-force-output stream))
 
 (defmethod stream-finish-output :after ((stream standard-extended-output-stream))
   (when (stream-close-text-output-record stream)
     (seos-finish-output stream))
-  (with-sheet-medium (medium stream)
-    (medium-finish-output medium)))
+  (medium-finish-output stream))
 
 (defmethod stream-terpri :after ((stream standard-extended-output-stream))
   (stream-close-text-output-record stream))
@@ -100,18 +98,16 @@
   (etypecase object
     (character
      (let* ((record (stream-text-output-record stream nil))
-            (medium (sheet-medium stream))
-            (text-style (medium-text-style medium))
-            (height (text-style-height text-style medium))
+            (text-style (medium-text-style stream))
+            (height (text-style-height text-style stream))
             (base-y (text-style-ascent text-style stream))
             (width (stream-character-width stream object :text-style text-style)))
        (add-character-output-to-text-record
         record object text-style width height base-y)))
     (string
      (let* ((record (stream-text-output-record stream nil))
-            (medium (sheet-medium stream))
-            (text-style (medium-text-style medium))
-            (height (text-style-height text-style medium))
+            (text-style (medium-text-style stream))
+            (height (text-style-height text-style stream))
             (base-y (text-style-ascent text-style stream))
             (width (stream-string-width stream object :text-style text-style
                                                       :start start :end end)))
@@ -160,7 +156,6 @@
 (defun seos-write-object (stream object)
   (nest
    (with-identity-transformation (stream))
-   (with-sheet-medium (medium stream))
    (let* ((cursor (stream-text-cursor stream))
           (end-of-page-action (stream-end-of-page-action stream))
           (end-of-line-action (stream-end-of-line-action stream))
@@ -193,11 +188,10 @@
     (return-from seos-write-vector))
   (nest
    (with-identity-transformation (stream))
-   (with-sheet-medium (medium stream))
    (let* ((cursor (stream-text-cursor stream))
           (end-of-page-action (stream-end-of-page-action stream))
           (end-of-line-action (stream-end-of-line-action stream))
-          (text-style (medium-text-style medium))
+          (text-style (medium-text-style stream))
           (split end)
           (wrapl (member end-of-line-action '(:wrap :wrap*)))))
    (tagbody
@@ -268,22 +262,17 @@
 
 
 (defmethod stream-character-width ((stream standard-extended-output-stream) char
-                                   &key (text-style nil))
-  (with-sheet-medium (medium stream)
-    (text-style-character-width (or text-style (medium-text-style medium))
-                                medium
-                                char)))
+                                   &key (text-style (medium-text-style stream)))
+  (text-style-character-width text-style stream char))
 
 (defmethod stream-string-width ((stream standard-extended-output-stream) string
-                                &key (start 0) (end nil) (text-style nil))
-  (with-sheet-medium (medium stream)
-    (if (null text-style)
-        (setq text-style (medium-text-style (sheet-medium stream))))
-    (multiple-value-bind (total-width total-height final-x)
-        (text-size medium string :text-style text-style
-                   :start start :end end)
-      (declare (ignore total-height))
-      (values final-x total-width))))
+                                &key (start 0) (end nil)
+                                     (text-style (medium-text-style stream)))
+  (multiple-value-bind (total-width total-height final-x)
+      (text-size stream string :text-style text-style
+                               :start start :end end)
+    (declare (ignore total-height))
+    (values final-x total-width)))
 
 (defmethod stream-text-margin ((stream standard-extended-output-stream))
   (bounding-rectangle-max-x (stream-page-region stream)))
@@ -298,10 +287,9 @@
 ;;; line "from the baseline of the text-style to its ascent". On the other hand
 ;;; such definition doesn't seem to have much utility. -- jd 2024-02-06
 (defmethod stream-line-height ((stream standard-extended-output-stream)
-                               &key (text-style nil))
-  (with-sheet-medium (medium stream)
-    (+ (text-style-height (or text-style (medium-text-style medium)) medium)
-       (stream-vertical-spacing stream))))
+                               &key (text-style (medium-text-style stream)))
+  (+ (text-style-height text-style stream)
+     (stream-vertical-spacing stream)))
 
 (defmethod stream-line-width ((stream standard-extended-output-stream))
   (bounding-rectangle-width (stream-page-region stream)))
