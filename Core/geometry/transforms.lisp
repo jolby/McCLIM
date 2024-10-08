@@ -504,41 +504,29 @@ real numbers, and default to 0."
                            ,angle ,@(if origin (list origin) nil)))
      ,@body))
 
-(defmacro with-identity-transformation ((medium) &body body)
-  ;; I believe this should set the medium transformation to the
-  ;; identity transformation. To use WITH-DRAWING-OPTIONS which
-  ;; concatenates the transformation given to the existing one we
-  ;; just pass the inverse.
-  ;;
-  ;; "Further we don't use LETF since it is a pretty much broken idea
-  ;; in case of multithreading." -- gilbert
-  ;;
-  ;; "That may be, but all of the transformation functions/macros are
-  ;; going to set the medium state at some point (see
-  ;; with-drawing-options), and that's not thread-safe either. So I
-  ;; say, 'just use LETF.'" -- moore
-  ;;
-  ;; Q: Do we want a invoke-with-identity-transformation?
-  ;;
-  (with-stream-designator (medium '*standard-output*)
-    (gen-invoke-trampoline
-     'invoke-with-identity-transformation (list medium) nil body)))
+(defmacro with-identity-transformation ((stream) &body body)
+  (with-stream-designator (stream '*standard-output*)
+    (with-gensyms (cont medium)
+      `(flet ((,cont (,medium)
+                (declare (ignore ,medium))
+                ,@body))
+         (invoke-with-identity-transformation ,stream (function ,cont))))))
 
-;;; invoke-with-identity-transformation is gone to graphics.lisp
-;;; invoke-with-identity-transformation and
-;;; invoke-with-first-quadrant-coordinates
-;;; likewise because of the with-drawing-options macro,
-;;; perhaps we should gather macros in a macros.lisp file?
+(defmacro with-local-coordinates ((stream &optional x y) &body body)
+  (with-stream-designator (stream '*standard-output*)
+    (with-gensyms (cont medium)
+      `(flet ((,cont (,medium)
+                (declare (ignore ,medium))
+                ,@body))
+         (invoke-with-local-coordinates ,stream (function ,cont) ,x ,y)))))
 
-(defmacro with-local-coordinates ((medium &optional x y) &body body)
-  (with-stream-designator (medium '*standard-output*)
-    (gen-invoke-trampoline
-     'invoke-with-local-coordinates (list medium) (list x y) body)))
-
-(defmacro with-first-quadrant-coordinates ((medium &optional x y) &body body)
-  (with-stream-designator (medium '*standard-output*)
-    (gen-invoke-trampoline
-     'invoke-with-first-quadrant-coordinates (list medium) (list x y) body)))
+(defmacro with-first-quadrant-coordinates ((stream &optional x y) &body body)
+  (with-stream-designator (stream '*standard-output*)
+    (with-gensyms (cont medium)
+      `(flet ((,cont (,medium)
+                (declare (ignore ,medium))
+                ,@body))
+        (invoke-with-first-quadrant-coordinates ,stream (function ,cont) ,x ,y)))))
 
 (defmethod untransform-region ((transformation transformation) region)
   (transform-region (invert-transformation transformation) region))

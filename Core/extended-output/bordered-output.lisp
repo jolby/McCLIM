@@ -102,13 +102,15 @@
 
 (defmacro surrounding-output-with-border
     ((&optional (stream t)
-      &rest drawing-options
-      &key (shape :rectangle) (move-cursor t) &allow-other-keys)
+      &rest args &key (shape :rectangle) (move-cursor t) &allow-other-keys)
      &body body)
   (declare (ignore shape move-cursor))
   (with-stream-designator (stream '*standard-output*)
-    (gen-invoke-trampoline
-     'invoke-surrounding-output-with-border (list stream) drawing-options body)))
+    (with-gensyms (cont medium)
+      `(flet ((,cont (,medium)
+                (declare (ignore ,medium))
+                ,@body))
+         (invoke-surrounding-output-with-border ,stream (function ,cont) ,@args)))))
 
 (defmethod recompute-extent-for-changed-child
     ((record bordered-output-record) child x1 y1 x2 y2)

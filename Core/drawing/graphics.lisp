@@ -15,7 +15,7 @@
 ;;;  (c) copyright 2016 Alessandro Serra <gas2serra@gmail.com>
 ;;;  (c) copyright 2018 Elias Mårtenson <lokedhs@gmail.com>
 ;;;  (c) copyright 2019-2021 Jan Moringen <jmoringe@techfak.uni-bielefeld.de>
-;;;  (c) copyright 2016-2022 Daniel Kochmański <daniel@turtleware.eu>
+;;;  (c) copyright 2016-2024 Daniel Kochmański <daniel@turtleware.eu>
 ;;;
 ;;; ---------------------------------------------------------------------------
 ;;;
@@ -25,7 +25,7 @@
 (in-package #:clim-internals)
 
 (defun do-graphics-with-options-internal
-    (medium orig-medium func &rest args
+    (medium func &rest args
      &key ink clipping-region transformation
        line-style
        line-unit line-thickness
@@ -104,14 +104,16 @@
                        finally (return `(let (,@old-vars ,@new-vars)
                                           (unwind-protect (progn ,@sets ,@body)
                                             ,@(nreverse undo)))))))
-      (with-options (((medium-ink medium) (compute-ink))
-                     ((medium-line-style medium) (compute-line))
-                     ((medium-text-style medium) (compute-text))
-                     ((medium-line-direction medium) (compute-ldir))
-                     ((medium-page-direction medium) (compute-pdir))
-                     ((medium-transformation medium) (compute-transformation)))
-        (with-clipping-region (orig-medium clipping-region)
-          (funcall func orig-medium))))))
+      (let ((*foreground-ink* (medium-foreground medium))
+            (*background-ink* (medium-background medium)))
+        (with-options (((medium-ink medium) (compute-ink))
+                       ((medium-line-style medium) (compute-line))
+                       ((medium-text-style medium) (compute-text))
+                       ((medium-line-direction medium) (compute-ldir))
+                       ((medium-page-direction medium) (compute-pdir))
+                       ((medium-transformation medium) (compute-transformation)))
+          (with-clipping-region (medium clipping-region)
+            (funcall func medium)))))))
 
 (defmacro with-drawing-options ((medium &rest drawing-options) &body body)
   (with-stream-designator (medium '*standard-output*)
@@ -140,10 +142,7 @@
   (funcall cont self))
 
 (defmethod invoke-with-drawing-options ((self medium) cont &rest opts)
-  (let ((*foreground-ink* (medium-foreground self))
-        (*background-ink* (medium-background self)))
-    (apply #'do-graphics-with-options-internal
-           self self cont opts)))
+  (apply #'do-graphics-with-options-internal self cont opts))
 
 (defmethod invoke-with-identity-transformation
     ((medium medium) continuation)

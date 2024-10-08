@@ -330,11 +330,14 @@
   (declare (ignore buffered-p))
   (funcall continuation))
 
-(defmacro with-clipping-region ((medium clipping-region) &body body)
-  (let ((cont (gensym "CONT")))
-    `(flet ((,cont () ,@body))
-       (declare (dynamic-extent (function ,cont)))
-       (invoke-with-clipping-region ,medium (function ,cont) ,clipping-region))))
+(defmacro with-clipping-region ((stream clipping-region) &body body)
+  (with-stream-designator (stream '*standard-output*)
+    (with-gensyms (cont medium)
+      `(flet ((,cont (,medium)
+                (declare (ignore ,medium))
+                ,@body))
+         (declare (dynamic-extent (function ,cont)))
+         (invoke-with-clipping-region ,stream (function ,cont) ,clipping-region)))))
 
 ;;; This operator is specializable to allow creating compound output records
 ;;; responsible for clipping the output. -- jd 2022-11-03
@@ -342,18 +345,18 @@
   (:argument-precedence-order region medium continuation))
 
 (defmethod invoke-with-clipping-region (medium continuation (region null))
-  (declare (ignore medium region))
-  (funcall continuation))
+  (declare (ignore region))
+  (funcall continuation medium))
 
 (defmethod invoke-with-clipping-region ((medium medium) continuation region)
   (let ((old-region (medium-clipping-region medium)))
     (if (or (eq region +everywhere+)
             (eq region old-region)
             (region-contains-region-p region old-region))
-        (funcall continuation)
+        (funcall continuation medium)
         (letf (((medium-clipping-region medium)
                 (region-intersection region old-region)))
-          (funcall continuation)))))
+          (funcall continuation medium)))))
 
 
 ;;; Pixmaps

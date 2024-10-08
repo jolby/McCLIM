@@ -354,9 +354,7 @@
                                (parse-text-style ,text-style)))))
 
 (defmethod invoke-with-text-style ((sheet sheet) continuation text-style)
-  (let ((medium (sheet-medium sheet))) ; FIXME: WITH-SHEET-MEDIUM
-    (with-text-style (medium text-style)
-      (funcall continuation sheet))))
+  (invoke-with-drawing-options sheet continuation :text-style text-style))
 
 (defmethod invoke-with-text-style ((medium medium) continuation text-style)
   (invoke-with-drawing-options
