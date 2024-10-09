@@ -170,7 +170,6 @@ characters."))
   (:use #:clim-lisp #:clim-sys #:clim #:drei-buffer #:drei-base #:drei-abbrev #:drei-undo
         #:drei-syntax #:flexichain #:esa-buffer #:esa
         #:esa-utils #:drei-kill-ring)
-  (:import-from #:climi #:change-stream-space-requirements)
   (:export #:drei-buffer #:needs-saving
            #:filepath #:file-saved-p #:file-write-time
            #:read-only-p #:buffer-read-only

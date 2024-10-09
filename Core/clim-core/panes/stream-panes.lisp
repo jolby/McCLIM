@@ -29,10 +29,7 @@
   ((redisplay-needed :initarg :display-time)
    (display-function :initform (constantly nil)
                      :initarg :display-function
-                     :accessor pane-display-function)
-   ;; size required by the stream
-   (stream-width :initform 100 :accessor stream-width)
-   (stream-height :initform 100 :accessor stream-height))
+                     :accessor pane-display-function))
   (:default-initargs :display-time t)
   (:documentation
    "This class implements a pane that supports the CLIM graphics,
@@ -99,20 +96,23 @@
               (:character (* value (stream-character-width pane #\m)))
               (:line      (* value (stream-line-height pane))))))))
 
-(defun change-stream-space-requirements (pane &key width height)
-  (when width
-    (setf (stream-width pane) width))
-  (when height
-    (setf (stream-height pane) height))
-  (change-space-requirements pane))
+(defmethod change-space-requirements :after ((stream clim-stream-pane) &rest args)
+  (declare (ignore args))
+  (let ((lscroll (eq (stream-end-of-line-action stream) :scroll))
+        (pscroll (eq (stream-end-of-page-action stream) :scroll))
+        (cursor (stream-text-cursor stream)))
+    (cond
+      ((and lscroll pscroll) (scroll-extent* stream cursor))
+      (lscroll               (scroll-extent/line stream cursor))
+      (pscroll               (scroll-extent/page stream cursor)))))
 
 (defmethod compose-space ((pane clim-stream-pane) &key (width 100) (height 100))
   (with-bounding-rectangle* (min-x min-y max-x max-y)
       (stream-output-history pane)
     (let* ((w (max max-x (- max-x min-x)))
            (h (max max-y (- max-y min-y)))
-           (width (max w width (stream-width pane)))
-           (height (max h height (stream-height pane))))
+           (width (max w width))
+           (height (max h height)))
       (make-space-requirement
        :min-width (clamp w 0 width)
        :width width
@@ -136,8 +136,6 @@
   (clear-output-record (stream-output-history pane))
   (when-let ((cursor (stream-text-cursor pane)))
     (reset-stream-cursor pane cursor))
-  (setf (stream-width pane) 0)
-  (setf (stream-height pane) 0)
   (scroll-extent pane 0 0)
   (change-space-requirements pane))
 

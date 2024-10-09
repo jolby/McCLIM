@@ -571,10 +571,9 @@ information. Nothing will be done unless `stroke' is dirty."
   (when (stroke-dirty stroke)
     (with-accessors ((x1 x1) (y1 y1) (x2 x2) (y2 y2)
                      (center center)) (stroke-dimensions stroke)
-      (when (> x2 (bounding-rectangle-width pane))
-        (change-stream-space-requirements pane :width x2))
-      (when (> y2 (bounding-rectangle-height pane))
-        (change-stream-space-requirements pane :height y2))
+      (when (or (> x2 (bounding-rectangle-width pane))
+                (> y2 (bounding-rectangle-height pane)))
+        (change-space-requirements pane :width x2 :height y2))
       (funcall (drawing-options-function (stroke-drawing-options stroke))
                pane view stroke cursor-x cursor-y #'stroke-drawing-fn t)
       (when *highlight-strokes*
@@ -969,13 +968,13 @@ the end of the buffer."))
                         0)
                     (bounding-rectangle-max-y pane))))
     ;; Embiggen the sheet.
-    (change-stream-space-requirements pane
-     :width (max (bounding-rectangle-max-x cursor)
-                 (bounding-rectangle-max-x pane))
-     :height (max (if (extend-pane-bottom view)
+    (let ((w (max (bounding-rectangle-max-x cursor)
+                  (bounding-rectangle-max-x pane)))
+          (h (max (if (extend-pane-bottom view)
                       (bounding-rectangle-max-y cursor)
                       0)
-                  (bounding-rectangle-max-y pane)))
+                  (bounding-rectangle-max-y pane))))
+      (change-space-requirements pane :width w :height h))
     ;; And draw the cursor again.
     (call-next-method)))
 

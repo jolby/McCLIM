@@ -423,9 +423,7 @@
              (stream-close-text-output-record pane)
              (clear-output-record (stream-output-history pane))
              (when-let ((cursor (stream-text-cursor pane)))
-               (reset-stream-cursor pane cursor))
-             (setf (stream-width pane) 0)
-             (setf (stream-height pane) 0)))
+               (reset-stream-cursor pane cursor))))
       (with-output-buffered (pane)
         (with-output-recording-options (pane :record t :draw nil)
           (when clearp

@@ -119,14 +119,7 @@
 
 (defun seos-finish-output (stream)
   (when (stream-drawing-p stream)
-    (change-stream-space-requirements stream)
-    (let ((lscroll (eq (stream-end-of-line-action stream) :scroll))
-          (pscroll (eq (stream-end-of-page-action stream) :scroll))
-          (cursor (stream-text-cursor stream)))
-      (cond
-        ((and lscroll pscroll) (scroll-extent* stream cursor))
-        (lscroll               (scroll-extent/line stream cursor))
-        (pscroll               (scroll-extent/page stream cursor))))))
+    (change-space-requirements stream)))
 
 (defun seos-write-newline (stream soft-newline-p)
   (add-newline-output-to-text-record
