@@ -252,6 +252,10 @@ the associated sheet can be determined."
 
 ;;; 16.2 Output Records: BASIC-OUTPUT-RECORD
 
+;;; FIXME BASIC-OUTPUT-RECORD should subclass BOUNDING-RECTANGLE instead of
+;;; STANDARD-BOUNDING-RECTANGLE, because the latter is a subclass of a
+;;; STANDARD-RECTANGLE, and regions are immutable; thanks to that region
+;;; composition may capture passed arguments. -- jd 2024-09-10
 (defclass basic-output-record (standard-bounding-rectangle output-record)
   ((parent :initform nil :accessor output-record-parent)
    (x :initarg :x-position :initform 0.0d0)
