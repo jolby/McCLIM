@@ -96,16 +96,6 @@
               (:character (* value (stream-character-width pane #\m)))
               (:line      (* value (stream-line-height pane))))))))
 
-(defmethod change-space-requirements :after ((stream clim-stream-pane) &rest args)
-  (declare (ignore args))
-  (let ((lscroll (eq (stream-end-of-line-action stream) :scroll))
-        (pscroll (eq (stream-end-of-page-action stream) :scroll))
-        (cursor (stream-text-cursor stream)))
-    (cond
-      ((and lscroll pscroll) (scroll-extent* stream cursor))
-      (lscroll               (scroll-extent/line stream cursor))
-      (pscroll               (scroll-extent/page stream cursor)))))
-
 (defmethod compose-space ((pane clim-stream-pane) &key (width 100) (height 100))
   (with-bounding-rectangle* (min-x min-y max-x max-y)
       (stream-output-history pane)
