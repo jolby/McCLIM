@@ -399,6 +399,8 @@ sequence.  The iteration is then \"stepped\" by the specified number."
 (define-modify-macro orf (&rest args) or)
 (define-modify-macro clampf (min max) clamp)
 
+(define-modify-macro region-union-f (new-region) region-union)
+
 ;;; Anaphoric
 
 (defmacro aif (test-form then-form &optional else-form)

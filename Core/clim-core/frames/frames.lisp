@@ -347,7 +347,7 @@
 (defmethod layout-frame ((frame application-frame) &optional width height)
   (when (alexandria:xor width height)
     (error "LAYOUT-FRAME must be called with both WIDTH and HEIGHT or neither"))
-  (layout-sheet (frame-top-level-sheet frame) width height))
+  (%layout-sheet (frame-top-level-sheet frame) width height))
 
 (defun find-pane-of-type (parent type)
   "Returns a pane of `type' in the forest growing from `parent'."
