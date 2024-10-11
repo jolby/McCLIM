@@ -97,23 +97,72 @@
 ;;;
 ;;; Class STANDARD-REPAINTING-MIXIN.
 
-(defclass standard-repainting-mixin () ())
+(defclass standard-repainting-mixin ()
+  ((repaint-process
+    :initform nil
+    :accessor sheet-repaint-process)
+   (frames-per-second
+    :initform 30
+    :accessor sheet-frames-per-second
+    :initarg :frames-per-second)
+   (state-lock
+    :initform (make-lock)
+    :accessor sheet-state-lock)
+   ;; Requested updates:
+   (dirty-region
+    :initform +nowhere+
+    :accessor sheet-dirty-region)))
 
-(defmethod queue-repaint
-    ((sheet standard-repainting-mixin) (region region))
+(defun add-dirty-region (sheet dirty-region)
+  (with-lock-held ((sheet-state-lock sheet))
+    (region-union-f (sheet-dirty-region sheet) dirty-region)))
+
+(defun pop-dirty-region (sheet)
+  (with-lock-held ((sheet-state-lock sheet))
+    (prog1 (sheet-dirty-region sheet)
+      (setf (sheet-dirty-region sheet) +nowhere+))))
+
+(defmethod queue-repaint ((sheet standard-repainting-mixin) (region region))
   (when-let ((msheet (sheet-mirrored-ancestor sheet)))
-    (error "Not implemented yet!")
     ;; Only repaint when the sheet has a mirror. Repaint directly from the
     ;; mirror to ensure, that transparent parts are rendered correctly.
-    #+ (or)
     (if (eq msheet sheet)
-        (error "IMPLEMENTME")
-        (let* ((delta (sheet-delta-transformation sheet msheet))
-               (mregion (transform-region delta region)))
-          (error "IMPLEMENTME")))))
+        (add-dirty-region msheet (sheet-repaint-region sheet region))
+        (add-dirty-region msheet (transform-region
+                                  (sheet-delta-transformation sheet msheet)
+                                  (sheet-repaint-region sheet region))))))
 
 (defmethod dispatch-repaint ((sheet standard-repainting-mixin) region)
   (queue-repaint sheet region))
+
+(defmethod realize-mirror :after ((port basic-port) (sheet standard-repainting-mixin))
+  (setf (sheet-repaint-process sheet)
+        (clim-sys:make-process (curry #'sheet-standard-paint-loop sheet))))
+
+(defmethod destroy-mirror :before ((port basic-port) (sheet standard-repainting-mixin))
+  (setf (sheet-repaint-process sheet) nil))
+
+(defun sheet-standard-paint-cycle (sheet)
+  (let ((region (region-intersection (pop-dirty-region sheet)
+                                     (sheet-visible-region sheet))))
+    (unless (region-equal region +nowhere+)
+      (repaint-sheet sheet region))))
+
+(defun sheet-standard-paint-loop (sheet)
+  (with-simple-restart (exit-paint-loop "Exit CLIM repaint loop.")
+    (loop
+      (with-simple-restart (restart-paint-loop "Restart CLIM repaint loop.")
+        (loop
+          while (sheet-grafted-p sheet)
+          for start-time = (get-internal-real-time)
+          for hz = (sheet-frames-per-second sheet)
+          do (sheet-standard-paint-cycle sheet)
+             (let ((remaining (- (+ start-time (ceiling internal-time-units-per-second hz))
+                                 (get-internal-real-time))))
+               (when (plusp remaining)
+                 (sleep (/ remaining internal-time-units-per-second))))
+          finally
+             (return-from sheet-standard-paint-loop))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;
