@@ -429,10 +429,7 @@
           (when clearp
             (erase-pane))
           (funcall cont))
-        (seos-finish-output pane)
-        (if-let ((scroller (pane-scroller pane)))
-          (dispatch-repaint scroller +everywhere+)
-          (dispatch-repaint pane +everywhere+))))))
+        (seos-finish-output pane)))))
 
 (defmethod redisplay-frame-pane :around
     ((frame application-frame) pane &key force-p)
