@@ -182,7 +182,8 @@ returned or error is signaled depending on the argument ERRORP.")
                       always-repaint-background-mixin
                       mouse-wheel-scroll-mixin
                       permanent-medium-sheet-output-mixin
-                      immediate-repainting-mixin
+                      ;immediate-repainting-mixin
+                      standard-repainting-mixin
                       standard-sheet-input-mixin
                       sheet-transformation-mixin
                       layout-protocol-mixin
