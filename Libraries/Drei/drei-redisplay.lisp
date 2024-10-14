@@ -1079,12 +1079,16 @@ calculated by `drei-bounding-rectangle*'."
   ;; So the line count is incorrectly summed to 2. Later when we measure the
   ;; bounding rectangle in display-drei-area we iterate over lines and we try to
   ;; access a line that is out of bounds.
-  (when %%replay-output-record-drei-area-kludge%%
-    (return-from replay-output-record))
-  (let ((%%replay-output-record-drei-area-kludge%% t))
-    (letf (((stream-cursor-position stream) (output-record-start-cursor-position drei)))
-      (invalidate-all-strokes (view drei))
-      (display-drei-view-contents stream (view drei)))))
+  ;;
+  ;; Confusing redisplay and replay has other nasty consequences, so we just put
+  ;; a lid on it by ignoring errors. Sue me. -- jd 2024-10-14
+  (ignore-errors
+   (when %%replay-output-record-drei-area-kludge%%
+     (return-from replay-output-record))
+   (let ((%%replay-output-record-drei-area-kludge%% t))
+     (letf (((stream-cursor-position stream) (output-record-start-cursor-position drei)))
+       (invalidate-all-strokes (view drei))
+       (display-drei-view-contents stream (view drei))))))
 
 (defmethod replay-output-record ((cursor drei-cursor) stream &optional
                                  (x-offset 0) (y-offset 0) (region +everywhere+))
