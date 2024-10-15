@@ -311,20 +311,17 @@
       (multiple-value-bind (width min-width max-width height min-height max-height)
           (space-requirement-components pre-space)
         (flet ((foomax (x y) (max (or x 1) (or y 1))))
-          (let ((space (make-space-requirement
-                        :min-width  (foomax frame-min-width min-width)
-                        :width      (foomax frame-min-width width)
-                        :max-width  (foomax frame-min-width max-width)
-                        :min-height min-height
-                        :height     height
-                        :max-height max-height)))
-            (allocate-space (frame-panes frame)
-                            (space-requirement-width space)
-                            (space-requirement-height space))
-            (setf (sheet-region t-l-s)
-                  (make-bounding-rectangle 0 0
-                                           (space-requirement-width space)
-                                           (space-requirement-height space))))
+          (let* ((space (make-space-requirement
+                         :min-width  (foomax frame-min-width min-width)
+                         :width      (foomax frame-min-width width)
+                         :max-width  (foomax frame-min-width max-width)
+                         :min-height min-height
+                         :height     height
+                         :max-height max-height))
+                 (sw (space-requirement-width space))
+                 (sh (space-requirement-height space)))
+            (allocate-space (frame-panes frame) sw sh)
+            (setf (sheet-region t-l-s) (make-bounding-rectangle 0 0 sw sh)))
           (setf (sheet-transformation t-l-s)
                 (make-translation-transformation (slot-value frame 'left)
                                                  (slot-value frame 'top))))))))
