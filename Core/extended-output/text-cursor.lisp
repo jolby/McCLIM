@@ -128,8 +128,8 @@
 ;;; This macro is used to ensure that the cursor is restored to its old state
 ;;; after the operation. -- jd 2024-01-05
 (defmacro with-cursor-off ((cursor) &body body)
-  `(letf (((cursor-visibility ,cursor) nil)
-          ((cursor-position ,cursor) (values 0 0))
-          ((cursor-offset ,cursor)   (values 0 0))
-          ((cursor-extent ,cursor)   (values 0 0)))
+  `(letf ((#1=(cursor-visibility ,cursor) #1#)
+          (#2=(cursor-position ,cursor)   #2#)
+          (#3=(cursor-offset ,cursor)     #3#)
+          (#4=(cursor-extent ,cursor)     #4#))
      ,@body))
