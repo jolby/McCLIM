@@ -10,14 +10,15 @@
   ()
   (:menu-bar nil)
   (:panes (app :application
-               :scroll-bars nil
+               :scroll-bars t
                :display-time t)
           (int :interactor
-               :scroll-bars nil))
+               :scroll-bars t))
+  (:geometry :width 480 :height 640)
   (:layouts
    (:default (clim:vertically ()
-               (clim:scrolling (:height 400 :scroll-bars t) app)
-               (clim:scrolling (:height 50 :scroll-bars t) int)))))
+               (4/5 app)
+               (1/5 int)))))
 
 (defun run ()
   (clim:run-frame-top-level
@@ -30,7 +31,7 @@
 (define-coordinate-swizzling-command (com-fill :name t) ()
   (let ((pane (clim:find-pane-named clim:*application-frame* 'app))
         (time (get-internal-real-time)))
-    (loop for i from 0 to 4400
+    (loop for i from 0 to 44000
           do (format pane "~4,'0d~%" i))
     (setf time (- (get-internal-real-time) time))
     (let ((output (make-broadcast-stream *standard-input* *debug-io*)))
