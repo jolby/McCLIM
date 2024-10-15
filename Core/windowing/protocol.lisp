@@ -277,6 +277,9 @@ and button states of the pointer."))
 (defgeneric handle-repaint (sheet region))
 (defgeneric repaint-sheet (sheet region))
 
+(defgeneric dispatch-update (sheet))
+(defgeneric update-sheet (sheet))
+
 ;;; 8.4.2 Repaint Protocol Classes
 (pledge :mixin standard-repainting-mixin)
 (pledge :mixin immediate-repainting-mixin)

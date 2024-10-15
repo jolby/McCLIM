@@ -32,6 +32,10 @@
   (declare (ignore region))
   nil)
 
+(defmethod update-sheet ((sheet basic-sheet))
+  (declare (ignore sheet))
+  nil)
+
 (defmethod repaint-sheet :around ((sheet basic-sheet) region)
   (declare (ignore region))
   (when (and (sheet-mirror sheet)
@@ -109,9 +113,17 @@
     :initform (make-lock)
     :accessor sheet-state-lock)
    ;; Requested updates:
+   (update-queue
+    :initform nil
+    :accessor sheet-update-queue)
    (dirty-region
     :initform +nowhere+
     :accessor sheet-dirty-region)))
+
+(defmethod dispatch-update ((sheet standard-repainting-mixin))
+  (when-let ((msheet (sheet-mirrored-ancestor sheet)))
+    (with-lock-held ((sheet-state-lock msheet))
+      (pushnew sheet (sheet-update-queue msheet)))))
 
 (defun add-dirty-region (sheet dirty-region)
   (with-lock-held ((sheet-state-lock sheet))
@@ -143,6 +155,10 @@
   (setf (sheet-repaint-process sheet) nil))
 
 (defun sheet-standard-paint-cycle (sheet)
+  (dolist (sheet (with-lock-held ((sheet-state-lock sheet))
+                   (prog1 (sheet-update-queue sheet)
+                     (setf (sheet-update-queue sheet) nil))))
+    (update-sheet sheet))
   (let ((region (region-intersection (pop-dirty-region sheet)
                                      (sheet-visible-region sheet))))
     (unless (region-equal region +nowhere+)
@@ -187,6 +203,9 @@
         (let ((transf (sheet-delta-transformation sheet msheet)))
           (dispatch-repaint msheet (transform-region transf region))))))
 
+(defmethod dispatch-update ((sheet immediate-repainting-mixin))
+  (update-sheet sheet))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;
 ;;; Class SHEET-MUTE-REPAINTING-MIXIN.
@@ -195,6 +214,10 @@
 
 (defmethod dispatch-repaint ((sheet sheet-mute-repainting-mixin) region)
   (declare (ignore sheet region))
+  (values))
+
+(defmethod dispatch-update ((sheet sheet-mute-repainting-mixin))
+  (declare (ignore sheet))
   (values))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
