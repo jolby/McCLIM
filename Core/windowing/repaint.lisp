@@ -95,13 +95,58 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;
+;;; Update protocol mixin.
+(defclass updating-sheet-mixin ()
+  ((last-update
+    :initform nil
+    :accessor sheet-last-update)
+   (step-update
+    :initform nil
+    :accessor sheet-step-update)
+   (callbacks
+    :initform (make-hash-table :synchronized t)
+    :accessor sheet-update-callbacks)))
+
+(defun sheet-one-update-callback (sheet unique-id function)
+  (flet ((callback (sheet delta)
+           (funcall function sheet delta)
+           (sheet-del-update-callback sheet unique-id)))
+    (sheet-add-update-callback sheet unique-id #'callback)))
+
+(defun sheet-add-update-callback (sheet unique-id function)
+  (setf (gethash unique-id (sheet-update-callbacks sheet))
+        function))
+
+(defun sheet-del-update-callback (sheet unique-id)
+  (remhash unique-id (sheet-update-callbacks sheet)))
+
+(defmethod update-sheet ((sheet updating-sheet-mixin))
+  (flet ((run (delta)
+           (dohash ((id fun) (sheet-update-callbacks sheet))
+             (declare (ignore id))
+             (funcall fun sheet delta))))
+    (let* ((this-update (get-internal-real-time))
+           (last-update (sheet-last-update sheet))
+           (whole-delta (if (null last-update)
+                            0
+                            (- this-update last-update))))
+      (if-let ((step (sheet-step-update sheet)))
+        (multiple-value-bind (iter rest) (truncate whole-delta step)
+          (loop repeat iter do (run step))
+          (setf (sheet-last-update sheet) (- this-update rest)))
+        (progn
+          (run whole-delta)
+          (setf (sheet-last-update sheet) this-update))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;
 ;;; Repaint protocol classes.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;
 ;;; Class STANDARD-REPAINTING-MIXIN.
 
-(defclass standard-repainting-mixin ()
+(defclass standard-repainting-mixin (updating-sheet-mixin)
   ((repaint-process
     :initform nil
     :accessor sheet-repaint-process)
@@ -184,7 +229,7 @@
 ;;;
 ;;; Class IMMEDIATE-REPAINTING-MIXIN.
 
-(defclass immediate-repainting-mixin ()
+(defclass immediate-repainting-mixin (updating-sheet-mixin)
   ((lock :initform (clim-sys:make-lock "IMMEDIATE-REPAINITING-MIXIN-LOCK")
          :reader immediate-repainiting-mixin-lock)))
 
@@ -210,7 +255,7 @@
 ;;;
 ;;; Class SHEET-MUTE-REPAINTING-MIXIN.
 
-(defclass sheet-mute-repainting-mixin () ())
+(defclass sheet-mute-repainting-mixin (updating-sheet-mixin) ())
 
 (defmethod dispatch-repaint ((sheet sheet-mute-repainting-mixin) region)
   (declare (ignore sheet region))
