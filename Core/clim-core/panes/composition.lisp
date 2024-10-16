@@ -336,7 +336,7 @@
   ;;
   ;; --GB 2003-03-16
   (declare (ignore space-req-keys resize-frame))
-  (layout-sheet pane))
+  (%layout-sheet pane))
 
 ;;; Now each child (client) of a box-layout pane is described by the
 ;;; following class:
