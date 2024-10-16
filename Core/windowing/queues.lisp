@@ -95,26 +95,26 @@
                    (setf (cdr previous) (list* entry (cdr previous))))))))))
 
 
-(defclass simple-queue (queue schedule-mixin)
+(defclass proto-queue-mixin ()
   ((head :initform nil
          :accessor queue-head
-         :documentation "Head pointer of event queue.")
+         :documentation "Head pointer of queue.")
    (tail :initform nil
          :accessor queue-tail
-         :documentation "Tail pointer of event queue.")
-   (port :initform nil
-         :initarg  :port
-         :accessor queue-port
-         :documentation "The port which will be generating events for the queue."))
-  (:documentation "Event queue which works under assumption that there are no
-concurrent threads. Most notably it calls process-next-event by itself. Doesn't
-use condition-variables nor locks."))
+         :documentation "Tail pointer of queue.")))
 
-;;; We want to force port output just in case we wait for an event yet to be
-;;; performed by a user (which may be prompted on a screen). -- jd 2018-12-26
-(defun do-port-force-output (port-queue)
-  (when-let ((port (queue-port port-queue)))
-    (port-force-output port)))
+(defun %queue-push-head (queue item)
+  (if (null (queue-head queue))
+      (setf (queue-tail queue)
+            (setf (queue-head queue) (cons item nil)))
+      (push item (queue-head queue))))
+
+(defun %queue-push-tail (queue item)
+  (if (null (queue-head queue))
+      (setf (queue-tail queue)
+            (setf (queue-head queue) (cons item nil)))
+      (setf (queue-tail queue)
+            (setf (cdr (queue-tail queue)) (cons item nil)))))
 
 (defun %queue-read (queue)
   (let ((res (pop (queue-head queue))))
@@ -128,6 +128,22 @@ use condition-variables nor locks."))
       (setf (queue-head queue) nil)
       (setf (queue-tail queue) nil))
     res))
+
+
+(defclass simple-queue (queue proto-queue-mixin schedule-mixin)
+  ((port :initform nil
+         :initarg  :port
+         :accessor queue-port
+         :documentation "The port which will be generating events for the queue."))
+  (:documentation "Event queue which works under assumption that there are no
+concurrent threads. Most notably it calls process-next-event by itself. Doesn't
+use condition-variables nor locks."))
+
+;;; We want to force port output just in case we wait for an event yet to be
+;;; performed by a user (which may be prompted on a screen). -- jd 2018-12-26
+(defun do-port-force-output (port-queue)
+  (when-let ((port (queue-port port-queue)))
+    (port-force-output port)))
 
 (defmethod queue-read ((queue simple-queue))
   (do-port-force-output queue)
@@ -188,21 +204,10 @@ use condition-variables nor locks."))
                (t (check-schedule queue))))))
 
 (defmethod queue-append ((queue simple-queue) item)
-  (labels ((append-event ()
-             (if (null (queue-head queue))
-                 (setf (queue-tail queue)
-                       (setf (queue-head queue) (cons item nil)))
-                 (setf (queue-tail queue)
-                       (setf (cdr (queue-tail queue)) (cons item nil)))))
-           (prepend-event ()
-             (if (null (queue-head queue))
-                 (setf (queue-tail queue)
-                       (setf (queue-head queue) (cons item nil)))
-                 (push item (queue-head queue))))
-           (event-delete-if (predicate)
-             (when (not (null (queue-head queue)))
-               (setf (queue-head queue) (delete-if predicate (queue-head queue))
-                     (queue-tail queue) (last (queue-head queue))))))
+  (flet ((event-delete-if (predicate)
+           (when (not (null (queue-head queue)))
+             (setf (queue-head queue) (delete-if predicate (queue-head queue))
+                   (queue-tail queue) (last (queue-head queue))))))
     (typecase item
       ;;
       ;; Motion Event Compression
@@ -220,7 +225,7 @@ use condition-variables nor locks."))
               (and (typep x 'pointer-motion-event)
                    (not (typep x 'pointer-boundary-event))
                    (eq (event-sheet x) sheet))))
-         (append-event)))
+         (%queue-push-tail queue item)))
       ;;
       ;; Resize event compression
       ;;
@@ -237,7 +242,7 @@ use condition-variables nor locks."))
             #'(lambda (ev)
                 (and (typep ev 'window-configuration-event)
                      (eq (event-sheet ev) sheet)))))
-         (prepend-event)))
+         (%queue-push-head queue item)))
       ;;
       ;; Repaint event compression
       ;;
@@ -288,13 +293,10 @@ use condition-variables nor locks."))
            (setf (queue-head queue) (fun (queue-head queue))))))
       ;; Regular events are just appended:
       (otherwise
-       (append-event)))))
+       (%queue-push-tail queue item)))))
 
 (defmethod queue-prepend ((queue simple-queue) item)
-  (if (null (queue-tail queue))
-      (setf (queue-head queue) (cons item nil)
-            (queue-tail queue) (queue-head queue))
-      (push item (queue-head queue))))
+  (%queue-push-head queue item))
 
 (defmethod queue-peek ((queue simple-queue))
   (do-port-force-output queue)
