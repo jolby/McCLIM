@@ -14,7 +14,7 @@
                :display-time t)
           (int :interactor
                :scroll-bars t))
-  (:geometry :width 480 :height 640)
+  (:geometry :left 200 :top 200 :width 480 :height 640)
   (:layouts
    (:default (clim:vertically ()
                (4/5 app)
