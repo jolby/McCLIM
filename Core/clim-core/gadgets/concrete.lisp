@@ -913,9 +913,6 @@ response to scroll wheel events."))
                             :width w :height h
                             :max-width +fill+ :max-height +fill+)))
 
-(defmethod allocate-space ((pane generic-list-pane) w h)
-  (resize-sheet pane w h))
-
 (defmethod scroll-quantum ((pane generic-list-pane))
   (generic-list-pane-item-height pane))
 
@@ -1538,17 +1535,13 @@ if INVOKE-CALLBACK is given."))
   (setf (output-record-position record) (values x y)))
 
 (defmethod note-output-record-got-sheet ((record gadget-output-record) sheet)
-  (multiple-value-bind (x y) (output-record-position record)
-    ;; The sheet is already adopted by INVOKE-WITH-OUTPUT-AS-GADGET.
-    #+(or) (sheet-adopt-child sheet (gadget record))
-    (allocate-space (gadget record)
-                    (rectangle-width record)
-                    (rectangle-height record))
-    (multiple-value-bind (gx gy)
-        (transform-position (sheet-transformation (gadget record)) 0 0)
-      (unless (and (= x gx)
-                   (= y gy))
-        (move-sheet (gadget record) x y)))))
+  ;; The sheet is already adopted by INVOKE-WITH-OUTPUT-AS-GADGET.
+  #+ (or) (sheet-adopt-child sheet (gadget record))
+  (multiple-value-bind (x0 y0) (output-record-position record)
+    (let* ((gadget (gadget record))
+           (ws (rectangle-width record))
+           (hs (rectangle-height record)))
+      (move-and-resize-sheet gadget x0 y0 ws hs))))
 
 (defmethod note-output-record-lost-sheet ((record gadget-output-record) sheet)
   (sheet-disown-child sheet (gadget record)))

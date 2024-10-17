@@ -301,11 +301,12 @@
                              'menu-unmanaged-top-level-sheet-pane
                              :name 'top-level-sheet
                              ;; enabling should be left to enable-frame
-                             :enabled-p nil)))
+                             :enabled-p nil))
+         (panes (frame-panes frame))
+         (graft (find-graft :port (port fm))))
     (setf (slot-value frame 'top-level-sheet) t-l-s)
-    (sheet-adopt-child t-l-s (frame-panes frame))
-    (let ((graft (find-graft :port (port fm))))
-      (sheet-adopt-child graft t-l-s))
+    (sheet-adopt-child t-l-s panes)
+    (sheet-adopt-child graft t-l-s)
     (let ((pre-space (compose-space t-l-s))
           (frame-min-width (slot-value frame 'min-width)))
       (multiple-value-bind (width min-width max-width height min-height max-height)
@@ -318,13 +319,11 @@
                          :min-height min-height
                          :height     height
                          :max-height max-height))
-                 (sw (space-requirement-width space))
-                 (sh (space-requirement-height space)))
-            (allocate-space (frame-panes frame) sw sh)
-            (setf (sheet-region t-l-s) (make-bounding-rectangle 0 0 sw sh)))
-          (setf (sheet-transformation t-l-s)
-                (make-translation-transformation (slot-value frame 'left)
-                                                 (slot-value frame 'top))))))))
+                 (ws (space-requirement-width space))
+                 (hs (space-requirement-height space))
+                 (x0 (slot-value frame 'left))
+                 (y0 (slot-value frame 'top)))
+            (move-and-resize-sheet t-l-s x0 y0 ws hs)))))))
 
 (defmethod disown-frame
     ((fm standard-frame-manager) (frame menu-frame))
