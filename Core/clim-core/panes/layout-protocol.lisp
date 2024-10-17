@@ -261,9 +261,9 @@
       (setq width (space-requirement-width space))
       (setq height (space-requirement-height space))))
   (with-bounding-rectangle* (:width w :height h) sheet
-    (unless (and (= width w) (= height h))
-      (resize-sheet sheet width height)))
-  (allocate-space sheet width height))
+    (if (and (= width w) (= height h))
+        (allocate-space sheet width height)
+        (resize-sheet sheet width height))))
 
 ;;; Note
 
@@ -289,6 +289,19 @@
   (or (pane-space-requirement pane)
       (setf (pane-space-requirement pane)
             (call-next-method))))
+
+
+;;; Note that i.e VRACK-PANE is not a subclass of the LAYOUT-PROTOCOL-MIXIN.
+
+(defmethod note-sheet-region-changed :after ((sheet pane))
+  (multiple-value-bind (ws hs) (bounding-rectangle-size sheet)
+    (allocate-space sheet ws hs)))
+
+(defmethod compose-space ((pane pane) &key (width 100) (height 100))
+  (make-space-requirement :width width :height height))
+
+(defmethod allocate-space ((pane pane) width height)
+  (values))
 
 
 ;;; Changing space requirements

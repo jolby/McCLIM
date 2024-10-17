@@ -449,11 +449,9 @@ that the frame manager can customize the implementation."))
   (let* ((header (tab-layout-header-pane pane))
          (y (space-requirement-height (compose-space header))))
     (move-and-resize-sheet header 0 0 width y)
-    (allocate-space header width y)
     (dolist (page (tab-layout-pages pane))
       (let ((child (tab-page-pane page)))
-        (move-and-resize-sheet child 0 y width (- height y))
-        (allocate-space child width (- height y))))))
+        (move-and-resize-sheet child 0 y width (- height y))))))
 
 (defmethod note-tab-page-changed
     ((layout tab-layout-pane) page)

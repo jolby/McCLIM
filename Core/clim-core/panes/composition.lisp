@@ -177,8 +177,7 @@
                          ((:bottom) (+ y (- height child-height)))
                          ((:expand)  y) )))
     ;; Actually layout the child
-    (move-and-resize-sheet child child-x child-y child-width child-height)
-    (allocate-space child child-width child-height)))
+    (move-and-resize-sheet child child-x child-y child-width child-height)))
 
 ;;;;
 ;;;; Composite Panes
@@ -241,8 +240,7 @@
 
 (defmethod allocate-space ((pane single-child-composite-pane) width height)
   (when-let ((child (sheet-child pane)))
-    (resize-sheet child width height)
-    (allocate-space child width height)))
+    (resize-sheet child width height)))
 
 ;;; TOP-LEVEL-SHEET
 
@@ -277,12 +275,7 @@
            (hs (clamp height
                       (space-requirement-min-height req)
                       (space-requirement-max-height req))))
-      (resize-sheet child ws hs)
-      (allocate-space child ws hs))))
-
-(defmethod note-sheet-region-changed :after ((pane top-level-sheet-pane))
-  (multiple-value-bind (ws hs) (bounding-rectangle-size pane)
-    (allocate-space pane ws hs)))
+      (resize-sheet child ws hs))))
 
 (defmethod handle-event ((sheet top-level-sheet-pane)
                          (event window-configuration-event))
@@ -973,8 +966,7 @@
                for tmp-width = width then (decf tmp-width new-width)
                for new-width = (/ tmp-width l)
                for x = 0 then (+ x new-width)
-               do (move-and-resize-sheet child x y new-width new-height)
-                  (allocate-space child new-width new-height)))))
+               do (move-and-resize-sheet child x y new-width new-height)))))
 
 ;;; SPACING PANE
 
@@ -1130,8 +1122,7 @@
            ;;      brutal vvv
            (child-width  (max (space-requirement-width  child-space) width))
            (child-height (max (space-requirement-height child-space) height)))
-      (resize-sheet child child-width child-height)
-      (allocate-space child child-width child-height))
+      (resize-sheet child child-width child-height))
     ;; Step 2: Update the scroll bars. This looks at the bounding
     ;; rectangle of CHILD which should already be updated.
     (multiple-value-bind (scroll-x scroll-y)
@@ -1280,8 +1271,7 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
               (y0 0)
               (ws vsbar-width)
               (hs (- height hsbar-height)))
-          (move-and-resize-sheet vscrollbar x0 y0 ws hs)
-          (allocate-space vscrollbar ws hs)))
+          (move-and-resize-sheet vscrollbar x0 y0 ws hs)))
       (when hscrollbar
         (let ((x0 (ecase vertical-scroll-bar-position
                     (:left vsbar-width)
@@ -1289,8 +1279,7 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
               (y0 (- height hsbar-height))
               (ws (- width vsbar-width))
               (hs hsbar-height))
-          (move-and-resize-sheet hscrollbar x0 y0 ws hs)
-          (allocate-space hscrollbar ws hs)))
+          (move-and-resize-sheet hscrollbar x0 y0 ws hs)))
       ;;
       ;; Recalculate the gadget-values of the scrollbars
       ;;
@@ -1326,8 +1315,7 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
               (y0 (+ y-spacing 0))
               (ws (- viewport-width (* 2 x-spacing)))
               (hs (- viewport-height (* 2 y-spacing))))
-         (move-and-resize-sheet viewport x0 y0 ws hs)
-         (allocate-space viewport ws hs)))
+         (move-and-resize-sheet viewport x0 y0 ws hs)))
       (scroller-pane/update-scroll-bars pane))))
 
 ;;; Initialization
@@ -1663,8 +1651,7 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
             (y0 top)
             (ws (- (- width right) left))
             (hs (- (- height bottom) top)))
-       (move-and-resize-sheet child x0 y0 ws hs)
-       (allocate-space child ws hs)))))
+       (move-and-resize-sheet child x0 y0 ws hs)))))
 
 (defmethod handle-repaint ((pane label-pane) region)
   (declare (ignore region))
