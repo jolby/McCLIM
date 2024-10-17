@@ -182,7 +182,7 @@ returned or error is signaled depending on the argument ERRORP.")
   (make-space-requirement :width width :height height))
 
 (defmethod allocate-space ((pane pane) width height)
-  (resize-sheet pane width height))
+  (values))
 
 (defmethod pane-needs-redisplay ((pane pane))
   (let ((do-redisplay (pane-redisplay-needed pane)))

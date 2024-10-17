@@ -111,7 +111,7 @@
        :height height
        :max-height +fill+))))
 
-(defmethod allocate-space ((pane clim-stream-pane) width height)
+(defmethod resize-sheet ((pane clim-stream-pane) width height)
   (multiple-value-bind (w h)
       (untransform-distance (sheet-native-transformation pane) width height)
     (with-bounding-rectangle* (min-x min-y) (stream-output-history pane)
