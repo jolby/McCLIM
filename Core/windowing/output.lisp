@@ -26,7 +26,7 @@
                                           'medium
                                           args)
                 ;; medium arg is really a sheet
-                (let ((medium (sheet-medium medium)))
+                (when-let ((medium (sheet-medium medium)))
                   ,(if (symbolp fn)
                        `(,fn ,@args)
                        `(funcall #',fn ,@args))))))
