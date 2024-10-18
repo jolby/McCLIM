@@ -103,28 +103,64 @@
    (step-update
     :initform nil
     :accessor sheet-step-update)
+   ;; Update functions.
+   (lock
+    :initform (make-lock)
+    :accessor sheet-update-lock)
    (callbacks
-    :initform (make-hash-table :synchronized t)
-    :accessor sheet-update-callbacks)))
+    :initform (make-hash-table)
+    :accessor sheet-update-table)
+   (new-region
+    :initform nil
+    :accessor sheet-new-region)
+   (new-transformation
+    :initform nil
+    :accessor sheet-new-transformation)))
 
-(defun sheet-one-update-callback (sheet unique-id function)
-  (flet ((callback (sheet delta)
-           (funcall function sheet delta)
-           (sheet-del-update-callback sheet unique-id)))
-    (sheet-add-update-callback sheet unique-id #'callback)))
+(defun %dispatch-resize (sheet region)
+  (with-lock-held ((sheet-update-lock sheet))
+    (setf (sheet-new-region sheet) region))
+  (dispatch-update sheet))
+
+(defun %dispatch-adjust (sheet transf)
+  (with-lock-held ((sheet-update-lock sheet))
+    (setf (sheet-new-transformation sheet) transf))
+  (dispatch-update sheet))
 
 (defun sheet-add-update-callback (sheet unique-id function)
-  (setf (gethash unique-id (sheet-update-callbacks sheet))
-        function))
+  (with-lock-held ((sheet-update-lock sheet))
+    (setf (gethash unique-id (sheet-update-table sheet))
+          function)
+    (dispatch-update sheet)))
 
 (defun sheet-del-update-callback (sheet unique-id)
-  (remhash unique-id (sheet-update-callbacks sheet)))
+  (with-lock-held ((sheet-update-lock sheet))
+    (remhash unique-id (sheet-update-table sheet))))
+
+(defun sheet-update-callbacks (sheet)
+  (with-lock-held ((sheet-update-lock sheet))
+    (collect (update)
+      (dohash ((id fun) (sheet-update-table sheet))
+        (declare (ignore id))
+        (update fun))
+      (let ((new-region (sheet-new-region sheet))
+            (new-transf (sheet-new-transformation sheet)))
+        (when new-region
+          (setf (sheet-new-region sheet) nil))
+        (when new-transf
+          (setf (sheet-new-transformation sheet) nil))
+        (values (update) new-region new-transf)))))
 
 (defmethod update-sheet ((sheet updating-sheet-mixin))
   (flet ((run (delta)
-           (dohash ((id fun) (sheet-update-callbacks sheet))
-             (declare (ignore id))
-             (funcall fun sheet delta))))
+           (multiple-value-bind (updates new-region new-transf)
+               (sheet-update-callbacks sheet)
+             (dolist (fun updates)
+               (funcall fun sheet delta))
+             (when new-region
+               (setf (sheet-region sheet) new-region))
+             (when new-transf
+               (setf (sheet-transformation sheet) new-transf)))))
     (let* ((this-update (get-internal-real-time))
            (last-update (sheet-last-update sheet))
            (whole-delta (if (null last-update)
@@ -137,6 +173,20 @@
         (progn
           (run whole-delta)
           (setf (sheet-last-update sheet) this-update))))))
+
+
+(defun repaint-process-p (sheet)
+  (when-let ((msheet (sheet-mirrored-ancestor sheet)))
+    (let ((process (sheet-repaint-process (sheet-mirrored-ancestor sheet))))
+      (or (null process) (eq process (current-process))))))
+
+(defun sheet-one-update-callback (sheet unique-id function)
+  (flet ((callback (sheet delta)
+           (funcall function sheet delta)
+           (sheet-del-update-callback sheet unique-id)))
+    (if (repaint-process-p sheet)
+        (funcall function sheet 0)
+        (sheet-add-update-callback sheet unique-id #'callback))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;
@@ -299,6 +349,18 @@
                             (transform-region old-transformation old-region))
                            (rounded-bounding-rectangle
                             (transform-region new-transformation new-region)))))))
+
+(defmethod (setf sheet-region) :around
+    (new-region (sheet standard-repainting-mixin))
+  (if (repaint-process-p sheet)
+      (call-next-method)
+      (%dispatch-resize sheet new-region)))
+
+(defmethod (setf sheet-transformation) :around
+    (new-transformation (sheet standard-repainting-mixin))
+  (if (repaint-process-p sheet)
+      (call-next-method)
+      (%dispatch-adjust sheet new-transformation)))
 
 (defmethod (setf sheet-region) :around (new-region (sheet basic-sheet))
   (let ((old-region (sheet-region sheet)))

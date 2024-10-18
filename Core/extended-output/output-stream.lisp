@@ -76,7 +76,16 @@
 (defmethod note-sheet-grafted :after ((stream standard-extended-output-stream))
   (reset-stream-cursor stream (stream-text-cursor stream)))
 
-
+(defun seos-finish-output (stream)
+  ;; SOES-UPDATE-SCROLL must be called after (SETF SHEET-REGION) takes effect,
+  ;; otherwise the scroll will be clamped to the old region. -- jd 2024-10-18
+  (sheet-one-update-callback stream :finish-output
+                             (lambda (sheet delta)
+                               (declare (ignore sheet delta))
+                               (change-space-requirements stream)
+                               (seos-update-scroll stream)))
+  (values))
+
 (defun seos-update-scroll (stream)
   (let ((lscroll (eq (stream-end-of-line-action stream) :scroll))
         (pscroll (eq (stream-end-of-page-action stream) :scroll))
