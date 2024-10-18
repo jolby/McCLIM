@@ -158,12 +158,8 @@
                                             (xlib:window-display window)
                                             :_NET_WM_WINDOW_TYPE_DOCK))
                                      :atom 32)))
-      (multiple-value-bind (w h x y) (climi::frame-geometry* frame)
-        (declare (ignore w h))
-        (when (and x y)
-          (setf (xlib:drawable-x window) x
-                (xlib:drawable-y window) y))
-        (tell-window-manager-about-space-requirements top-level-sheet))
+      ;; Set the size limits based on space requirements.
+      (tell-window-manager-about-space-requirements top-level-sheet)
       ;; Care for calling-frame, be careful not to trip on missing bits
       (when-let* ((calling-frame (frame-calling-frame frame))
                   (tls (frame-top-level-sheet calling-frame))

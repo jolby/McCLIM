@@ -224,9 +224,9 @@
       (sheet-adopt-child tpl-sheet new-root)
       (unless (sheet-parent tpl-sheet)
         (sheet-adopt-child (find-graft :port (port fm)) tpl-sheet))
-      ;; Find the size of the new frame.
-      (multiple-value-bind (w h) (frame-geometry* frame)
-        (layout-frame frame w h)))))
+      ;; Set the geometry for a new frame.
+      (multiple-value-bind (w h x y) (frame-geometry* frame)
+        (move-and-resize-sheet tpl-sheet x y w h)))))
 
 (defmethod generate-panes
     ((fm standard-frame-manager) (frame standard-application-frame))
