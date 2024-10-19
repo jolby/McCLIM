@@ -104,10 +104,10 @@
     :initform nil
     :accessor sheet-step-update)
    ;; Update functions.
-   (lock
+   (update-lock
     :initform (make-lock)
     :accessor sheet-update-lock)
-   (callbacks
+   (update-table
     :initform (make-hash-table)
     :accessor sheet-update-table)
    (new-region
@@ -207,6 +207,12 @@
    (state-lock
     :initform (make-lock)
     :accessor sheet-state-lock)
+   (cycle-lock
+    :initform (make-lock)
+    :accessor sheet-cycle-lock)
+   (cycle-cvar
+    :initform (make-condition-variable)
+    :accessor sheet-cycle-cvar)
    ;; Requested updates:
    (update-queue
     :initform nil
@@ -214,6 +220,12 @@
    (dirty-region
     :initform +nowhere+
     :accessor sheet-dirty-region)))
+
+(defun sheet-wait-for-cycle (sheet)
+  (when-let ((msheet (sheet-mirrored-ancestor sheet)))
+    (with-lock-held ((sheet-cycle-lock msheet))
+      (condition-wait (sheet-cycle-cvar msheet)
+                      (sheet-cycle-lock msheet)))))
 
 (defmethod dispatch-update ((sheet standard-repainting-mixin))
   (when-let ((msheet (sheet-mirrored-ancestor sheet)))
@@ -250,6 +262,7 @@
   (setf (sheet-repaint-process sheet) nil))
 
 (defun sheet-standard-paint-cycle (sheet)
+  (condition-notify (sheet-cycle-cvar sheet))
   (dolist (sheet (with-lock-held ((sheet-state-lock sheet))
                    (prog1 (sheet-update-queue sheet)
                      (setf (sheet-update-queue sheet) nil))))

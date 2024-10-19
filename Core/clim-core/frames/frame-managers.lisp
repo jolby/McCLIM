@@ -228,7 +228,8 @@
       (multiple-value-bind (w h x y) (frame-geometry* frame)
         (if (and x y)
             (move-and-resize-sheet tpl-sheet x y w h)
-            (resize-sheet tpl-sheet w h))))))
+            (resize-sheet tpl-sheet w h))
+        (sheet-wait-for-cycle tpl-sheet)))))
 
 (defmethod generate-panes
     ((fm standard-frame-manager) (frame standard-application-frame))
