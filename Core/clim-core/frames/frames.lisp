@@ -371,17 +371,6 @@
   nil)
 
 
-#+ (or)
-(defmethod redisplay-frame-panes ((frame application-frame) &key force-p)
-  (map-over-sheets
-   (lambda (sheet)
-     (when (typep sheet 'pane)
-       (when (and (typep sheet 'clim-stream-pane)
-                  (not (eq :no-clear (pane-redisplay-needed sheet))))
-         (window-clear sheet))
-       (redisplay-frame-pane frame sheet :force-p force-p)))
-   (frame-top-level-sheet frame)))
-
 (defmethod redisplay-frame-panes ((frame application-frame) &key force-p)
   (map-over-sheets (lambda (sheet)
                      (when (sheet-viewable-p sheet)
@@ -411,6 +400,14 @@
   (declare (ignore pane force-p))
   nil)
 
+(defun clear-clim-stream-pane (pane)
+  (check-type pane clim-stream-pane)
+  (stream-close-text-output-record pane)
+  (clear-output-record (stream-output-history pane))
+  (clear-map pane)
+  (when-let ((cursor (stream-text-cursor pane)))
+    (reset-stream-cursor pane cursor)))
+
 ;;; Redisplaying the pane from scratch involves clearing the old output history,
 ;;; recording the new output record history, updating the window dimensiosn and
 ;;; repainting the sheet.
@@ -421,20 +418,18 @@
         (window-clear pane))
       (funcall cont)))
   (:method ((pane clim-stream-pane) cont clearp)
-    (flet ((erase-pane ()
-             (stream-close-text-output-record pane)
-             (clear-output-record (stream-output-history pane))
-             (when-let ((cursor (stream-text-cursor pane)))
-               (reset-stream-cursor pane cursor))))
-      (with-output-buffered (pane)
-        (with-output-recording-options (pane :record t :draw nil)
-          (when clearp
-            (erase-pane))
-          (funcall cont))
-        (seos-finish-output pane)
-        (if-let ((scroller (pane-scroller pane)))
-          (dispatch-repaint scroller +everywhere+)
-          (dispatch-repaint pane +everywhere+))))))
+    (with-output-buffered (pane)
+      (with-output-recording-options (pane :record t :draw nil)
+        (when clearp
+          ;; FIXME Here we open-code relevant parts of WINDOW-CLEAR. This is
+          ;; done to preserve the current scrolling position and avoid early
+          ;; reset of the space requirements of the stream. -- jd 2024-10-23
+          (clear-clim-stream-pane pane))
+        (funcall cont))
+      (seos-finish-output pane)
+      (if-let ((scroller (pane-scroller pane)))
+        (dispatch-repaint scroller +everywhere+)
+        (dispatch-repaint pane +everywhere+)))))
 
 (defmethod redisplay-frame-pane :around
     ((frame application-frame) pane &key force-p)
