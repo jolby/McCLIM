@@ -100,8 +100,9 @@
            (format file-stream "%%DocumentNeededResources: (atend)~@
                                            %%EndComments~%~%")
            (write-postscript-dictionary file-stream)
-           (dolist (text-style (clim-postscript-font:device-fonts (sheet-medium stream)))
-             (write-font-to-postscript-stream (sheet-medium stream) text-style))
+           (with-sheet-medium (medium stream)
+             (dolist (text-style (clim-postscript-font:device-fonts medium))
+               (write-font-to-postscript-stream medium text-style)))
            (start-page stream)
            (format file-stream "~@[~A ~]~@[~A translate~%~]" translate-x translate-y)
 
