@@ -84,11 +84,10 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
                 ,(declare-ignorable-form* stream)
                 ,@body))
          (declare (dynamic-extent #',continuation))
-         (with-drawing-options (,stream)
-           (invoke-with-output-recording-options
-            ,stream #',continuation
-            ,(if record-supplied-p record `(stream-recording-p ,stream))
-            ,(if draw-supplied-p draw `(stream-drawing-p ,stream))))))))
+         (invoke-with-output-recording-options
+          ,stream #',continuation
+          ,(if record-supplied-p record `(stream-recording-p ,stream))
+          ,(if draw-supplied-p draw `(stream-drawing-p ,stream)))))))
 
 (defun replay (record stream &optional region)
   (when (typep stream 'encapsulating-stream)
