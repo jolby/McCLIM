@@ -101,7 +101,7 @@ all clauses "active" in this test.
 
 (defmethod display ((frame tracking-pointer-test) pane)
   (when (eql (pane-name pane) 'app2)
-    (setf (medium-transformation (sheet-medium pane))
+    (setf (medium-transformation pane)
           (make-scaling-transformation* 2 2))
     (format pane "This pane has a scaling medium-transformation (2x2).~%"))
   (with-output-as-presentation (pane 42 'integer)

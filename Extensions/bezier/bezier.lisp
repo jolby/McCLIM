@@ -759,7 +759,8 @@ second curve point, yielding (200 50)."
 
 (defgeneric ensure-pixmap (medium design)
   (:method ((sheet sheet-with-medium-mixin) design)
-    (ensure-pixmap (sheet-medium sheet) design))
+    (with-sheet-medium (medium sheet)
+      (ensure-pixmap medium design)))
   (:method ((medium basic-medium) design)
     (let* ((sheet (medium-sheet medium))
            (ink (resolve-ink medium))
@@ -819,7 +820,8 @@ second curve point, yielding (200 50)."
   (render-through-pixmap design medium))
 
 (defmethod medium-draw-bezier-design* ((sheet basic-sheet) design)
-  (medium-draw-bezier-design* (sheet-medium sheet) design))
+  (with-sheet-medium (medium sheet)
+    (medium-draw-bezier-design* medium design)))
 
 ;;; NULL backend support
 

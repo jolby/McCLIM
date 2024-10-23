@@ -30,7 +30,8 @@ value of the gadget is the image being displayed."))
   (declare (ignore region))
   ;; Clear the old image.
   (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region pane)
-    (draw-rectangle* (sheet-medium pane) x1 y1 x2 y2 :ink +background-ink+))
+    (with-sheet-medium (medium pane)
+      (draw-rectangle* medium x1 y1 x2 y2 :ink +background-ink+)))
   ;; Draw the new one, if there is one.
   (when (gadget-value pane)
     (let ((image-height (pattern-height (gadget-value pane)))

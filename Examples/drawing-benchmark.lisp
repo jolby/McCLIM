@@ -120,7 +120,7 @@
                             :ink ink
                             :transform-glyphs t))))))))
     (finish-output stream)
-    (medium-finish-output (sheet-medium stream))
+    (medium-finish-output stream)
     (climi::port-force-output (car climi::*all-ports*))
     (setf stop (get-internal-real-time))
     (window-clear stream)
