@@ -310,11 +310,9 @@
   (zerop (stream-text-offset stream (stream-text-cursor stream))))
 
 (defmethod beep (&optional medium)
-  (if medium
-      (medium-beep medium)
-      (when (sheetp *standard-output*)
-        (medium-beep (sheet-medium *standard-output*)))))
-
+  (case medium
+    ((nil t)   (medium-beep *standard-output*))
+    (otherwise (medium-beep medium))))
 
 
 ;;; Backend part of the output destination mechanism

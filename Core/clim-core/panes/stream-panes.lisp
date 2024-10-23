@@ -140,7 +140,7 @@
 
 (defmethod window-erase-viewport ((pane clim-stream-pane))
   (with-bounding-rectangle* (x1 y1 x2 y2) (window-viewport pane)
-    (medium-clear-area (sheet-medium pane) x1 y1 x2 y2)))
+    (medium-clear-area pane x1 y1 x2 y2)))
 
 (defmethod window-viewport-position ((pane clim-stream-pane))
   (if (pane-scroller pane)

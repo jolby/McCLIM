@@ -1232,7 +1232,7 @@ if INVOKE-CALLBACK is given."))
   (draw-line* pane x y0 (1+ x) y0 :ink shadow-color))
 
 (defun generic-option-pane-text-size (pane)
-  (text-size (sheet-medium pane) (slot-value pane 'current-label)
+  (text-size pane (slot-value pane 'current-label)
              :text-style (pane-text-style pane)))
 
 (defun draw-vertical-arrow (sheet x0 y0 direction)
@@ -1254,11 +1254,11 @@ if INVOKE-CALLBACK is given."))
   (max
    (reduce #'max
            (mapcar #'(lambda (value)
-                       (text-size (sheet-medium pane)
+                       (text-size pane
                                   (generic-option-pane-compute-label-from-item pane value)
                                   :text-style (pane-text-style pane)))
                    (list-pane-items pane)))
-   (text-size (sheet-medium pane) "..." :text-style (pane-text-style pane))))
+   (text-size pane "..." :text-style (pane-text-style pane))))
 
 (defmethod compose-space ((pane generic-option-pane) &key width height)
   (declare (ignore width height))
@@ -1266,7 +1266,7 @@ if INVOKE-CALLBACK is given."))
          (vertical-padding   8)         ;### this should perhaps be computed from
                                         ;### border-width and spacing.
          (l-width  (generic-option-pane-compute-max-label-width pane))
-         (l-height (text-style-height (pane-text-style pane) (sheet-medium pane)))
+         (l-height (text-style-height (pane-text-style pane) pane))
          (total-width (+ horizontal-padding l-width
                          ;; widget width
                          l-height

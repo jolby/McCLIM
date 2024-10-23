@@ -925,7 +925,7 @@ frames and will not have focus.
              (draw-rectangle* stream
                               highlite-x1 highlite-y1
                               (1+ highlite-x2) (1+ highlite-y2)
-                              :ink (medium-background (sheet-medium stream))))
+                              :ink (medium-background stream)))
            (stream-replay stream (make-rectangle* highlite-x1 highlite-y1
                                                   (1+ highlite-x2) (1+ highlite-y2)))))))))
 

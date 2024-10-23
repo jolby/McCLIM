@@ -4,6 +4,7 @@
 ;;;
 ;;;  (c) Copyright 1998-2000 by Michael McDonald <mikemac@mikemac.com>
 ;;;  (c) Copyright 2014 by Robert Strandh <robert.strandh@gmail.com>
+;;;  (c) Copyright 2024 by Daniel Kochmański <daniel@turtleware.eu>
 ;;;
 ;;; ---------------------------------------------------------------------------
 ;;;
@@ -20,69 +21,6 @@
   ((medium :initform nil
            :reader sheet-medium
            :writer (setf %sheet-medium))))
-
-(macrolet ((frob (fn &rest args)
-             `(defmethod ,fn ,(substitute '(medium sheet-with-medium-mixin)
-                                          'medium
-                                          args)
-                ;; medium arg is really a sheet
-                (when-let ((medium (sheet-medium medium)))
-                  ,(if (symbolp fn)
-                       `(,fn ,@args)
-                       `(funcall #',fn ,@args))))))
-  (frob medium-foreground medium)
-  (frob medium-background medium)
-  (frob (setf medium-foreground) design medium)
-  (frob (setf medium-background) design medium)
-  (frob medium-ink medium)
-  (frob (setf medium-ink) design medium)
-  (frob medium-transformation medium)
-  (frob (setf medium-transformation) transformation medium)
-  (frob medium-clipping-region medium)
-  (frob (setf medium-clipping-region) region medium)
-  (frob medium-line-style medium)
-  (frob (setf medium-line-style) line-style medium)
-  (frob medium-default-text-style medium)
-  (frob (setf medium-default-text-style) text-style medium)
-  (frob medium-text-style medium)
-  (frob (setf medium-text-style) text-style medium)
-  (frob medium-line-direction medium)
-  (frob (setf medium-line-direction) line-direction medium)
-  (frob medium-page-direction medium)
-  (frob (setf medium-page-direction) page-direction medium)
-  (frob medium-current-text-style medium)
-  (frob medium-merged-text-style medium)
-  (frob medium-beep medium)
-  (frob medium-buffering-output-p medium)
-  (frob medium-miter-limit medium))
-
-;;; Trampoline.
-(defmethod text-bounding-rectangle* ((sheet sheet-with-medium-mixin) string &rest args)
-  (let ((medium (sheet-medium sheet)))
-    (apply #'text-bounding-rectangle* medium string args)))
-
-;;; Trampoline.
-(defmethod invoke-with-output-buffered
-    ((sheet sheet-with-medium-mixin) continuation &optional (buffered-p t))
-  (let ((medium (sheet-medium sheet)))
-    (invoke-with-output-buffered medium continuation buffered-p)))
-
-(defclass temporary-medium-sheet-output-mixin (sheet-with-medium-mixin)
-  ())
-
-(defclass permanent-medium-sheet-output-mixin (sheet-with-medium-mixin)
-  ())
-
-(defmethod note-sheet-grafted-internal :after (port (sheet permanent-medium-sheet-output-mixin))
-  (let ((medium (make-medium port sheet)))
-    (setf (%sheet-medium sheet) medium)
-    (engraft-medium medium port sheet)))
-
-(defmethod note-sheet-degrafted-internal :after (port (sheet permanent-medium-sheet-output-mixin))
-  (let ((medium (sheet-medium sheet)))
-    (setf (%sheet-medium sheet) nil)
-    (degraft-medium medium port sheet)
-    (deallocate-medium port medium)))
 
 (defmacro with-sheet-medium ((medium sheet) &body body)
   (check-type medium symbol)
@@ -122,9 +60,7 @@
       `(flet ((,fn (,medium-var)
                 ,(declare-ignorable-form* medium-var)
                 ,@body))
-         (if-let ((,medium-var (sheet-medium ,sheet)))
-           (,fn ,medium-var)
-           (invoke-with-sheet-medium-bound (function ,fn) ,medium ,sheet))))))
+         (invoke-with-sheet-medium-bound (function ,fn) ,medium ,sheet)))))
 
 (defmethod invoke-with-sheet-medium-bound
     (continuation medium (sheet sheet-with-medium-mixin))
@@ -140,6 +76,91 @@
            (setf (%sheet-medium sheet) nil)
            (degraft-medium medium (port medium) sheet)))
         (t (error "~s is not a medium." medium))))
+
+
+;;; Trampolines
+
+(macrolet ((frob (fn &rest args)
+             `(defmethod ,fn ,(substitute '(sheet sheet-with-medium-mixin)
+                               'medium
+                               args)
+                (with-sheet-medium (medium sheet)
+                  ,(if (symbolp fn)
+                       `(,fn ,@args)
+                       `(funcall #',fn ,@args))))))
+  (frob medium-foreground medium)
+  (frob medium-background medium)
+  (frob (setf medium-foreground) design medium)
+  (frob (setf medium-background) design medium)
+  (frob medium-ink medium)
+  (frob (setf medium-ink) design medium)
+  (frob medium-transformation medium)
+  (frob (setf medium-transformation) transformation medium)
+  (frob medium-clipping-region medium)
+  (frob (setf medium-clipping-region) region medium)
+  (frob medium-line-style medium)
+  (frob (setf medium-line-style) line-style medium)
+  (frob medium-default-text-style medium)
+  (frob (setf medium-default-text-style) text-style medium)
+  (frob medium-text-style medium)
+  (frob (setf medium-text-style) text-style medium)
+  (frob medium-line-direction medium)
+  (frob (setf medium-line-direction) line-direction medium)
+  (frob medium-page-direction medium)
+  (frob (setf medium-page-direction) page-direction medium)
+  (frob medium-current-text-style medium)
+  (frob medium-merged-text-style medium)
+  (frob medium-beep medium)
+  (frob medium-buffering-output-p medium)
+  (frob medium-miter-limit medium))
+
+(defmethod text-bounding-rectangle* ((sheet sheet-with-medium-mixin) string &rest args)
+  (with-sheet-medium (medium sheet)
+    (apply #'text-bounding-rectangle* medium string args)))
+
+(defmethod invoke-with-output-buffered
+    ((sheet sheet-with-medium-mixin) continuation &optional (buffered-p t))
+  (with-sheet-medium (medium sheet)
+    (invoke-with-output-buffered medium continuation buffered-p)))
+
+(defmethod text-size ((sheet sheet) string &rest more)
+  (with-sheet-medium (medium sheet)
+    (apply #'text-size medium string more)))
+
+(defmethod text-style-ascent (ts (sheet sheet))
+  (with-sheet-medium (medium sheet)
+    (text-style-ascent ts medium)))
+
+(defmethod text-style-descent (ts (sheet sheet))
+  (with-sheet-medium (medium sheet)
+    (text-style-descent ts medium)))
+
+(defmethod text-style-height (ts (sheet sheet))
+  (with-sheet-medium (medium sheet)
+    (text-style-height ts medium)))
+
+(defmethod text-style-width (ts (sheet sheet))
+  (with-sheet-medium (medium sheet)
+    (text-style-width ts medium)))
+
+
+
+(defclass temporary-medium-sheet-output-mixin (sheet-with-medium-mixin)
+  ())
+
+(defclass permanent-medium-sheet-output-mixin (sheet-with-medium-mixin)
+  ())
+
+(defmethod note-sheet-grafted-internal :after (port (sheet permanent-medium-sheet-output-mixin))
+  (let ((medium (make-medium port sheet)))
+    (setf (%sheet-medium sheet) medium)
+    (engraft-medium medium port sheet)))
+
+(defmethod note-sheet-degrafted-internal :after (port (sheet permanent-medium-sheet-output-mixin))
+  (let ((medium (sheet-medium sheet)))
+    (setf (%sheet-medium sheet) nil)
+    (degraft-medium medium port sheet)
+    (deallocate-medium port medium)))
 
 (defmethod invoke-with-drawing-options ((self sheet) cont &rest opts)
   (apply #'do-graphics-with-options-internal self cont opts))

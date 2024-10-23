@@ -166,18 +166,6 @@ returned or error is signaled depending on the argument ERRORP.")
     (let ((pane (apply #'make-pane type pane-options)))
       (apply #'wrap-clim-pane pane wrapper-space-options wrapper-options))))
 
-(defmethod medium-foreground ((pane pane))
-  (medium-foreground (sheet-medium pane)))
-
-(defmethod (setf medium-foreground) (ink (pane pane))
-  (setf (medium-foreground (sheet-medium pane)) ink))
-
-(defmethod medium-background ((pane pane))
-  (medium-background (sheet-medium pane)))
-
-(defmethod (setf medium-background) (ink (pane pane))
-  (setf (medium-background (sheet-medium pane)) ink))
-
 (defmethod pane-needs-redisplay ((pane pane))
   (let ((do-redisplay (pane-redisplay-needed pane)))
     (values do-redisplay

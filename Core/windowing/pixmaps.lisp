@@ -29,8 +29,9 @@
 
 (defmethod copy-to-pixmap ((sheet sheet) sheet-x sheet-y width height
                            &optional pixmap (pixmap-x 0) (pixmap-y 0))
-  (copy-to-pixmap (sheet-medium sheet) sheet-x sheet-y width height
-                  pixmap pixmap-x pixmap-y))
+  (with-sheet-medium (medium sheet)
+    (copy-to-pixmap medium sheet-x sheet-y width height
+                    pixmap pixmap-x pixmap-y)))
 
 (defmethod copy-from-pixmap (pixmap pixmap-x pixmap-y width height
                              (medium medium) medium-x medium-y)
@@ -40,20 +41,17 @@
 
 (defmethod copy-from-pixmap (pixmap pixmap-x pixmap-y width height
                              (sheet sheet) sheet-x sheet-y)
-  (medium-copy-area pixmap pixmap-x pixmap-y width height
-                    (sheet-medium sheet) sheet-x sheet-y))
+  (with-sheet-medium (medium sheet)
+    (medium-copy-area pixmap pixmap-x pixmap-y width height
+                      medium sheet-x sheet-y)))
 
 (defmethod copy-area ((medium medium) from-x from-y width height to-x to-y)
   (medium-copy-area medium from-x from-y width height
                     medium to-x to-y))
 
 (defmethod copy-area ((sheet sheet) from-x from-y width height to-x to-y)
-  (copy-area (sheet-medium sheet) from-x from-y width height to-x to-y))
-
-(defmethod copy-area ((stream stream) from-x from-y width height to-x to-y)
-  (if (sheetp stream)
-      (copy-area (sheet-medium stream) from-x from-y width height to-x to-y)
-      (error "COPY-AREA on a stream is not implemented")))
+  (with-sheet-medium (medium sheet)
+    (copy-area medium from-x from-y width height to-x to-y)))
 
 (defmacro with-output-to-pixmap ((medium-var sheet &key width height) &body body)
   (with-gensyms (cont)
