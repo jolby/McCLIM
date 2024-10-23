@@ -501,13 +501,13 @@ any actual output takes place."
                            start-offset end-offset))
            (merged-text-style (merge-text-styles
                                (face-style (drawing-options-face drawing-options))
-                               (medium-merged-text-style (sheet-medium stream))))
+                               (medium-merged-text-style stream)))
            ;; Ignore face when computing height, otherwise we get
            ;; bouncy lines when things like parenmatching bolds parts
            ;; of the line.
            (roman-text-style (merge-text-styles +roman-face-style+ merged-text-style))
-           (text-style-ascent (text-style-ascent roman-text-style (sheet-medium stream)))
-           (text-style-descent (text-style-descent roman-text-style (sheet-medium stream))))
+           (text-style-ascent (text-style-ascent roman-text-style stream))
+           (text-style-descent (text-style-descent roman-text-style stream)))
       (with-accessors ((x1 x1) (x2 x2) (center center)) dimensions
         (multiple-value-bind (width stroke-parts part-widths)
             (if (stroke-modified stroke)
@@ -890,7 +890,7 @@ is an absolute offset into the buffer of `view',"
                                                   (face-style
                                                    (drawing-options-face
                                                     (stroke-drawing-options stroke)))
-                                                  (medium-merged-text-style (sheet-medium stream)))))))))
+                                                  (medium-merged-text-style stream))))))))
 
 (defgeneric offset-to-screen-position (pane view offset)
   (:documentation "Returns the position of offset as a screen
@@ -936,8 +936,8 @@ the end of the buffer."))
                                    (dimensions-height stroke-dimensions)))))))))
     (with-accessors ((buffer buffer) (top top) (bot bot)) view
       (let ((default-object-width
-             (text-style-width
-              (medium-merged-text-style (sheet-medium pane)) pane)))
+              (with-sheet-medium (medium pane)
+                (text-style-width (medium-merged-text-style medium) medium))))
         (cond
           ((< offset (offset top)) nil)
           ((< (offset bot) offset) t)
