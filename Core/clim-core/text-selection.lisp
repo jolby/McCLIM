@@ -197,6 +197,11 @@
                             :initial-value +nowhere+)))
     (dispatch-repaint pane (region-exclusive-or old-region new-region))))
 
+;;; implementme
+(defun map-over-text (record function)
+  (declare (ignore record function)))
+
+#+ (or)
 (defun map-over-text (record function)
   (cond ((typep record 'standard-text-displayed-output-record)
          (with-slots (strings baseline max-height start-y wrapped x1 y1) record
@@ -307,6 +312,11 @@
               (visit chunk)) )
           (setf (slot-value stream 'markings) (reverse marks)))))))
 
+;;; implementme
+(defun fetch-selection (pane)
+  (declare (ignore pane)))
+
+#+ (or)
 (defun fetch-selection (pane)
   (let (old-y2 old-x2)
     (with-output-to-string (bag)
