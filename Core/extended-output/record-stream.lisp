@@ -193,10 +193,6 @@ add output recording facilities. It is not instantiable."))
       (setf (slot-value stream 'recording-p) recording-p))
     recording-p))
 
-(defmethod stream-add-output-record
-    ((stream standard-output-recording-stream) record)
-  (add-output-record record (stream-current-output-record stream)))
-
 (defmethod stream-replay ((stream standard-output-recording-stream)
                           &optional (region (sheet-visible-region stream)))
   (replay (stream-output-history stream) stream region))
@@ -207,19 +203,22 @@ add output recording facilities. It is not instantiable."))
      when (eq parent nil) do (return nil)
      when (eq parent ancestor) do (return t)))
 
+(defmethod stream-add-output-record
+    ((stream standard-output-recording-stream) record)
+  (add-output-record record (stream-current-output-record stream))
+  (when (stream-drawing-p stream)
+    (dispatch-repaint stream record)))
+
 (defmethod erase-output-record (record (stream standard-output-recording-stream)
                                 &optional (errorp t))
-  (with-output-recording-options (stream :record nil)
-    (let ((region (rounded-bounding-rectangle record))
-          (parent (output-record-parent record)))
-      (cond
-        ((output-record-ancestor-p (stream-output-history stream) record)
-         (delete-output-record record parent))
-        (errorp
-         (error "~S is not contained in ~S." record stream)))
-      (with-bounding-rectangle* (x1 y1 x2 y2) region
-        (draw-rectangle* stream x1 y1 x2 y2 :ink +background-ink+)
-        (stream-replay stream region)))))
+  (let ((parent (output-record-parent record)))
+    (cond
+      ((output-record-ancestor-p (stream-output-history stream) record)
+       (delete-output-record record parent))
+      (errorp
+       (error "~S is not contained in ~S." record stream)))
+    (when (stream-drawing-p stream)
+      (dispatch-repaint stream record))))
 
 ;;; 16.4.3. Text Output Recording
 (defmethod stream-text-output-record
@@ -236,10 +235,6 @@ add output recording facilities. It is not instantiable."))
     (setf (stream-current-text-output-record stream) nil)
     (when (stream-recording-p stream)
       (stream-add-output-record stream record))
-    (when (stream-drawing-p stream)
-      (with-output-recording-options (stream :record nil)
-        (with-identity-transformation (stream)
-          (replay-output-record record stream))))
     t))
 
 (defmethod stream-add-character-output ((stream standard-output-recording-stream)

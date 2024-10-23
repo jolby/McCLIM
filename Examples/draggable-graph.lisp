@@ -103,7 +103,7 @@
                         (redisplay-edges graph-record edge-records))
                       ;; Repaint all affected areas. This also replays
                       ;; the modified node and edge output records.
-                      (repaint-sheet
+                      (dispatch-repaint
                        stream (region-union (or erase-region +nowhere+)
                                             (node-and-edges-region
                                              record edge-records))))))

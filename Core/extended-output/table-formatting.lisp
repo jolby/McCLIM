@@ -312,7 +312,7 @@
        (adjust-table-cells table stream)
        (when multiple-columns (adjust-multiple-columns table stream))
        (tree-recompute-extent table))
-     (replay table stream)
+     (dispatch-repaint stream table)
      (setf (stream-cursor-position stream)
            (if move-cursor
                (with-bounding-rectangle* (:x2 x2 :y2 y2) table
@@ -413,7 +413,7 @@
                (with-bounding-rectangle* (:x2 x2 :y2 y2) item-list
                  (values x2 y2)) 
                (values cursor-old-x cursor-old-y)))
-     (replay item-list stream)
+     (dispatch-repaint stream item-list)
      item-list)))
 
 ;;; KLUDGE this function is later redefined to handle the argument

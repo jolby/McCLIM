@@ -170,14 +170,12 @@
                              (funcall cont stream)
                              (setf (values cx cy) (stream-cursor-position stream)))
                            drawing-options)))
-
-        (when (stream-recording-p stream)
-          (stream-add-output-record stream border))
-
-        (when (stream-drawing-p stream)
-          (with-output-recording-options (stream :record nil)
-            (replay border stream)))
-
+        ;; FIXME we need to rethink borders and higlighting for the repaint
+        ;; queue. -- jd 2024-10-23
+        (cond ((stream-recording-p stream)
+               (stream-add-output-record stream border))
+              ((stream-drawing-p stream)
+               (replay border stream)))
         (if move-cursor
             ;; move-cursor is true, move cursor to lower-right corner
             ;; of output.

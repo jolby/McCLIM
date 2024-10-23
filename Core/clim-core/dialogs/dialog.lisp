@@ -268,7 +268,7 @@
                        (when resynchronize-every-pass
                          #+ (or)
                          (redisplay arecord stream)))
-                   (repaint-sheet stream +everywhere+)
+                   (dispatch-repaint stream +everywhere+)
                    (with-input-context ('(command :command-table accept-values))
                        (object)
                        (progn

@@ -922,12 +922,12 @@ frames and will not have focus.
                               :filled nil :line-dashes #(4 4))))
           (:unhighlight
            (with-output-recording-options (stream :record nil)
-             (draw-rectangle* stream
-                              highlite-x1 highlite-y1
-                              (1+ highlite-x2) (1+ highlite-y2)
-                              :ink (medium-background stream)))
-           (stream-replay stream (make-rectangle* highlite-x1 highlite-y1
-                                                  (1+ highlite-x2) (1+ highlite-y2)))))))))
+             (medium-clear-area stream
+                                (1- highlite-x1) (1- highlite-y1)
+                                (1+ highlite-x2) (1+ highlite-y2)))
+           (dispatch-repaint stream
+                             (make-rectangle* (1- highlite-x1) (1+ highlite-y1)
+                                              (1+ highlite-x2) (1+ highlite-y2)))))))))
 
 (defmethod frame-drag-and-drop-highlighting
     ((frame standard-application-frame) to-presentation stream state)

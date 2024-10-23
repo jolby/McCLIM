@@ -131,7 +131,7 @@
 
 (defmethod window-refresh ((pane clim-stream-pane))
   (window-erase-viewport pane)
-  (stream-replay pane))
+  (dispatch-repaint pane +everywhere+))
 
 (defmethod window-viewport ((pane sheet))
   (if-let ((viewport (pane-viewport pane)))

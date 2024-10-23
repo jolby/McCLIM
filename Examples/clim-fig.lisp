@@ -106,8 +106,10 @@
          output-record)
     (flet ((make-figure-output-record (x y)
              ;; Note that this can be NIL if (= x x1) and (= y y1).
+             (when output-record
+               (erase-output-record output-record pane nil))
              (setf output-record
-                   (with-output-to-output-record (pane)
+                   (with-new-output-record (pane)
                      (with-output-as-presentation (pane nil 'figure)
                        (draw-figure pane mode x1 y1 x y
                                     :cp-x1 cp-x1 :cp-y1 cp-y1
@@ -115,7 +117,7 @@
       (case mode
         (:point
          (make-figure-output-record x1 y1)
-         (replay output-record pane))
+         (dispatch-repaint pane output-record))
         (t
          (block processor
            (tracking-pointer (pane)
@@ -128,14 +130,10 @@
                         mode
                         (round x1) (round y1) (round x) (round y)
                         (eq mode :bezier)))
-               (when output-record
-                 (repaint-sheet
-                  pane
-                  (with-bounding-rectangle* (x1 y1 x2 y2) output-record
-                    (make-rectangle* (1- x1) (1- y1) (1+ x2) (1+ y2)))))
-               (make-figure-output-record x y)
-               (when output-record
-                 (replay output-record pane)))
+               (let ((region (or output-record +nowhere+)))
+                 (make-figure-output-record x y)
+                 (setf region (region-union region (or output-record +nowhere+)))
+                 (dispatch-repaint pane region)))
              (:pointer-button-release (&key event x y)
                (when (= (pointer-event-button event)
                         +pointer-left-button+)
@@ -149,7 +147,6 @@
       (set-status-line " ")
       (when output-record
         (push output-record (undo-list frame))
-        (stream-add-output-record pane output-record)
         (setf (redo-list *application-frame*) nil)
         (disable-commands frame 'com-redo)
         (enable-commands frame 'com-undo 'com-clear)
@@ -437,8 +434,7 @@
        (enable-commands *application-frame* 'com-redo))
       ((listp latest-undo-entry)
        (loop for record in latest-undo-entry do
-            (stream-add-output-record *standard-output* record)
-            (replay record *standard-output* (bounding-rectangle record)))
+         (stream-add-output-record *standard-output* record))
        (enable-commands *application-frame* 'com-clear)
        (disable-commands *application-frame* 'com-redo))
       (T
@@ -460,9 +456,7 @@
                (values (+ x (delta-x current-redo-entry))
                        (+ y (delta-y current-redo-entry)))))
        (window-refresh *standard-output*))
-      (T (stream-add-output-record *standard-output* current-redo-entry)
-         (replay current-redo-entry *standard-output*
-                 (bounding-rectangle current-redo-entry))))
+      (T (stream-add-output-record *standard-output* current-redo-entry)))
     (unless (redo-list *application-frame*)
       (disable-commands *application-frame* 'com-redo))))
 

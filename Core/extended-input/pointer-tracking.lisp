@@ -265,9 +265,7 @@
       (:draw
        (replay-output-record record sheet))
       (:finish
-       (when (output-recording-stream-p sheet)
-         (stream-add-output-record sheet record))
-       (replay-output-record record sheet)))))
+       (stream-add-output-record sheet record)))))
 
 (defun make-custom-feedback-function (function)
   (lambda (record sheet x0 y0 x y action)
