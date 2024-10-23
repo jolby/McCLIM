@@ -538,13 +538,14 @@
                 (redisplay-frame-panes frame)
                 (setq needs-redisplay nil))
               (when interactorp
-                (setf (cursor-visibility (stream-text-cursor frame-query-io)) nil)
-                (when prompt
-                  (with-text-style (frame-query-io +default-prompt-style+)
-                    (if (stringp prompt)
-                        (write-string prompt frame-query-io)
-                        (funcall prompt frame-query-io frame))
-                    (force-output frame-query-io))))
+                (with-history-locked (frame-query-io)
+                  (setf (cursor-visibility (stream-text-cursor frame-query-io)) nil)
+                  (when prompt
+                    (with-text-style (frame-query-io +default-prompt-style+)
+                      (if (stringp prompt)
+                          (write-string prompt frame-query-io)
+                          (funcall prompt frame-query-io frame))
+                      (force-output frame-query-io)))))
               (unwind-protect (execute-command)
                 ;; The command may have set the frame's query I/O, in which case
                 ;; the values of FRAME-QUERY-IO and INTERACTORP would be
