@@ -95,14 +95,10 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
     (return-from replay (replay record (encapsulating-stream-stream stream) region)))
   (unless region
     (setf region (sheet-visible-region stream)))
-  (with-output-recording-options (stream :draw nil)
-    (stream-close-text-output-record stream))
-  (when (stream-drawing-p stream)
-    (nest
-     (with-cursor-off ((stream-text-cursor stream)))
-     (with-output-recording-options (stream :record nil))
-     (with-identity-transformation (stream)
-       (replay-output-record record stream region)))))
+  (stream-close-text-output-record stream)
+  (with-cursor-off ((stream-text-cursor stream))
+    (with-identity-transformation (stream)
+      (replay-output-record record stream region))))
 
 (defmethod replay-output-record
     ((record compound-output-record) (stream encapsulating-stream)
@@ -269,15 +265,15 @@ according to the flags RECORD and DRAW."
     ((stream output-recording-stream) continuation record-type
      &rest initargs &key parent)
   (with-keywords-removed (initargs (:parent))
-    (stream-close-text-output-record stream)
     (let ((new-record (apply #'make-instance record-type initargs)))
-      (letf (((stream-current-output-record stream) new-record))
-        ;; Should we switch on recording? -- APD
-        (funcall continuation stream new-record)
-        (stream-close-text-output-record stream))
-      (if parent
-          (add-output-record new-record parent)
-          (stream-add-output-record stream new-record))
+      (with-output-recording-options (stream :record t)
+        (stream-close-text-output-record stream)
+        (letf (((stream-current-output-record stream) new-record))
+          (funcall continuation stream new-record)
+          (stream-close-text-output-record stream))
+        (if parent
+            (add-output-record new-record parent)
+            (stream-add-output-record stream new-record)))
       new-record)))
 
 (defmethod invoke-with-output-to-output-record
@@ -357,6 +353,10 @@ according to the flags RECORD and DRAW."
   (let ((region-1 (region-intersection region (sheet-region stream))))
     (unless (region-equal region-1 +nowhere+)
       (stream-replay stream region-1))))
+
+(defmethod repaint-sheet :around ((stream output-recording-stream) region)
+  (with-output-recording-options (stream :record nil :draw t)
+    (call-next-method)))
 
 (defmethod scroll-extent :around ((stream output-recording-stream) x y)
   (declare (ignore x y))

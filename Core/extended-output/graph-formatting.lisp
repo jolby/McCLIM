@@ -138,22 +138,18 @@
         (stream-cursor-position stream)
       (let ((graph-output-record
               (labels ((cont (stream graph-output-record)
-                         (with-output-recording-options (stream :draw nil :record t)
-                           (generate-graph-nodes graph-output-record stream root-objects
-                                                 object-printer inferior-producer
-                                                 :duplicate-key duplicate-key
-                                                 :duplicate-test duplicate-test)
-                           (layout-graph-nodes graph-output-record stream arc-drawer arc-drawing-options)
-                           (layout-graph-edges graph-output-record stream arc-drawer arc-drawing-options))))
+                         (generate-graph-nodes graph-output-record stream root-objects
+                                               object-printer inferior-producer
+                                               :duplicate-key duplicate-key
+                                               :duplicate-test duplicate-test)
+                         (layout-graph-nodes graph-output-record stream arc-drawer arc-drawing-options)
+                         (layout-graph-edges graph-output-record stream arc-drawer arc-drawing-options)))
                 (apply #'invoke-with-new-output-record stream
                        #'cont
                        (find-graph-type graph-type)
                        graph-options))))
         (setf (output-record-position graph-output-record)
               (values cursor-old-x cursor-old-y))
-        (when (stream-drawing-p stream)
-          (with-output-recording-options (stream :draw t :record nil)
-            (replay graph-output-record stream)))
         (when move-cursor
           (setf (stream-cursor-position stream)
                 (values (bounding-rectangle-max-x graph-output-record)

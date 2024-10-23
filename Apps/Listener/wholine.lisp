@@ -58,13 +58,12 @@
 
 (defmethod handle-repaint ((pane wholine-pane) region)
   (declare (ignore region))
-  (with-output-recording-options (pane :draw t :record nil)
-    (with-bounding-rectangle* (x0 y0 x1 y1) (sheet-region pane)
-      (draw-rectangle* pane x0 y0 x1 y1 :filled t :ink (pane-background pane))
-      (climi::draw-bordered-rectangle* (sheet-medium pane)
-                                       x0 y0 x1 y1
-                                       :style :mickey-mouse-inset))
-    (replay-output-record (stream-output-history pane) pane)))
+  (with-bounding-rectangle* (x0 y0 x1 y1) (sheet-region pane)
+    (draw-rectangle* pane x0 y0 x1 y1 :filled t :ink (pane-background pane))
+    (climi::draw-bordered-rectangle* (sheet-medium pane)
+                                     x0 y0 x1 y1
+                                     :style :mickey-mouse-inset))
+  (replay-output-record (stream-output-history pane) pane))
 
 (defmethod window-clear ((pane wholine-pane))
   (call-next-method)

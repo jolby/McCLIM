@@ -300,15 +300,14 @@
   ((stream table)
    (multiple-value-bind (cursor-old-x cursor-old-y)
        (stream-cursor-position stream)
-     (with-output-recording-options (stream :record t :draw nil)
-       (funcall continuation stream)
-       (force-output stream))
+     (funcall continuation stream)
+     (force-output stream)
      (setf (stream-cursor-position stream)
            (values cursor-old-x cursor-old-y))
-     (with-output-recording-options (stream :record nil :draw nil)
-       (adjust-table-cells table stream)
-       (when multiple-columns (adjust-multiple-columns table stream))
-       (tree-recompute-extent table))
+     (adjust-table-cells table stream)
+     (when multiple-columns
+       (adjust-multiple-columns table stream))
+     (tree-recompute-extent table)
      (setf (stream-cursor-position stream)
            (if move-cursor
                (with-bounding-rectangle* (:x2 x2 :y2 y2) table
@@ -393,15 +392,14 @@
   ((stream item-list)
    (multiple-value-bind (cursor-old-x cursor-old-y)
        (stream-cursor-position stream)
-     (with-output-recording-options (stream :record t :draw nil)
-       (funcall continuation stream)
-       (adjust-item-list-cells item-list stream)
-       ;; KLUDGE parent may move the item list record to a specified position.
-       ;; The output record position is based on the its bounding rectangle. If
-       ;; we don't add a transparent pixel at the top-left corner, then margins
-       ;; and initial spacing will be ignored despite correct placement of items
-       ;; during the layout phase.
-       (draw-rectangle* stream 0 0 1 1 :ink +transparent-ink+))
+     (funcall continuation stream)
+     (adjust-item-list-cells item-list stream)
+     ;; KLUDGE parent may move the item list record to a specified position.
+     ;; The output record position is based on the its bounding rectangle. If
+     ;; we don't add a transparent pixel at the top-left corner, then margins
+     ;; and initial spacing will be ignored despite correct placement of items
+     ;; during the layout phase.
+     (draw-rectangle* stream 0 0 1 1 :ink +transparent-ink+)
      (setf (output-record-position item-list)
            (stream-cursor-position stream))
      (setf (stream-cursor-position stream)
