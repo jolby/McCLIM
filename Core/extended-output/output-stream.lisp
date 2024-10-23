@@ -77,7 +77,7 @@
   (reset-stream-cursor stream (stream-text-cursor stream)))
 
 (defun seos-finish-output (stream)
-  (when (stream-drawing-p stream)
+  (with-stream-history-locked (stream :read)
     (change-space-requirements stream)
     (seos-update-scroll stream))
   (values))

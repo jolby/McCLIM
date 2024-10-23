@@ -170,7 +170,18 @@ or (SLOT-NAME SLOT-P)."
 
 ;;; Forward definition
 (defclass stream-output-history-mixin ()
-  ((stream :initarg :stream :reader output-history-stream)))
+  ((stream
+    :initarg :stream
+    :reader output-history-stream)
+   (lock
+    :initform (clim-sys:make-recursive-lock "Output History Lock")
+    :reader output-history-lock)
+   (lock-owner
+    :initform nil
+    :accessor output-history-lock-owner)
+   (lock-state
+    :initform nil
+    :accessor output-history-lock-state)))
 
 (defun find-output-record-sheet (record)
   "Walks up the parents of RECORD, searching for an output history from which

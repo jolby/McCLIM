@@ -180,6 +180,16 @@ add output recording facilities. It is not instantiable."))
           (slot-value stream 'output-history) history
           (stream-current-output-record stream) history)))
 
+(defmacro with-stream-history-locked ((stream state) &body body)
+  (check-type state keyword)
+  (let ((history (gensym)))
+    `(let ((,history (stream-output-history ,stream)))
+       (clim-sys:with-recursive-lock-held
+           ((output-history-lock ,history) ,state)
+         (letf (((output-history-lock-owner ,history) (clim-sys:current-process))
+                ((output-history-lock-state ,history) ,state))
+           ,@body)))))
+
 ;;; 16.4.1 The Output Recording Stream Protocol
 (defmethod (setf stream-recording-p)
     (recording-p (stream standard-output-recording-stream))
@@ -200,22 +210,27 @@ add output recording facilities. It is not instantiable."))
             when (eq parent nil) do (return nil)
             when (eq parent ancestor) do (return t))))
 
+;;; FIXME the current output record is not always part of the output history
+;;; (for example when inside WITH-NEW-OUTPUT-RECORD). In that case it is not
+;;; necessary to lock the history nor to dispatch repaint. -- jd 2024-11-05
 (defmethod stream-add-output-record
     ((stream standard-output-recording-stream) record)
-  (add-output-record record (stream-current-output-record stream))
+  (with-stream-history-locked (stream :write)
+    (add-output-record record (stream-current-output-record stream)))
   (when (stream-drawing-p stream)
     (dispatch-repaint stream record)))
 
 (defmethod erase-output-record (record (stream standard-output-recording-stream)
                                 &optional (errorp t))
-  (let ((parent (output-record-parent record)))
-    (cond
-      ((output-record-ancestor-p (stream-output-history stream) record)
-       (delete-output-record record parent))
-      (errorp
-       (error "~S is not contained in ~S." record stream)))
-    (when (stream-drawing-p stream)
-      (dispatch-repaint stream record))))
+  (with-stream-history-locked (stream :write)
+    (let ((parent (output-record-parent record)))
+      (cond
+        ((output-record-ancestor-p (stream-output-history stream) record)
+         (delete-output-record record parent))
+        (errorp
+         (error "~S is not contained in ~S." record stream)))))
+  (when (stream-drawing-p stream)
+    (dispatch-repaint stream record)))
 
 ;;; 16.4.3. Text Output Recording
 (defmethod stream-text-output-record
@@ -235,10 +250,10 @@ add output recording facilities. It is not instantiable."))
     t))
 
 ;;; FIXME do we really need to lock whole recording for this? Perhaps we could
-;;; lock only the text record. -- jd 2024-09-20
+;;; lock only the text record until it is added? -- jd 2024-09-20
 (defmacro with-stream-text-output-record ((record stream) &body body)
   (check-type stream symbol)
-  `(with-output-recording-options (,stream :record t)
+  `(with-stream-history-locked (,stream :write)
      (let ((,record (stream-text-output-record ,stream nil)))
        ,@body)))
 
@@ -512,7 +527,8 @@ according to the flags RECORD and DRAW."
 
 (defmethod repaint-sheet :around ((stream output-recording-stream) region)
   (with-output-recording-options (stream :record nil :draw t)
-    (call-next-method)))
+    (with-stream-history-locked (stream :read)
+      (call-next-method))))
 
 (defmethod scroll-extent :around ((stream output-recording-stream) x y)
   (declare (ignore x y))
