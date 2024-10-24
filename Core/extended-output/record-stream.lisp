@@ -346,7 +346,8 @@ according to the flags RECORD and DRAW."
   (if (stream-recording-p self)
       (with-new-output-record (self)
         (funcall continuation))
-      (call-next-method)))
+      (call-next-method))
+  (finish-output self))
 
 ;;; FIXME: Change things so the rectangle below is only drawn in response
 ;;;        to explicit repaint requests from the user, not exposes from X.
