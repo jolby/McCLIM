@@ -973,12 +973,12 @@ the associated sheet can be determined."
                                 recording-form
                                 name)))))
                    args)))
-    `(progn
-       (when (stream-recording-p stream)
-         (let ((record (make-instance ',class-name :stream stream ,@arg-list)))
-           (stream-add-output-record stream record)))
-       (when (stream-drawing-p stream)
-         (call-next-method)))))
+    `(cond
+       ((stream-recording-p stream)
+        (let ((record (make-instance ',class-name :stream stream ,@arg-list)))
+          (stream-add-output-record stream record)))
+       ((stream-drawing-p stream)
+        (call-next-method)))))
 
 ;;; DEF-GRECORDING: This is the central interface through which recording is
 ;;; implemented for drawing functions. The body provided is used to compute the
@@ -1032,15 +1032,13 @@ the associated sheet can be determined."
                (defmethod initialize-instance :after ((graphic ,class-name) &key)
                  (with-slots (stream ink line-style text-style ,@slot-names)
                      graphic
-                   (let ((medium (sheet-medium stream)))
-                     (setf (rectangle-edges* graphic)
-                           (progn ,@body)))))
+                   (setf (rectangle-edges* graphic)
+                         (progn ,@body))))
                (defmethod reinitialize-instance :after ((graphic ,class-name) &key)
                  (with-slots (stream ink line-style text-style ,@slot-names)
                      graphic
-                   (let ((medium (sheet-medium stream)))
-                     (setf (rectangle-edges* graphic)
-                           (progn ,@body)))))))
+                   (setf (rectangle-edges* graphic)
+                         (progn ,@body))))))
          ,@(when medium-fn
              `((defmethod ,method-name :around ((stream output-recording-stream) ,@arg-names)
                  (generate-medium-recording-body ,class-name ,args))))
@@ -1270,8 +1268,8 @@ the associated sheet can be determined."
 
 (def-grecording draw-point (gs-line-style-mixin)
     (point-x point-y)
-  (let ((border (/ (fix-line-style-unit graphic medium) 2)))
-    (with-transformed-position ((medium-transformation medium) point-x point-y)
+  (let ((border (/ (fix-line-style-unit graphic stream) 2)))
+    (with-transformed-position ((medium-transformation stream) point-x point-y)
       (setf (slot-value graphic 'point-x) point-x
             (slot-value graphic 'point-y) point-y)
       (values (- point-x border)
@@ -1299,15 +1297,16 @@ the associated sheet can be determined."
 ;;; back to how they were.
 (def-grecording draw-points (coord-seq-mixin gs-line-style-mixin)
     ((coord-seq (copy-sequence-into-vector coord-seq)))
-  (let* ((transformed-coord-seq (transform-positions (medium-transformation medium) coord-seq))
-         (border (/ (fix-line-style-unit graphic medium) 2)))
+  (let* ((transf (medium-transformation stream))
+         (transformed-coord-seq (transform-positions transf coord-seq))
+         (border (/ (fix-line-style-unit graphic stream) 2)))
     (setf (slot-value graphic 'coord-seq) transformed-coord-seq)
     (coord-seq-bounds transformed-coord-seq border)))
 
 (def-grecording draw-line (gs-line-style-mixin)
     (point-x1 point-y1 point-x2 point-y2)
-  (let* ((transform (medium-transformation medium))
-         (border (/ (fix-line-style-unit graphic medium) 2)))
+  (let* ((transform (medium-transformation stream))
+         (border (/ (fix-line-style-unit graphic stream) 2)))
     (with-transformed-position (transform point-x1 point-y1)
       (with-transformed-position (transform point-x2 point-y2)
         (setf (slot-value graphic 'point-x1) point-x1
@@ -1343,9 +1342,9 @@ the associated sheet can be determined."
 ;;; Regarding COORD-SEQ, see comment for DRAW-POINTS.
 (def-grecording draw-lines (coord-seq-mixin gs-line-style-mixin)
     ((coord-seq (copy-sequence-into-vector coord-seq)))
-  (let* ((transformation (medium-transformation medium))
+  (let* ((transformation (medium-transformation stream))
          (transformed-coord-seq (transform-positions transformation coord-seq))
-         (border (/ (fix-line-style-unit graphic medium) 2)))
+         (border (/ (fix-line-style-unit graphic stream) 2)))
     (setf coord-seq transformed-coord-seq)
     (coord-seq-bounds transformed-coord-seq border)))
 
@@ -1356,14 +1355,14 @@ the associated sheet can be determined."
 (def-grecording draw-polygon (coord-seq-mixin gs-line-style-mixin)
     ((coord-seq (copy-sequence-into-vector coord-seq))
      closed filled)
-  (let* ((transform (medium-transformation medium))
+  (let* ((transform (medium-transformation stream))
          (transformed-coord-seq (transform-positions transform coord-seq))
          (border (unless filled
-                   (/ (fix-line-style-unit graphic medium) 2))))
+                   (/ (fix-line-style-unit graphic stream) 2))))
     (setf coord-seq transformed-coord-seq)
     (polygon-record-bounding-rectangle transformed-coord-seq
                                        closed filled line-style border
-                                       (medium-miter-limit medium))))
+                                       (medium-miter-limit stream))))
 
 (defrecord-predicate draw-polygon-output-record (closed filled)
   (and (if-supplied (closed)
@@ -1374,10 +1373,10 @@ the associated sheet can be determined."
 (def-grecording draw-bezigon (coord-seq-mixin gs-line-style-mixin)
     ((coord-seq (copy-sequence-into-vector coord-seq))
      closed filled)
-  (let* ((transform (medium-transformation medium))
+  (let* ((transform (medium-transformation stream))
          (transformed-coord-seq (transform-positions transform coord-seq))
          (border (unless filled
-                   (/ (fix-line-style-unit graphic medium) 2))))
+                   (/ (fix-line-style-unit graphic stream) 2))))
     (setf coord-seq transformed-coord-seq)
     (bezigon-record-bounding-rectangle transformed-coord-seq closed filled border)))
 
@@ -1387,15 +1386,15 @@ the associated sheet can be determined."
 
 (def-grecording (draw-rectangle :medium-fn nil) (gs-line-style-mixin)
     (left top right bottom filled)
-  (let* ((transform (medium-transformation medium))
+  (let* ((transform (medium-transformation stream))
          (pre-coords (expand-rectangle-coords left top right bottom))
          (coords (transform-positions transform pre-coords))
          (border (unless filled
-                   (/ (fix-line-style-unit graphic medium) 2))))
+                   (/ (fix-line-style-unit graphic stream) 2))))
     (setf (values left top) (transform-position transform left top))
     (setf (values right bottom) (transform-position transform right bottom))
     (polygon-record-bounding-rectangle coords t filled line-style border
-                                       (medium-miter-limit medium))))
+                                       (medium-miter-limit stream))))
 
 (defmethod medium-draw-rectangle* :around ((stream output-recording-stream)
                                            left top right bottom filled)
@@ -1410,9 +1409,9 @@ the associated sheet can be determined."
 
 (def-grecording (draw-rectangles :medium-fn nil) (coord-seq-mixin gs-line-style-mixin)
     (coord-seq filled)
-  (let* ((transform (medium-transformation medium))
+  (let* ((transform (medium-transformation stream))
          (border (unless filled
-                   (/ (fix-line-style-unit graphic medium) 2))))
+                   (/ (fix-line-style-unit graphic stream) 2))))
     (let ((transformed-coord-seq
             (map-repeated-sequence 'vector 2
                                    (lambda (x y)
@@ -1421,7 +1420,7 @@ the associated sheet can be determined."
                                    coord-seq)))
       (polygon-record-bounding-rectangle transformed-coord-seq
                                          t filled line-style border
-                                         (medium-miter-limit medium)))))
+                                         (medium-miter-limit stream)))))
 
 (defmethod medium-draw-rectangles* :around ((stream output-recording-stream)
                                             coord-seq filled)
@@ -1437,10 +1436,14 @@ the associated sheet can be determined."
                                                right top)
                                 t filled)))))
 
-(defmethod medium-clear-area :around ((medium output-recording-stream) left top right bottom)
+(defmethod medium-clear-area ((stream output-recording-stream) left top right bottom)
   (declare (ignore left top right bottom))
-  (when (stream-drawing-p medium)
-    (call-next-method)))
+  (cond
+    ((stream-recording-p stream)
+     ;; dispatch-repaint?
+     nil)
+    ((stream-drawing-p stream)
+     (call-next-method))))
 
 (defmethod* (setf output-record-position) :around
   (nx ny (self draw-rectangle-output-record))
@@ -1467,7 +1470,7 @@ the associated sheet can be determined."
 (def-grecording draw-ellipse (gs-line-style-mixin)
     (center-x center-y radius-1-dx radius-1-dy radius-2-dx radius-2-dy
      start-angle end-angle filled)
-  (let ((transform (medium-transformation medium)))
+  (let ((transform (medium-transformation stream)))
     (setf (values center-x center-y)
           (transform-position transform center-x center-y))
     (setf (values radius-1-dx radius-1-dy)
@@ -1489,7 +1492,7 @@ the associated sheet can be determined."
          start-angle end-angle filled)
       (if filled
           (values min-x min-y max-x max-y)
-          (let ((border (/ (fix-line-style-unit graphic medium) 2)))
+          (let ((border (/ (fix-line-style-unit graphic stream) 2)))
             (values (floor (- min-x border))
                     (floor (- min-y border))
                     (ceiling (+ max-x border))
@@ -1520,12 +1523,12 @@ the associated sheet can be determined."
      toward-x toward-y
      transform-glyphs)
   (let* ((text-style (graphics-state-text-style graphic))
-         (transformation (draw-text-transformation* medium
+         (transformation (draw-text-transformation* stream
                                                     origin-x origin-y
                                                     toward-x toward-y
                                                     transform-glyphs)))
     (multiple-value-bind (sw sh after below)
-        (text-metrics medium string :text-style text-style)
+        (text-metrics stream string :text-style text-style)
       (case align-x
         (:left   (setf after sw))
         (:right  (setf after 0))
@@ -1594,7 +1597,7 @@ the associated sheet can be determined."
     (pattern x y)
   (let* ((x2 (+ x (pattern-width pattern)))
          (y2 (+ y (pattern-height pattern)))
-         (transf (medium-transformation medium))
+         (transf (medium-transformation stream))
          (coords (expand-rectangle-coords x y x2 y2)))
     (multiple-value-bind (x1 y1 x2 y2)
         (coord-seq-bounds (transform-positions transf coords) 0)
