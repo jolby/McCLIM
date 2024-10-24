@@ -340,6 +340,14 @@ according to the flags RECORD and DRAW."
                    (region-intersection (sheet-region sheet) clip))))))
       (call-next-method)))
 
+(defmethod invoke-with-output-buffered
+    ((self output-recording-stream) continuation &optional buffer-p)
+  (declare (ignore buffer-p))
+  (if (stream-recording-p self)
+      (with-new-output-record (self)
+        (funcall continuation))
+      (call-next-method)))
+
 ;;; FIXME: Change things so the rectangle below is only drawn in response
 ;;;        to explicit repaint requests from the user, not exposes from X.
 ;;; FIXME: Use DRAW-DESIGN, that is fix DRAW-DESIGN.
