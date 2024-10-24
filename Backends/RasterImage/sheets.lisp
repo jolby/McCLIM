@@ -39,12 +39,10 @@
 
 ;;; Stream pane
 
-(defclass raster-image-stream (basic-pane
-                               sheet-leaf-mixin
+(defclass raster-image-stream (sheet-leaf-mixin
                                sheet-mute-input-mixin
                                sheet-mute-repainting-mixin
-                               standard-extended-output-stream
-                               permanent-medium-sheet-output-mixin)
+                               clim-stream-pane)
   ())
 
 (defmethod initialize-instance :after ((sheet raster-image-stream)
