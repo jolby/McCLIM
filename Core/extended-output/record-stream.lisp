@@ -340,6 +340,7 @@ according to the flags RECORD and DRAW."
                    (region-intersection (sheet-region sheet) clip))))))
       (call-next-method)))
 
+#+ (or)                                 ; not yet
 (defmethod invoke-with-output-buffered
     ((self output-recording-stream) continuation &optional buffer-p)
   (declare (ignore buffer-p))
