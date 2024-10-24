@@ -311,8 +311,11 @@
 
 (defmethod beep (&optional medium)
   (case medium
-    ((nil t)   (medium-beep *standard-output*))
-    (otherwise (medium-beep medium))))
+    ((nil t)
+     (when (sheetp *standard-output*)
+       (medium-beep *standard-output*)))
+    (otherwise
+     (medium-beep medium))))
 
 
 ;;; Backend part of the output destination mechanism
