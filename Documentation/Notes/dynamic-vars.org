@@ -1,0 +1,75 @@
+#+title: Dynamic LET
+#+author: Daniel Kochmański
+#+date: [2024-10-25 Fri]
+#+title: First Class Dynamic Variables
+
+* Purpose
+
+This functionality is introduced to allow dynamically bound slots in
+McCLIM. This is to achieve better thread-safety, most notably with output
+recording. Currently we are using only variables that are accessed from
+specified readers manualy, but a rudimentary metaclass with dynamically bound
+slots is also introduced.
+
+* Usage
+
+A dynamic variable is created with the operator ~MAKE-DYNAMIC-VARIABLE~. This
+value is accessed with operators ~DSET~ and ~DREF~, and may be dynamically bound
+with the operator ~DLET~.
+
+Additionally we define operators ~DYNAMIC-VARIABLE-BOUND-P~ and
+~DYNAMIC-VARIABLE-MAKUNBOUND~ that behave similar to functions ~BOUNDP~ and
+~MAKUNBOUND~.
+
+#+begin_src common-lisp
+  (in-package "CLIMI")
+
+  (let ((dvar (make-dynamic-variable)))
+    (print `(boundp ,(dynamic-variable-bound-p dvar)))
+    (dset dvar 42)
+    (print `(dvalue ,(dref dvar)))
+    (print `(boundp ,(dynamic-variable-bound-p dvar)))
+    (ignore-errors
+     (dlet ((dvar :x))
+       (print `(dvalue ,(dref dvar)))
+       (error "whoosh")))
+    (print `(dvalue ,(dref dvar)))
+    (dynamic-variable-makunbound dvar)
+    (print `(boundp ,(dynamic-variable-bound-p dvar))))
+#+end_src
+
+Alternatively we may use the metaclass ~class-with-dynamic-slots~. In this case
+when the slot definition contains a flag ~:dynamic t~, then the slot is baked by
+a dynamic variable. We may use it normally; when the slot is bound with the
+operator ~SLOT-DLET~, then its value is dynamically bound to the new value.
+
+Example:
+
+#+begin_src common-lisp
+  (in-package climi)
+
+  (defclass dynamic-test-class ()
+    ((slot1 :initarg :slot1 :dynamic nil :accessor slot1)
+     (slot2 :initarg :slot2 :dynamic t   :accessor slot2)
+     (slot3 :initarg :slot3              :accessor slot3))
+    (:default-initargs :slot1 1 :slot2 2 :slot3 3)
+    (:metaclass class-with-dynamic-slots))
+
+  (let ((object (make-instance 'dynamic-test-class)))
+    (print (slot2 object))
+    (slot-dlet (((object 'slot2) :a))
+      (print (slot2 object))
+      (setf (slot2 object) 15)
+      (print (slot2 object)))
+    (print (slot2 object)))
+#+end_src
+
+* Caveats
+
+Normally all we need is ~PROGV~ and ~GENSYM~ to achieve the goal, but SBCL is
+very flacky with TLS bindings. By default it lands in LDB when you bind around
+4000 variables (not necessarily at the same time). This is why I've added a
+layer of indirection that allows us to simulate the same behavior using only one
+dynamic variable and mediating access through a synchronized hash table. The
+weak key to the hash table is the current process, so bindings are garbage
+collected after the process object.
