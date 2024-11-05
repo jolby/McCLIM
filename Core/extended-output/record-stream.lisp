@@ -157,28 +157,53 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
   (clear-map pane))
 
 
+;;; The TLS-RECORD-CONTEXT is a thread-safe data structure that allows for
+;;; concurrent recording of drawing and text.
+
+(defclass tls-record-context ()
+  ((stream
+    :initarg :stream
+    :accessor context-stream)
+   (save-p
+    :dynamic :tls
+    :initform t
+    :accessor context-save-p)
+   (draw-p
+    :dynamic :tls
+    :initform t
+    :accessor context-draw-p))
+  (:metaclass class-with-dynamic-slots))
 
 ;;; 16.4. Output Recording Streams
 (defclass standard-output-recording-stream (updating-output-stream-mixin
                                             output-recording-stream)
-  ((recording-p :initform t :reader stream-recording-p)
-   (drawing-p :initform t :accessor stream-drawing-p)
-   (output-history :initform (make-instance 'standard-tree-output-history)
-                   :initarg :output-record
-                   :reader stream-output-history)
-   (current-output-record :accessor stream-current-output-record)
+  ((record-context :reader stream-record-context)
+   (output-history :reader stream-output-history)
+   (current-draw-output-record :accessor stream-current-output-record)
    (current-text-output-record :accessor stream-current-text-output-record))
   (:documentation "This class is mixed into some other stream class to
 add output recording facilities. It is not instantiable."))
 
+(macrolet ((def-accessor (stream-op context-op)
+             `(progn
+                (defmethod ,stream-op
+                    ((stream standard-output-recording-stream))
+                  (,context-op (stream-record-context stream)))
+                (defmethod (setf ,stream-op)
+                    (value (stream standard-output-recording-stream))
+                  (setf (,context-op (stream-record-context stream)) value)))))
+  (def-accessor stream-recording-p context-save-p)
+  (def-accessor stream-drawing-p context-draw-p))
+
 (defmethod initialize-instance :after
     ((stream standard-output-recording-stream) &rest args)
   (declare (ignore args))
-  (let ((history (stream-output-history stream)))
-    (setf (slot-value history 'stream) stream
-          (slot-value stream 'current-text-output-record) nil
+  (let ((history (make-instance 'standard-tree-output-history :stream stream))
+        (context (make-instance 'tls-record-context :stream stream)))
+    (setf (slot-value stream 'record-context) context
           (slot-value stream 'output-history) history
-          (stream-current-output-record stream) history)))
+          (slot-value stream 'current-draw-output-record) history
+          (slot-value stream 'current-text-output-record) nil)))
 
 (defmacro with-stream-history-locked ((stream state) &body body)
   (check-type state keyword)
@@ -191,14 +216,22 @@ add output recording facilities. It is not instantiable."))
            ,@body)))))
 
 ;;; 16.4.1 The Output Recording Stream Protocol
-(defmethod (setf stream-recording-p)
+(defmethod (setf stream-recording-p) :around
     (recording-p (stream standard-output-recording-stream))
-  (let ((old-val (slot-value stream 'recording-p)))
+  (let ((old-val (stream-recording-p stream)))
     (unless (eq old-val recording-p)
       (stream-close-text-output-record stream)
-      (setf (slot-value stream 'recording-p) recording-p))
+      (call-next-method))
     recording-p))
 
+(defmethod invoke-with-output-recording-options
+    ((stream standard-output-recording-stream) continuation save draw)
+  (let ((context (stream-record-context stream)))
+    (slot-dlet (((context 'draw-p) draw)
+                ((context 'save-p) save))
+      (funcall continuation stream))))
+
+
 (defmethod stream-replay ((stream standard-output-recording-stream)
                           &optional (region (sheet-visible-region stream)))
   (replay (stream-output-history stream) stream region))
@@ -423,14 +456,6 @@ add output recording facilities. It is not instantiable."))
 
 
 ;;; 16.4.4. Output Recording Utilities
-
-(defmethod invoke-with-output-recording-options
-  ((stream output-recording-stream) continuation record draw)
-  "Calls CONTINUATION on STREAM enabling or disabling recording and drawing
-according to the flags RECORD and DRAW."
-  (letf (((stream-recording-p stream) record)
-         ((stream-drawing-p stream) draw))
-    (funcall continuation stream)))
 
 (defmethod invoke-with-new-output-record
     ((stream output-recording-stream) continuation record-type
