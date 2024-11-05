@@ -17,6 +17,7 @@
                  (:file "packages")
                  (:file "multiprocessing")
                  (:file "setf-star")
+                 (:file "dynamic-vars")
                  (:file "os")))
                (:module "utilities"
                 :components

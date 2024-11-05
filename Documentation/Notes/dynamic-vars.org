@@ -1,0 +1,152 @@
+#+title: Dynamic LET
+#+author: Daniel Kochmański
+#+date: [2024-10-25 Fri]
+#+title: First Class Dynamic Variables
+
+* Purpose
+
+This functionality is introduced to allow dynamically bound and/or thread-local
+slots in McCLIM. This is to achieve better thread-safety, most notably with
+output recording.
+
+For implementation details see the source code or read:
+1. https://turtleware.eu/posts/Dynamic-Vars---A-New-Hope.html
+2. https://turtleware.eu/posts/Dynamic-Vars---The-Empire-Strikes-Back.html
+3. https://turtleware.eu/posts/Dynamic-Vars---Return-of-the-Jedi.html
+
+* Usage
+
+** Dynamic Variables
+
+Dynamic variables are similar to symbols, except that they have a separate
+protocol:
+
+| operator type | symbol       | dynamic variable            |
+|---------------+--------------+-----------------------------|
+| accessor      | symbol-value | dynamic-variable-value      |
+| modifier      | makunbound   | dynamic-variable-makunbound |
+| predicate     | boundp       | dynamic-variable-boundp     |
+| constructor   | make-symbol  | make-dynamic-variable       |
+
+When the symbol is defined as a variable (i.e with ~DEFVAR~) then it is
+~SPECIAL~ and can be dynamically bound. Operators above always apply to its
+dynamic binding and the variable is accessed simply by the symbol name. Like
+above dynamic variables have a separate protocol:
+
+| operation | special variable             | dynamic variable              |
+|-----------+------------------------------+-------------------------------|
+| set value | (setf *foo* 42)              | (dset -foo- 42)               |
+| get value | *foo*                        | (dref -foo-)                  |
+| bind var  | (let ((*foo* value)) ,@body) | (dlet ((-foo- value)) ,@body) |
+
+Like special variables, a standard dynamic variable has a top level value that
+is shared between threads, while bindings are thread-local.
+
+It is possible to subclass a ~DYNAMIC-VARIABLE~ class. To create an instance of
+that class call ~(MAKE-DYNAMIC-VARIABLE-USING-KEY 'CLASS-NAME ,@INITARGS)~.
+
+** Thread-local Variables
+
+Thread-local variables are are dynamic variables with a top level value that is
+private the thread. All operators specified for dynamic variables apply. To
+create a thread-local variable call ~MAKE-THREAD-LOCAL-VARIABLE~. This function
+accepts two initargs:
+
+- ~:INITVAL~ :: the initial top value (assigned on first use in thread)
+- ~:INITFUN~ :: function that returns the initial top value (ditto)
+
+When the initialization value is supplied, then the initialization function is
+ignored; otherwise on the first reference in the new thread, the value is
+assigned to the result of calling again the initialization function. When
+neither is supplies then the initial top value is unbound.
+
+As a syntactic sugar we define two macros ~DEFINE-TLS-VARIABLE~ and
+~DEFINE-TLS-PARAMETER~ that behave similar to ~DEFVAR~ and ~DEFPARAMETER~. The
+second argument is treated as the initialization function body. For example:
+
+#+begin_src common-lisp
+  (defvar *counter* 0)
+  (define-tls-variable -tls-var- (incf *counter*))
+  ;;; The order of printed statements may differ.
+  (print (dref -tls-var-))                              ; -> 1
+  (bt:make-thread (lambda () (print (dref -tls-var-)))) ; -> 2
+  (bt:make-thread (lambda () (print (dref -tls-var-)))) ; -> 3
+  (print (dref -tls-var-))                              ; -> 1
+#+end_src
+
+** Dynamic / Thread-Local slots
+
+Classes that want to incorporate dynamic or thread-local slots need to specify
+their metaclass to be ~CLASS-WITH-DYNAMIC-SLOTS~. When they do the direct slot
+definition accepts an additional keyword ~:DYNAMIC~ that specifies the type of
+the underlying storage. For example:
+
+#+begin_src common-lisp
+  (defclass dynamic-test-class ()
+    ((slot1 :initarg :slot1 :dynamic nil  :accessor slot1)  ; normal slot
+     (slot2 :initarg :slot2 :dynamic t    :accessor slot2)  ; dynamic slot
+     (slot3 :initarg :slot3 :dynamic :tls :accessor slot3)) ; thread-local slot
+    (:metaclass class-with-dynamic-slots))
+#+end_src
+
+Depending on its value the slot value behaves like a dynamic variable or a
+thread-local variable. In either case the slot value may be dynamically bound
+with the oeprator ~SLOT-DLET~:
+
+#+begin_src common-lisp
+  (defclass dynamic-test-class-2 ()
+    ((slot :initarg :slot :dynamic t :accessor slot))
+    (:metaclass class-with-dynamic-slots))
+
+  (let ((object (make-instance 'dynamic-test-class-2 :slot 1)))
+    (print (slot object))             ; -> 1
+    (slot-dlet (((object 'slot) :a))
+      (print (slot object))           ; -> :a
+      (setf (slot object) 15)
+      (print (slot object)))          ; -> 15
+    (print (slot object))             ; -> 1
+    'done)
+#+end_src
+
+When the slot is thread-local, then its top value is initialized when it is
+first referenced in the new thread. The underlying variable's initialization
+value is derived from initargs specified to the slot, and the initialization
+function is derived from the initform (~MOP:SLOT-DEFINITION-INITFUNCITON~).
+
+#+begin_src common-lisp
+  (defclass dynamic-test-class-3 ()
+    ((slot :initarg :slot :dynamic :tls :accessor slot
+           :initform (cons :time (get-internal-real-time))))
+    (:metaclass class-with-dynamic-slots))
+
+  (let ((object (make-instance 'dynamic-test-class-3)))
+    (print (slot object))                 ; -> (:time 1337)
+    (setf (slot object) '(:nothing 0))
+    (print (slot object))                 ; -> (:nothing 0)
+    (bt:make-thread
+     (lambda () (print (slot object))))   ; -> (:time 31337)
+    (print (slot object))                 ; -> (:nothing 0)
+    'done)
+
+  (let ((object (make-instance 'dynamic-test-class-3 :slot '(:count 42))))
+    (print (slot object))                 ; -> (:count 42)
+    (setf (slot object) '(:nothing 0))
+    (print (slot object))                 ; -> (:nothing 0)
+    (bt:make-thread
+     (lambda () (print (slot object))))   ; -> (:count 42)
+    (print (slot object))                 ; -> (:nothing 0)
+    'done)
+#+end_src
+
+* Caveats
+
+Normally all we need is ~PROGV~ and ~GENSYM~ to achieve the goal, but SBCL is
+very flacky with TLS bindings. By default it lands in LDB when you bind around
+4000 variables (not necessarily at the same time). This is why I've added a
+layer of indirection that allows us to simulate the same behavior using only one
+dynamic variable and mediating access through a synchronized hash table. The
+weak key to the hash table is the current process, so bindings are garbage
+collected after the process object.
+
+For thread-local variables we use a synchronized hash table to store the "root"
+binding.

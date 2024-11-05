@@ -1,14 +1,19 @@
-(cl:defpackage #:clim-tests
-  (:use #:clim-lisp #:clim #:clime #:fiveam)
-  (:shadowing-import-from #:fiveam #:test)
-  (:import-from #:climi
-                #:coordinate=
-                #:basic-output-record
-                #:null-bounding-rectangle-p)
-  (:import-from #:clim-test-util #:fails #:compilation-signals)
-  (:export #:run-tests))
+(cl:defpackage "CLIM-TESTS"
+  (:use "CLIM-LISP" "CLIM" "CLIME" "FIVEAM")
+  (:shadowing-import-from "FIVEAM" "TEST")
+  (:import-from "CLIMI"
+                "COORDINATE="
+                "BASIC-OUTPUT-RECORD"
+                "NULL-BOUNDING-RECTANGLE-P")
+  (:import-from "CLIMI"
+                "DSET" "DREF" "DLET"
+                "MAKE-DYNAMIC-VARIABLE" "MAKE-THREAD-LOCAL-VARIABLE"
+                "DYNAMIC-VARIABLE-BOUND-P" "DYNAMIC-VARIABLE-MAKUNBOUND"
+                "CLASS-WITH-DYNAMIC-SLOTS" "SLOT-DLET")
+  (:import-from "CLIM-TEST-UTIL" "FAILS" "COMPILATION-SIGNALS")
+  (:export "RUN-TESTS"))
 
-(cl:in-package #:clim-tests)
+(cl:in-package "CLIM-TESTS")
 
 (def-suite :mcclim)
 

@@ -101,6 +101,7 @@ interface management system."
                              (:file "text-formatting")
                              (:file "text-styles")
                              (:file "setf-star")
+                             (:file "dynamic-vars")
                              (:module "geometry"
                               :depends-on ("package")
                               :serial t
