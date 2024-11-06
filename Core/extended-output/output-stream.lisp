@@ -100,12 +100,6 @@
   (stream-close-text-output-record stream)
   (medium-finish-output stream))
 
-;;; These functions are responsible for managing the cursor and invoking
-;;; drawing. Text wrapping and sheet dimensions are updated as we go, while
-;;; scrolling (when applicable) is performed in the end (if needed).
-;;; 
-;;; FIXME With the new recording model the cursor must be managed under the
-;;; recording lock, so either lock these functions, or rework the code.
 (defgeneric stream-write-object (stream object)
   (:method ((stream standard-extended-output-stream) object)
     (stream-add-record-output stream object)
@@ -113,13 +107,12 @@
 
 (defgeneric stream-write-vector (stream vector start end)
   (:method ((stream standard-extended-output-stream) vector start end)
-    (when (>= start end)
-      (return-from stream-write-vector))
-    (stream-add-vector-output stream vector start end)
+    (loop for index from start below end do
+      (stream-add-record-output stream (aref vector index)))
     vector))
 
 (defmethod stream-write-char ((stream standard-extended-output-stream) char)
-  (stream-add-object-output stream char)
+  (stream-add-text-output stream (string char) 0 1)
   char)
 
 (defmethod stream-write-string ((stream standard-extended-output-stream) string
@@ -171,7 +164,10 @@
         (floor (/ line-width (stream-character-width stream #\M))))))
 
 (defmethod stream-start-line-p ((stream standard-extended-output-stream))
-  (zerop (stream-text-offset stream (stream-text-cursor stream))))
+  (and (zerop (stream-text-offset stream (stream-text-cursor stream)))
+       (let ((record (stream-current-text-output-record stream)))
+         (or (null record)
+             (emptyp (slot-value record 'records))))))
 
 (defmethod beep (&optional medium)
   (case medium

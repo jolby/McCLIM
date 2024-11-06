@@ -1609,27 +1609,21 @@ the associated sheet can be determined."
   (;; Stream is used to query record dimensions and drawing options.
    (stream :initarg :stream)
    ;; All objects making the output record.
-   (objects :initform (make-array 0 :adjustable t :fill-pointer t))))
+   (records :initform (make-array 0 :adjustable t :fill-pointer t))))
 
-(defmethod initialize-instance :after
-    ((self standard-text-displayed-output-record) &key stream)
-  (update-cursor (start-cursor self) (stream-text-cursor stream))
-  (setf (output-record-end-cursor-position self)
-        (stream-cursor-position stream)))
-
-;;; Forget match-output-records-1 for standard-text-displayed-output-record; it
-;;; doesn't make much sense because these records have state that is not
-;;; initialized via initargs.
+;;; Forget MATCH-OUTPUT-RECORDS-1 for STANDARD-TEXT-DISPLAYED-OUTPUT-RECORD; it
+;;; doesn't make sense because these records have state that is not initialized
+;;; via initargs.
 
 (defmethod output-record-equal and ((r1 standard-text-displayed-output-record)
                                     (r2 standard-text-displayed-output-record))
   (and (equals (start-cursor r1) (start-cursor r2))
-       (eql (slot-value r1 'objects) (slot-value r2 'objects))))
+       (eql (slot-value r1 'records) (slot-value r2 'records))))
 
 (defmethod print-object ((self standard-text-displayed-output-record) stream)
   (print-unreadable-object (self stream :type t :identity t)
     (multiple-value-bind (x y) (cursor-position (start-cursor self))
-      (format stream "[~D ~D] (~D objects)" x y (slot-value self 'objects)))))
+      (format stream "[~D ~D] (~D records)" x y (length (slot-value self 'records))))))
 
 ;;; Before implementing a dynamic reflow we must implement the repaint
 ;;; queue. Otherwise we'll get nasty race conditions. -- jd 2023-12-29
@@ -1640,7 +1634,7 @@ the associated sheet can be determined."
     (update-cursor cursor (start-cursor self))
     (increment-cursor-position cursor x-offset y-offset)
     (with-identity-transformation (stream)
-      (loop for record across (slot-value self 'objects)
+      (loop for record across (slot-value self 'records)
             do (multiple-value-bind (x0 y0) (output-record-origin record)
                  (multiple-value-bind (dx dy fx fy bx by ex ey)
                      (stream-cursor-motion stream cursor record)
@@ -1671,15 +1665,14 @@ the associated sheet can be determined."
       (reset-stream-cursor stream cursor)
       (setf (cursor-position cursor) (values x0 y0))
       (update-cursor (stream-text-cursor stream) cursor)))
-  (with-slots (objects) self
-    (loop for object across objects do
-      (update-output-record-cursor self object))))
+  (loop for object across (slot-value self 'records) do
+    (update-output-record-cursor self object)))
 
 (defmethod tree-recompute-extent ((self standard-text-displayed-output-record))
   (nest
    (let ((start-cursor (start-cursor self))
          (stream (slot-value self 'stream))))
-   (multiple-value-bind (cx cy) (cursor-position start-cursor))
+   (multiple-value-bind (cx cy) (output-record-start-cursor-position self))
    (multiple-value-bind (fx fy) (output-record-end-cursor-position self))
    (multiple-value-bind (sw sh) (cursor-size start-cursor))
    (let (x1 y1 x2 y2)
@@ -1699,15 +1692,12 @@ the associated sheet can be determined."
   self)
 
 (defun add-object-to-text-record (self object)
-  (with-slots (objects) self
-    (vector-push-extend object objects)
-    (update-output-record-cursor self object)
-    (tree-recompute-extent self)))
+  (vector-push-extend object (slot-value self 'records)))
 
 ;;; The newline character is not part of the text output record, however it may
 ;;; influence the cursor (but only when there is no other content on the line).
 (defun add-newline-output-to-text-record (self)
-  (when (zerop (length (slot-value self 'objects)))
+  (when (zerop (length (slot-value self 'records)))
     (let* ((stream (slot-value self 'stream))
            (start-cursor (start-cursor self))
            (sheet-cursor (stream-text-cursor stream)))
@@ -1717,8 +1707,7 @@ the associated sheet can be determined."
         (setf (cursor-offset start-cursor) (values bx by)
               (cursor-offset sheet-cursor) (values bx by)
               (cursor-extent start-cursor) (values ex ey)
-              (cursor-extent sheet-cursor) (values ex ey)))
-      (tree-recompute-extent self))))
+              (cursor-extent sheet-cursor) (values ex ey))))))
 
 (defmethod add-character-output-to-text-record
     ((self standard-text-displayed-output-record)
@@ -1731,43 +1720,41 @@ the associated sheet can be determined."
     ((self standard-text-displayed-output-record)
      string start end text-style width height baseline)
   (orf end (length string))
-  (with-slots (objects stream) self
-    (let ((last-object (unless (emptyp objects)
-                         (last-elt objects)))
-          (ink (medium-ink stream))
-          (line-direction (medium-line-direction stream))
-          (page-direction (medium-page-direction stream)))
-      (if (and (typep last-object 'draw-text-output-record)
-               (match-output-records last-object
-                                     :text-style text-style :ink ink))
-          (with-slots ((record-string string)) last-object
-            (append-string record-string string start end)
-            (reinitialize-instance last-object)
-            (compute-output-record-cursor self))
-          (let* ((string (create-string string start end))
-                 (record (make-instance 'draw-text-output-record
-                                        :stream stream
-                                        :string string
-                                        :start 0 :end nil
-                                        :origin-x 0 :origin-y 0
-                                        :toward-x 1 :toward-y 0
-                                        :align-x :left :align-y :baseline
-                                        :transform-glyphs nil
-                                        :ink ink :text-style text-style
-                                        :line-direction line-direction
-                                        :page-direction page-direction)))
-            (vector-push-extend record objects)
-            (update-output-record-cursor self record))))
-    (tree-recompute-extent self)))
+  (let* ((objects (slot-value self 'records))
+         (stream (slot-value self 'stream))
+         (last-object (unless (emptyp objects)
+                        (last-elt objects)))
+         (ink (medium-ink stream))
+         (line-direction (medium-line-direction stream))
+         (page-direction (medium-page-direction stream)))
+    (if (and (typep last-object 'draw-text-output-record)
+             (match-output-records last-object
+                                   :text-style text-style :ink ink))
+        (let ((record-string (slot-value last-object 'string)))
+          (append-string record-string string start end)
+          (reinitialize-instance last-object))
+        (let* ((string (create-string string start end))
+               (record (make-instance 'draw-text-output-record
+                                      :stream stream
+                                      :string string
+                                      :start 0 :end nil
+                                      :origin-x 0 :origin-y 0
+                                      :toward-x 1 :toward-y 0
+                                      :align-x :left :align-y :baseline
+                                      :transform-glyphs nil
+                                      :ink ink :text-style text-style
+                                      :line-direction line-direction
+                                      :page-direction page-direction)))
+          (vector-push-extend record objects)))))
 
 (defmethod text-displayed-output-record-string
-    ((record standard-text-displayed-output-record))
+    ((self standard-text-displayed-output-record))
   (flet ((to-string (object)
            (typecase object
              (character (string object))
              (string object)
              (otherwise "@"))))
-    (with-slots (objects) record
+    (let ((objects (slot-value self 'records)))
       (cond ((= 0 (length objects))
              "")
             ((= 1 (length objects))
