@@ -14,6 +14,7 @@
 
   (macrolet ((section (title &body body)
                `(progn
+                  (fresh-line pane)
                   (with-drawing-options (pane :text-face :bold)
                     (write-string ,title pane))
                   (fresh-line pane)
@@ -27,8 +28,9 @@
                     (format pane "line4~%"))
                   (write-string "no indent" pane)
                   (terpri pane)
-                  (with-room-for-graphics (pane)
-                    (draw-line* pane 0 0 (rectangle-width (sheet-region pane)) 0)))))
+                  (let ((w (bounding-rectangle-width pane)))
+                    (with-room-for-graphics (pane)
+                      (draw-line* pane 0 0 (- w 10) 0))))))
 
     (section "simple"
       (format pane "Indented 1~%")
