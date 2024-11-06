@@ -171,7 +171,12 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
    (draw-p
     :dynamic :tls
     :initform t
-    :accessor context-draw-p))
+    :accessor context-draw-p)
+   (text-output-record
+    :dynamic :tls
+    :initarg :text-record
+    :initform nil
+    :accessor context-text-output-record))
   (:metaclass class-with-dynamic-slots))
 
 ;;; 16.4. Output Recording Streams
@@ -179,8 +184,7 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
                                             output-recording-stream)
   ((record-context :reader stream-record-context)
    (output-history :reader stream-output-history)
-   (current-draw-output-record :accessor stream-current-output-record)
-   (current-text-output-record :accessor stream-current-text-output-record))
+   (current-draw-output-record :accessor stream-current-output-record))
   (:documentation "This class is mixed into some other stream class to
 add output recording facilities. It is not instantiable."))
 
@@ -193,7 +197,8 @@ add output recording facilities. It is not instantiable."))
                     (value (stream standard-output-recording-stream))
                   (setf (,context-op (stream-record-context stream)) value)))))
   (def-accessor stream-recording-p context-save-p)
-  (def-accessor stream-drawing-p context-draw-p))
+  (def-accessor stream-drawing-p context-draw-p)
+  (def-accessor stream-current-text-output-record context-text-output-record))
 
 (defmethod initialize-instance :after
     ((stream standard-output-recording-stream) &rest args)
@@ -202,8 +207,7 @@ add output recording facilities. It is not instantiable."))
         (context (make-instance 'tls-record-context :stream stream)))
     (setf (slot-value stream 'record-context) context
           (slot-value stream 'output-history) history
-          (slot-value stream 'current-draw-output-record) history
-          (slot-value stream 'current-text-output-record) nil)))
+          (slot-value stream 'current-draw-output-record) history)))
 
 (defmacro with-stream-history-locked ((stream state) &body body)
   (check-type state keyword)
