@@ -93,13 +93,11 @@
 
 
 (defmethod stream-force-output :after ((stream standard-extended-output-stream))
-  (when (stream-close-text-output-record stream)
-    (seos-finish-output stream))
+  (stream-close-text-output-record stream)
   (medium-force-output stream))
 
 (defmethod stream-finish-output :after ((stream standard-extended-output-stream))
-  (when (stream-close-text-output-record stream)
-    (seos-finish-output stream))
+  (stream-close-text-output-record stream)
   (medium-finish-output stream))
 
 ;;; These functions are responsible for managing the cursor and invoking
@@ -108,16 +106,9 @@
 ;;; 
 ;;; FIXME With the new recording model the cursor must be managed under the
 ;;; recording lock, so either lock these functions, or rework the code.
-;;;
-;;; FIXME some operators delegate work to these two, i.e STREAM-WRITE-CHAR may
-;;; call STREAM-WRITE-OBJECT. Both SWC and SWO call SEOS-FINISH-OUTPUT though.
-;;; 
-;;; FIXME operators call SEOS-FINISH-OUTPUT at the end to ensure that the
-;;; sheet is updated (space and scroll).
 (defgeneric stream-write-object (stream object)
   (:method ((stream standard-extended-output-stream) object)
     (stream-add-record-output stream object)
-    (seos-finish-output stream)
     object))
 
 (defgeneric stream-write-vector (stream vector start end)
@@ -125,18 +116,15 @@
     (when (>= start end)
       (return-from stream-write-vector))
     (stream-add-vector-output stream vector start end)
-    (seos-finish-output stream)
     vector))
 
 (defmethod stream-write-char ((stream standard-extended-output-stream) char)
   (stream-add-object-output stream char)
-  (seos-finish-output stream)
   char)
 
 (defmethod stream-write-string ((stream standard-extended-output-stream) string
                                 &optional (start 0) end)
   (stream-add-text-output stream string start end)
-  (seos-finish-output stream)
   string)
 
 

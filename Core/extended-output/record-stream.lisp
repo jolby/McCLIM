@@ -279,7 +279,8 @@ add output recording facilities. It is not instantiable."))
   (when-let ((record (stream-current-text-output-record stream)))
     (setf (stream-current-text-output-record stream) nil)
     (when (stream-recording-p stream)
-      (stream-add-output-record stream record))
+      (stream-add-output-record stream record)
+      (seos-finish-output stream))
     t))
 
 ;;; FIXME do we really need to lock whole recording for this? Perhaps we could
