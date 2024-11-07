@@ -398,14 +398,6 @@
   (declare (ignore pane force-p))
   nil)
 
-(defun clear-clim-stream-pane (pane)
-  (check-type pane clim-stream-pane)
-  (stream-close-text-output-record pane)
-  (clear-output-record (stream-output-history pane))
-  (clear-map pane)
-  (when-let ((cursor (stream-text-cursor pane)))
-    (reset-stream-cursor pane cursor)))
-
 ;;; Redisplaying the pane from scratch involves clearing the old output history,
 ;;; recording the new output record history, updating the window dimensiosn and
 ;;; repainting the sheet.
@@ -418,12 +410,10 @@
   (:method ((pane clim-stream-pane) cont clearp)
     (with-output-buffered (pane)
       (with-output-recording-options (pane :record t :draw nil)
-        (when clearp
-          ;; FIXME Here we open-code relevant parts of WINDOW-CLEAR. This is
-          ;; done to preserve the current scrolling position and avoid early
-          ;; reset of the space requirements of the stream. -- jd 2024-10-23
-          (clear-clim-stream-pane pane))
-        (funcall cont))
+        (changing-space-requirements ()
+          (when clearp
+            (stream-clear-output-history pane))
+          (funcall cont)))
       (seos-finish-output pane)
       (if-let ((scroller (pane-scroller pane)))
         (dispatch-repaint scroller +everywhere+)

@@ -121,10 +121,8 @@
               (make-rectangle* x0 y0 (+ x0 w) (+ y0 h)))))))
 
 (defmethod window-clear ((pane clim-stream-pane))
-  (stream-close-text-output-record pane)
-  (clear-output-record (stream-output-history pane))
-  (when-let ((cursor (stream-text-cursor pane)))
-    (reset-stream-cursor pane cursor))
+  (stream-clear-output-history pane)
+  (window-erase-viewport pane)
   (scroll-extent pane 0 0)
   (change-space-requirements pane)
   (window-refresh pane))

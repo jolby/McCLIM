@@ -151,11 +151,6 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
     (values redisplayp (and (not (eq redisplayp :no-clear))
                             (not (pane-incremental-redisplay pane))))))
 
-(defmethod window-clear :after ((pane updating-output-stream-mixin))
-  "Get rid of any updating output records stored in the stream; they're gone
-  from the screen."
-  (clear-map pane))
-
 
 ;;; The TLS-RECORD-CONTEXT is a thread-safe data structure that allows for
 ;;; concurrent recording of drawing and text.
@@ -252,6 +247,16 @@ add output recording facilities. It is not instantiable."))
             when (eq parent nil) do (return nil)
             when (eq parent ancestor) do (return t))))
 
+(defmethod stream-clear-output-history
+    ((stream standard-output-recording-stream))
+  (with-stream-history-locked (stream :clear)
+    (stream-close-text-output-record stream)
+    (clear-output-record (stream-output-history stream))
+    (clear-map stream)
+    (when-let ((cursor (stream-text-cursor stream)))
+      (reset-stream-cursor stream cursor))
+    (change-space-requirements stream)))
+
 ;;; FIXME the current output record is not always part of the output history
 ;;; (for example when inside WITH-NEW-OUTPUT-RECORD). In that case it is not
 ;;; necessary to lock the history nor to dispatch repaint. -- jd 2024-11-05
@@ -265,7 +270,7 @@ add output recording facilities. It is not instantiable."))
 
 (defmethod erase-output-record (record (stream standard-output-recording-stream)
                                 &optional (errorp t))
-  (with-stream-history-locked (stream :write)
+  (with-stream-history-locked (stream :erase)
     (let ((parent (output-record-parent record)))
       (cond
         ((output-record-ancestor-p (stream-output-history stream) record)

@@ -211,6 +211,7 @@ FUNCTION-ARGS as APPLY arguments."
 (define-accessor stream-drawing-p (value stream))
 (defgeneric stream-output-history (stream))
 (define-accessor stream-current-output-record (record stream))
+(defgeneric stream-clear-output-history (stream))
 (defgeneric stream-add-output-record (stream record))
 (defgeneric stream-replay (stream &optional region))
 (defgeneric erase-output-record (record stream &optional errorp))
