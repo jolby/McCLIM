@@ -340,15 +340,14 @@ according to the flags RECORD and DRAW."
                    (region-intersection (sheet-region sheet) clip))))))
       (call-next-method)))
 
-#+ (or)                                 ; not yet
 (defmethod invoke-with-output-buffered
-    ((self output-recording-stream) continuation &optional buffer-p)
-  (declare (ignore buffer-p))
-  (if (stream-recording-p self)
-      (with-new-output-record (self)
-        (funcall continuation))
-      (call-next-method))
-  (finish-output self))
+    ((self output-recording-stream) continuation &optional buffered-p)
+  (flet ((cont ()
+           (if (stream-recording-p self)
+               (with-new-output-record (self)
+                 (funcall continuation))
+               (funcall continuation))))
+    (call-next-method self #'cont buffered-p)))
 
 ;;; FIXME: Change things so the rectangle below is only drawn in response
 ;;;        to explicit repaint requests from the user, not exposes from X.
