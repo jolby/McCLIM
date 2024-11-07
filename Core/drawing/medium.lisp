@@ -40,13 +40,13 @@
               for acc-name = (intern (format nil "GRAPHICS-STATE-~A" slot-name))
               collect `(,slot-name :initarg ,initarg :accessor ,acc-name)))
      (defmethod initialize-instance :after
-         ((object ,class-name) &key (stream nil)
-                                    (medium (when stream (sheet-medium stream))))
-       (when medium
+         ((object ,class-name) &key (stream nil))
+       (when stream
          ,@(loop for slot-name in slot-names
+                 for reader-name = (find-symbol (format nil "MEDIUM-~a" slot-name))
                  collect `(unless (slot-boundp object ',slot-name)
                             (setf (slot-value object ',slot-name)
-                                  (slot-value medium ',slot-name))))))
+                                  (,reader-name stream))))))
      (defmethod (setf graphics-state) :after
          ((new-gs ,class-name) (old-gs ,class-name))
        ,@(loop for slot-name in slot-names
