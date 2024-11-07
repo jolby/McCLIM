@@ -176,15 +176,19 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
     :dynamic :tls
     :initarg :text-record
     :initform nil
-    :accessor context-text-output-record))
+    :accessor context-text-output-record)
+   (draw-output-record
+    :dynamic :tls
+    :initarg :draw-record
+    :initform nil
+    :accessor context-draw-output-record))
   (:metaclass class-with-dynamic-slots))
 
 ;;; 16.4. Output Recording Streams
 (defclass standard-output-recording-stream (updating-output-stream-mixin
                                             output-recording-stream)
   ((record-context :reader stream-record-context)
-   (output-history :reader stream-output-history)
-   (current-draw-output-record :accessor stream-current-output-record))
+   (output-history :reader stream-output-history))
   (:documentation "This class is mixed into some other stream class to
 add output recording facilities. It is not instantiable."))
 
@@ -198,16 +202,17 @@ add output recording facilities. It is not instantiable."))
                   (setf (,context-op (stream-record-context stream)) value)))))
   (def-accessor stream-recording-p context-save-p)
   (def-accessor stream-drawing-p context-draw-p)
-  (def-accessor stream-current-text-output-record context-text-output-record))
+  (def-accessor stream-current-text-output-record context-text-output-record)
+  (def-accessor stream-current-output-record context-draw-output-record))
 
 (defmethod initialize-instance :after
     ((stream standard-output-recording-stream) &rest args)
   (declare (ignore args))
-  (let ((history (make-instance 'standard-tree-output-history :stream stream))
-        (context (make-instance 'tls-record-context :stream stream)))
+  (let* ((history (make-instance 'standard-tree-output-history :stream stream))
+         (context (make-instance 'tls-record-context :stream stream
+                                                     :draw-record history)))
     (setf (slot-value stream 'record-context) context
-          (slot-value stream 'output-history) history
-          (slot-value stream 'current-draw-output-record) history)))
+          (slot-value stream 'output-history) history)))
 
 (defmacro with-stream-history-locked ((stream state) &body body)
   (check-type state keyword)
@@ -386,7 +391,6 @@ add output recording facilities. It is not instantiable."))
            (setq seg-start (1+ i)))))
       (stream-add-vector-output stream string seg-start end))))
 
-
 ;;; FIXME we can call STREAM-CURSOR-MOTION for the whole vector, but what about
 ;;; drawing then? (in other words - implement line-aware REPLAY-OUTPUT-RECORD).
 (defun stream-add-vector-output (stream vector start end)
@@ -470,10 +474,11 @@ add output recording facilities. It is not instantiable."))
     ((stream output-recording-stream) continuation record-type
      &rest initargs &key parent)
   (with-keywords-removed (initargs (:parent))
-    (let ((new-record (apply #'make-instance record-type initargs)))
+    (let ((context (stream-record-context stream))
+          (new-record (apply #'make-instance record-type initargs)))
       (with-output-recording-options (stream :record t)
         (stream-close-text-output-record stream)
-        (letf (((stream-current-output-record stream) new-record))
+        (slot-dlet (((context 'draw-output-record) new-record))
           (funcall continuation stream new-record)
           (stream-close-text-output-record stream))
         (if parent
@@ -487,10 +492,11 @@ add output recording facilities. It is not instantiable."))
      &rest initargs)
   (with-pristine-viewport (stream)
     (with-cursor-off ((stream-text-cursor stream))
-      (let ((new-record (apply #'make-instance record-type initargs)))
+      (let ((context (stream-record-context stream))
+            (new-record (apply #'make-instance record-type initargs)))
         (with-output-recording-options (stream :record t :draw nil)
-          (letf (((stream-current-text-output-record stream) nil)
-                 ((stream-current-output-record stream) new-record))
+          (slot-dlet (((context 'draw-output-record) new-record)
+                      ((context 'text-output-record) nil))
             (funcall continuation stream new-record)
             (stream-close-text-output-record stream)))
         new-record))))
