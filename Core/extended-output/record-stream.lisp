@@ -197,10 +197,11 @@ add output recording facilities. It is not instantiable."))
   (replay (stream-output-history stream) stream region))
 
 (defun output-record-ancestor-p (ancestor child)
-  (loop for record = child then parent
-     for parent = (output-record-parent record)
-     when (eq parent nil) do (return nil)
-     when (eq parent ancestor) do (return t)))
+  (or (eq ancestor child)
+      (loop for record = child then parent
+            for parent = (output-record-parent record)
+            when (eq parent nil) do (return nil)
+            when (eq parent ancestor) do (return t))))
 
 (defmethod stream-add-output-record
     ((stream standard-output-recording-stream) record)
