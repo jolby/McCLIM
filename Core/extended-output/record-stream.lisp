@@ -249,7 +249,8 @@ add output recording facilities. It is not instantiable."))
 (defmethod stream-add-output-record
     ((stream standard-output-recording-stream) record)
   (with-stream-history-locked (stream :write)
-    (add-output-record record (stream-current-output-record stream)))
+    (add-output-record record (stream-current-output-record stream))
+    (change-space-requirements stream))
   (when (stream-drawing-p stream)
     (dispatch-repaint stream record)))
 
