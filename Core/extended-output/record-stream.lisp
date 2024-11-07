@@ -283,7 +283,7 @@ add output recording facilities. It is not instantiable."))
         (compute-output-record-cursor record)
         (tree-recompute-extent record)
         (stream-add-output-record stream record)
-        (seos-finish-output stream))
+        (seos-update-scroll stream))
       t)))
 
 ;;; FIXME do we really need to lock whole recording for this? Perhaps we could
@@ -474,6 +474,7 @@ add output recording facilities. It is not instantiable."))
         (if parent
             (add-output-record new-record parent)
             (stream-add-output-record stream new-record)))
+      (seos-update-scroll stream)
       new-record)))
 
 (defmethod invoke-with-output-to-output-record
