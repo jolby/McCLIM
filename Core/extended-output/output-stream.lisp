@@ -78,8 +78,15 @@
 
 (defun seos-finish-output (stream)
   (with-stream-history-locked (stream :read)
-    (change-space-requirements stream)
-    (seos-update-scroll stream))
+    (when (needs-layout-p stream)
+      (setf (needs-layout-p stream) nil)
+      (change-space-requirements stream))
+    (when (needs-scroll-p stream)
+      (setf (needs-scroll-p stream) nil)
+      (seos-update-scroll stream))
+    (let ((region (stream-pop-dirty-region stream)))
+      (unless (region-equal region +nowhere+)
+        (dispatch-repaint stream region))))
   (values))
 
 (defun seos-update-scroll (stream)
@@ -94,10 +101,12 @@
 
 (defmethod stream-force-output :after ((stream standard-extended-output-stream))
   (stream-close-text-output-record stream)
+  (seos-finish-output stream)
   (medium-force-output stream))
 
 (defmethod stream-finish-output :after ((stream standard-extended-output-stream))
   (stream-close-text-output-record stream)
+  (seos-finish-output stream)
   (medium-finish-output stream))
 
 (defgeneric stream-write-object (stream object)

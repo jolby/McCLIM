@@ -199,7 +199,11 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
                                             complete-medium-state
                                             output-recording-stream)
   ((record-context :reader stream-record-context)
-   (output-history :reader stream-output-history))
+   (output-history :reader stream-output-history)
+   (needs-layout-p :accessor needs-layout-p :initform nil)
+   (needs-scroll-p :accessor needs-scroll-p :initform nil)
+   ;; Different abstractions like to rhyme with each other. -- jd 2024-11-13
+   (#:dirty-region :accessor stream-dirty-region :initform +nowhere+))
   (:documentation "This class is mixed into some other stream class to
 add output recording facilities. It is not instantiable."))
 
@@ -241,6 +245,18 @@ add output recording facilities. It is not instantiable."))
                 ((output-history-lock-state ,history) ,state))
            ,@body)))))
 
+(defun stream-add-dirty-region (self dirty-region)
+  (with-stream-history-locked (self :dirty-region)
+    (region-union-f (stream-dirty-region self)
+                    (if (output-record-p dirty-region)
+                        (copy-bounding-rectangle dirty-region)
+                        dirty-region))))
+
+(defun stream-pop-dirty-region (self)
+  (with-stream-history-locked (self :dirty-region)
+    (prog1 (stream-dirty-region self)
+      (setf (stream-dirty-region self) +nowhere+))))
+
 ;;; 16.4.1 The Output Recording Stream Protocol
 (defmethod (setf stream-recording-p) :around
     (recording-p (stream standard-output-recording-stream))
@@ -277,18 +293,18 @@ add output recording facilities. It is not instantiable."))
     (clear-map stream)
     (when-let ((cursor (stream-text-cursor stream)))
       (reset-stream-cursor stream cursor))
-    (change-space-requirements stream)))
+    (setf (needs-layout-p stream) t)
+    (stream-add-dirty-region stream +everywhere+)))
 
-;;; FIXME the current output record is not always part of the output history
-;;; (for example when inside WITH-NEW-OUTPUT-RECORD). In that case it is not
-;;; necessary to lock the history nor to dispatch repaint. -- jd 2024-11-05
 (defmethod stream-add-output-record
     ((stream standard-output-recording-stream) record)
-  (with-stream-history-locked (stream :write)
-    (add-output-record record (stream-current-output-record stream))
-    (change-space-requirements stream))
-  (when (stream-drawing-p stream)
-    (dispatch-repaint stream record)))
+  (let ((parent (stream-current-output-record stream)))
+    (if (output-record-ancestor-p (stream-output-history stream) parent)
+        (with-stream-history-locked (stream :write)
+          (add-output-record record parent)
+          (setf (needs-layout-p stream) t)
+          (stream-add-dirty-region stream record))
+        (add-output-record record parent))))
 
 (defmethod erase-output-record (record (stream standard-output-recording-stream)
                                 &optional (errorp t))
@@ -298,9 +314,8 @@ add output recording facilities. It is not instantiable."))
         ((output-record-ancestor-p (stream-output-history stream) record)
          (delete-output-record record parent))
         (errorp
-         (error "~S is not contained in ~S." record stream)))))
-  (when (stream-drawing-p stream)
-    (dispatch-repaint stream record)))
+         (error "~S is not contained in ~S." record stream))))
+    (stream-add-dirty-region stream record)))
 
 ;;; 16.4.3. Text Output Recording
 (defmethod stream-text-output-record
@@ -316,11 +331,12 @@ add output recording facilities. It is not instantiable."))
       (setf (stream-current-text-output-record stream) nil)
       (when (stream-recording-p stream)
         (update-cursor (start-cursor record) (stream-text-cursor stream))
-        (setf (output-record-end-cursor-position record) (stream-cursor-position stream))
+        (setf (output-record-end-cursor-position record)
+              (stream-cursor-position stream))
         (compute-output-record-cursor record)
         (tree-recompute-extent record)
         (stream-add-output-record stream record)
-        (seos-update-scroll stream))
+        (setf (needs-scroll-p stream) t))
       t)))
 
 ;;; FIXME do we really need to lock whole recording for this? Perhaps we could
@@ -511,7 +527,6 @@ add output recording facilities. It is not instantiable."))
         (if parent
             (add-output-record new-record parent)
             (stream-add-output-record stream new-record)))
-      (seos-update-scroll stream)
       new-record)))
 
 (defmethod invoke-with-output-to-output-record
