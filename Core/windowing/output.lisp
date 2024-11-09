@@ -20,7 +20,7 @@
 (defclass sheet-with-medium-mixin ()
   ((medium :initform nil
            :reader sheet-medium
-           :writer (setf %sheet-medium))))
+           :accessor %sheet-medium)))
 
 (defmacro with-sheet-medium ((medium sheet) &body body)
   (check-type medium symbol)

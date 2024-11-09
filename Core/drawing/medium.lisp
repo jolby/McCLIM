@@ -83,7 +83,7 @@
     :initarg :transformation
     :initform +identity-transformation+
     :accessor medium-transformation)
-   (medium-region
+   (clipping-region
     :type region
     :initarg :region
     :initform +everywhere+
