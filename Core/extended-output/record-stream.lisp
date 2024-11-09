@@ -159,6 +159,9 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
   ((stream
     :initarg :stream
     :accessor context-stream)
+   (medium
+    :dynamic :tls
+    :accessor context-medium)
    (save-p
     :dynamic :tls
     :initform t
@@ -179,13 +182,32 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
     :accessor context-draw-output-record))
   (:metaclass class-with-dynamic-slots))
 
+;;; We don't use ALLOCATE-MEDIUM, because we are not interested in the medium
+;;; specialized by the backend. This faux medium is used only for recording.
+;;; Text queries are an exception handled by the stream. -- jd 2024-11-13
+(defmethod slot-unbound ((class standard-class)
+                         (self tls-record-context)
+                         (slot-name (eql 'medium)))
+  (when-let* ((stream (context-stream self))
+              (port (port stream))
+              (medium (make-instance 'basic-medium :port port :stream stream)))
+    (setf (graphics-state medium) stream)
+    (setf (context-medium self) medium)))
+
 ;;; 16.4. Output Recording Streams
 (defclass standard-output-recording-stream (updating-output-stream-mixin
+                                            complete-medium-state
                                             output-recording-stream)
   ((record-context :reader stream-record-context)
    (output-history :reader stream-output-history))
   (:documentation "This class is mixed into some other stream class to
 add output recording facilities. It is not instantiable."))
+
+(defmethod sheet-medium ((stream standard-output-recording-stream))
+  (if (stream-recording-p stream)
+      (let ((context (stream-record-context stream)))
+        (context-medium context))
+      (call-next-method)))
 
 (macrolet ((def-accessor (stream-op context-op)
              `(progn
@@ -538,6 +560,78 @@ add output recording facilities. It is not instantiable."))
       (medium-clear-area pixmap-medium 0 0 width height)
       (funcall cont pixmap-medium)
       pixmap)))
+
+(macrolet
+    ((frob (name)
+       `(progn
+          (defmethod ,name ((self standard-output-recording-stream))
+            (cond
+              ((stream-recording-p self)
+               (,name (sheet-medium self)))
+              ((stream-drawing-p self)
+               (with-sheet-medium (medium self)
+                 (,name medium)))
+              (t
+               (call-next-method))))
+          (defmethod (setf ,name) (value (self standard-output-recording-stream))
+            (cond
+              ((stream-recording-p self)
+               (setf (,name (sheet-medium self)) value))
+              ((stream-drawing-p self)
+               (with-sheet-medium (medium self)
+                 (setf (,name medium) value)))
+              (t
+               (call-next-method)))))))
+  (frob medium-transformation)
+  (frob medium-region)
+  (frob medium-ink)
+  (frob medium-line-style)
+  (frob medium-text-style)
+  (frob medium-line-direction)
+  (frob medium-page-direction)
+  (frob medium-foreground)
+  (frob medium-background)
+  (frob medium-default-text-style))
+
+;;; Text metrics are heavily dependent on the port, so we must use the
+;;; specialized medium allocated by it. -- jd 2024-11-13
+
+(defmethod text-bounding-rectangle*
+    ((self standard-output-recording-stream) string &rest args)
+  (let ((new-args (append args `(:text-style ,(medium-text-style self)))))
+    (with-output-recording-options (self :record nil :draw t)
+      (apply #'call-next-method self string new-args))))
+
+(defmethod text-size
+    ((self standard-output-recording-stream) string &rest more)
+  (declare (ignore string more))
+  (with-output-recording-options (self :record nil :draw t)
+    (call-next-method)))
+
+(defmethod text-style-ascent
+    (ts (self standard-output-recording-stream))
+  (with-output-recording-options (self :record nil :draw t)
+    (call-next-method)))
+
+(defmethod text-style-descent
+    (ts (self standard-output-recording-stream))
+  (with-output-recording-options (self :record nil :draw t)
+    (call-next-method)))
+
+(defmethod text-style-width
+    (ts (self standard-output-recording-stream))
+  (with-output-recording-options (self :record nil :draw t)
+    (call-next-method)))
+
+(defmethod text-style-height
+    (ts (self standard-output-recording-stream))
+  (with-output-recording-options (self :record nil :draw t)
+    (call-next-method)))
+
+(defmethod text-style-character-width
+    (ts (self standard-output-recording-stream) char)
+  (with-output-recording-options (self :record nil :draw t)
+    (call-next-method)))
 
 (defmethod invoke-with-clipping-region
     ((sheet output-recording-stream) continuation region)
