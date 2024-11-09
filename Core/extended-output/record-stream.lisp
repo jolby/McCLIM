@@ -84,11 +84,10 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
                 ,(declare-ignorable-form* stream)
                 ,@body))
          (declare (dynamic-extent #',continuation))
-         (with-drawing-options (,stream)
-           (invoke-with-output-recording-options
-            ,stream #',continuation
-            ,(if record-supplied-p record `(stream-recording-p ,stream))
-            ,(if draw-supplied-p draw `(stream-drawing-p ,stream))))))))
+         (invoke-with-output-recording-options
+          ,stream #',continuation
+          ,(if record-supplied-p record `(stream-recording-p ,stream))
+          ,(if draw-supplied-p draw `(stream-drawing-p ,stream)))))))
 
 (defun replay (record stream &optional region)
   (when (typep stream 'encapsulating-stream)
@@ -198,10 +197,11 @@ add output recording facilities. It is not instantiable."))
   (replay (stream-output-history stream) stream region))
 
 (defun output-record-ancestor-p (ancestor child)
-  (loop for record = child then parent
-     for parent = (output-record-parent record)
-     when (eq parent nil) do (return nil)
-     when (eq parent ancestor) do (return t)))
+  (or (eq ancestor child)
+      (loop for record = child then parent
+            for parent = (output-record-parent record)
+            when (eq parent nil) do (return nil)
+            when (eq parent ancestor) do (return t))))
 
 (defmethod stream-add-output-record
     ((stream standard-output-recording-stream) record)
@@ -340,15 +340,14 @@ according to the flags RECORD and DRAW."
                    (region-intersection (sheet-region sheet) clip))))))
       (call-next-method)))
 
-#+ (or)                                 ; not yet
 (defmethod invoke-with-output-buffered
-    ((self output-recording-stream) continuation &optional buffer-p)
-  (declare (ignore buffer-p))
-  (if (stream-recording-p self)
-      (with-new-output-record (self)
-        (funcall continuation))
-      (call-next-method))
-  (finish-output self))
+    ((self output-recording-stream) continuation &optional buffered-p)
+  (flet ((cont ()
+           (if (stream-recording-p self)
+               (with-new-output-record (self)
+                 (funcall continuation))
+               (funcall continuation))))
+    (call-next-method self #'cont buffered-p)))
 
 ;;; FIXME: Change things so the rectangle below is only drawn in response
 ;;;        to explicit repaint requests from the user, not exposes from X.

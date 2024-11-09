@@ -400,22 +400,17 @@
 (defmethod sheet-device-transformation ((sheet basic-sheet))
   (or (slot-value sheet 'device-transformation)
       (setf (slot-value sheet 'device-transformation)
-            (let ((medium (sheet-medium sheet)))
-              (compose-transformations
-               (sheet-native-transformation sheet)
-               (if medium
-                   (medium-transformation medium)
-                   +identity-transformation+))))))
+            (compose-transformations
+             (sheet-native-transformation sheet)
+             (medium-transformation sheet)))))
 
 (defmethod sheet-device-region ((sheet basic-sheet))
   (or (slot-value sheet 'device-region)
       (setf (slot-value sheet 'device-region)
-            (if-let ((medium (sheet-medium sheet)))
-              (region-intersection
-               (sheet-native-region sheet)
-               (transform-region (sheet-device-transformation sheet)
-                                 (medium-clipping-region medium)))
-              (sheet-native-region sheet)))))
+            (region-intersection
+             (sheet-native-region sheet)
+             (transform-region (sheet-device-transformation sheet)
+                               (medium-clipping-region sheet))))))
 
 (defmethod invalidate-cached-transformations ((sheet basic-sheet))
   (with-slots (native-transformation device-transformation) sheet

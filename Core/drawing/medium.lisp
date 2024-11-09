@@ -72,6 +72,10 @@
     (line-direction
      page-direction))
 
+(defvar *default-line-direction* :left-to-right)
+(defvar *default-page-direction* :top-to-bottom)
+(defvar *default-line-style* (make-line-style))
+
 (defclass complete-medium-state (gs-transformation-mixin
                                  gs-clip-mixin
                                  gs-ink-mixin
@@ -83,7 +87,7 @@
     :initarg :transformation
     :initform +identity-transformation+
     :accessor medium-transformation)
-   (medium-region
+   (clipping-region
     :type region
     :initarg :region
     :initform +everywhere+
@@ -95,7 +99,7 @@
     :accessor medium-ink)
    (line-style
     :initarg :line-style
-    :initform (make-line-style)
+    :initform *default-line-style*
     :accessor medium-line-style)
    (text-style
     :initarg :text-style
@@ -104,23 +108,21 @@
     :type text-style)
    (line-direction
     :initarg :line-direction
-    :initform :left-to-right
+    :initform *default-line-direction*
     :accessor medium-line-direction)
    (page-direction
     :initarg :page-direction
-    :initform :top-to-bottom
+    :initform *default-page-direction*
     :accessor medium-page-direction)
    ;; Default values
    (foreground
     :initarg :foreground
     :initform +black+
-    :accessor medium-foreground
-    :reader foreground)
+    :accessor medium-foreground)
    (background
     :initarg :background
     :initform +white+
-    :accessor medium-background
-    :reader background)
+    :accessor medium-background)
    (default-text-style
     :initarg :default-text-style
     :initform *default-text-style*
@@ -180,6 +182,19 @@
 (defmethod medium-merged-text-style ((medium medium))
   (merge-text-styles (medium-text-style medium) (medium-default-text-style medium)))
 
+(defun medium-effective-line-style (medium)
+  (let ((line-style (medium-line-style medium)))
+    (if (eq (line-style-unit line-style) :coordinate)
+        (make-line-style :unit :normal
+                         :thickness (line-style-effective-thickness line-style medium)
+                         :dashes (line-style-effective-dashes line-style medium)
+                         :joint-shape (line-style-joint-shape line-style)
+                         :cap-shape (line-style-cap-shape line-style))
+        line-style)))
+
+(defmethod medium-miter-limit ((medium medium))
+  #.(* 2 single-float-epsilon))
+
 ;;; Medium Device functions
 
 (defmethod medium-device-transformation ((medium medium))
@@ -204,112 +219,6 @@
     (transform-region (compose-transformations (medium-native-transformation medium)
                                                (medium-transformation medium))
                       (medium-clipping-region medium))))
-
-
-;;; Line-Style class
-
-(defclass standard-line-style (line-style)
-  ((unit        :initarg :line-unit
-                :initform :normal
-                :reader line-style-unit
-                :type (member :normal :point :coordinate))
-   (thickness   :initarg :line-thickness
-                :initform 1
-                :reader line-style-thickness
-                :type real)
-   (joint-shape :initarg :line-joint-shape
-                :initform :miter
-                :reader line-style-joint-shape
-                :type (member :miter :bevel :round :none))
-   (cap-shape   :initarg :line-cap-shape
-                :initform :butt
-                :reader line-style-cap-shape
-                :type (member :butt :square :round :no-end-point))
-   (dashes      :initarg :line-dashes
-                :initform nil
-                :reader line-style-dashes
-                :type (or (member t nil)
-                          sequence))))
-
-(defun make-line-style (&key (unit :normal) (thickness 1)
-                          (joint-shape :miter) (cap-shape :butt)
-                          (dashes nil))
-  (make-instance 'standard-line-style
-                 :line-unit unit
-                 :line-thickness thickness
-                 :line-joint-shape joint-shape
-                 :line-cap-shape cap-shape
-                 :line-dashes dashes))
-
-(defmethod print-object ((self standard-line-style) stream)
-  (print-unreadable-object (self stream :type t :identity nil)
-    (format stream "~{~S ~S~^ ~}"
-            (mapcan (lambda (slot)
-                      (when (slot-boundp self slot)
-                        (list
-                         (intern (symbol-name slot) :keyword)
-                         (slot-value self slot))))
-                    '(unit thickness joint-shape cap-shape dashes)))))
-
-(defun line-style-scale (line-style medium)
-  (let ((unit (line-style-unit line-style)))
-    (ecase unit
-      (:normal 1)
-      (:point (if-let ((graft (graft medium)))
-                (/ (graft-width graft)
-                   (graft-width graft :units :inches)
-                   72)
-                1))
-      (:coordinate (let ((transformation (medium-transformation medium)))
-                     (if (identity-transformation-p transformation)
-                         1
-                         (multiple-value-bind (x y)
-                             (transform-distance transformation 0.71 0.71)
-                           (sqrt (+ (expt x 2) (expt y 2))))))))))
-
-(defmethod line-style-effective-thickness (line-style medium)
-  (* (line-style-thickness line-style)
-     (line-style-scale line-style medium)))
-
-(defmethod line-style-effective-dashes (line-style medium)
-  (when-let ((dashes (line-style-dashes line-style)))
-    (cond ((not (eq (line-style-unit line-style) :normal))
-           (let ((scale (line-style-scale line-style medium)))
-             (flet ((scale (length)
-                      (* scale length)))
-               (declare (dynamic-extent #'scale))
-               (if (eq dashes t)
-                   (let ((scaled (scale 3))) ; arbitrary default length
-                     (list scaled scaled))
-                   (map 'list #'scale dashes)))))
-          ((eq dashes t)
-           '(3 3))
-          (t
-           dashes))))
-
-(defun medium-effective-line-style (medium)
-  (let ((line-style (medium-line-style medium)))
-    (if (eq (line-style-unit line-style) :coordinate)
-        (make-line-style :unit :normal
-                         :thickness (line-style-effective-thickness line-style medium)
-                         :dashes (line-style-effective-dashes line-style medium)
-                         :joint-shape (line-style-joint-shape line-style)
-                         :cap-shape (line-style-cap-shape line-style))
-        line-style)))
-
-(defmethod medium-miter-limit ((medium medium))
-  #.(* 2 single-float-epsilon))
-
-(defmethod equals ((a line-style) (b line-style))
-  (line-style-equalp a b))
-
-(defmethod line-style-equalp ((style1 standard-line-style)
-                              (style2 standard-line-style))
-  (and (eql (line-style-unit style1) (line-style-unit style2))
-       (eql (line-style-thickness style1) (line-style-thickness style2))
-       (eql (line-style-joint-shape style1) (line-style-joint-shape style2))
-       (eql (line-style-cap-shape style1) (line-style-cap-shape style2))
-       (eql (line-style-dashes style1) (line-style-dashes style2))))
 
 
 ;;; Misc ops

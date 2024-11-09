@@ -199,13 +199,11 @@ returned or error is signaled depending on the argument ERRORP.")
                       :initform *application-frame*
                       :reader pane-frame)
    ;; Drawing defaults
-   (foreground        :initarg :foreground
-                      :reader pane-foreground
-                      :reader foreground)
-   (background        :initarg :background
-                      :accessor pane-background
-                      :reader background)
-   (text-style        :initarg :text-style
+   (pane-foreground   :initarg :foreground
+                      :reader pane-foreground)
+   (pane-background   :initarg :background
+                      :accessor pane-background)
+   (pane-text-style   :initarg :text-style
                       :reader pane-text-style
                       :type text-style)
    ;; Display state

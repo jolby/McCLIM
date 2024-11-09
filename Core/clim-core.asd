@@ -55,6 +55,7 @@
                  (:file "utilities")
                  (:file "design")
                  (:file "text-style")
+                 (:file "line-style")
                  (:file "colors"   :depends-on ("design"))
                  (:file "pattern"  :depends-on ("design"))
                  (:file "medium"   :depends-on ("design" "text-style" "colors"))

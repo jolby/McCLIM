@@ -24,10 +24,7 @@
                                            standard-page-layout
                                            filling-output-mixin
                                            standard-output-recording-stream)
-  ((foreground :initarg :foreground :reader foreground)
-   (background :initarg :background :reader background)
-   (text-style :initarg :text-style :reader stream-text-style)
-   (view :initarg :default-view :accessor stream-default-view)
+  ((view :initarg :default-view :accessor stream-default-view)
    (vspace :initarg :vertical-spacing :accessor stream-vertical-spacing)
    (hspace :initarg :horizontal-spacing :accessor stream-horizontal-spacing)
    (end-of-line-action :accessor stream-end-of-line-action)
