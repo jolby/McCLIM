@@ -9,7 +9,7 @@
 ;;;  (c) copyright 2014 Robert Strandh <robert.strandh@gmail.com>
 ;;;  (c) copyright 2017 Peter <craven@gmx.net>
 ;;;  (c) copyright 2018 Cyrus Harmon <ch-github@bobobeach.com>
-;;;  (c) copyright 2017-2019 Daniel Kochmański <daniel@turtleware.eu>
+;;;  (c) copyright 2017-2024 Daniel Kochmański <daniel@turtleware.eu>
 ;;;
 ;;; ---------------------------------------------------------------------------
 ;;;
@@ -811,43 +811,89 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
 ;;; interval sums also. But I let the representation as it is, since
 ;;; this version is well tested.
 
-(defun bands-op (as bs isum-op z0 a b)
+(defun bands-op-iter (as bs isum-op)
+  (collect (result)
+    (do ((current-band nil)
+         (last-range-a nil)
+         (last-range-b nil)
+         (empty (cons nil nil)))
+        ((and (null as) (null bs))
+         (let ((b0 (car (result)))
+               (bn (cdr (result))))
+           (loop with bc = b0
+                 for bi in bn
+                 unless (equal (cdr bc) (cdr bi))
+                   collect bi into rest
+                   and do (setf bc bi)
+                 finally (return (list* b0 rest)))))
+      (let ((band-a (caar as))
+            (band-b (caar bs)))
+        (setf current-band (if (and band-a band-b)
+                               (min band-a band-b)
+                               (or band-a band-b)))
+        (when (and as (= current-band band-a))
+          (setf last-range-a (cdar as))
+          (pop as))
+        (when (and bs (= current-band band-b))
+          (setf last-range-b (cdar bs))
+          (pop bs))
+        (result (cons current-band
+                      (funcall isum-op
+                               last-range-a
+                               last-range-b)))))))
+
+(defun bands-op-recu (as bs isum-op z0 a b)
   (let (z1)
     (cond ((and (null as) (null bs))
            (if z0
                (list (cons z0 nil))
-             nil))
+               nil))
           (t
            (setq z1 (cond ((null as) (caar bs))
                           ((null bs) (caar as))
                           (t (min (caar as) (caar bs)))))
-           (let ((rest (bands-op (if (and as (= z1 (caar as))) (cdr as) as)
-                                 (if (and bs (= z1 (caar bs))) (cdr bs) bs)
-                                 isum-op
-                                 z1
-                                 (if (and as (= z1 (caar as))) (cdar as) a)
-                                 (if (and bs (= z1 (caar bs))) (cdar bs) b)))
+           (let ((rest (bands-op-recu
+                        (if (and as (= z1 (caar as))) (cdr as) as)
+                        (if (and bs (= z1 (caar bs))) (cdr bs) bs)
+                        isum-op
+                        z1
+                        (if (and as (= z1 (caar as))) (cdar as) a)
+                        (if (and bs (= z1 (caar bs))) (cdar bs) b)))
                  (isum (funcall isum-op a b)))
              (if z0
                  (if (and rest (equal isum (cdar rest)))
-                     (cons (cons z0 isum)
-                           (cdr rest))
-                   (cons (cons z0 isum)
-                         rest))
-               rest))))))
+                     (list* (cons z0 isum) (cdr rest))
+                     (list* (cons z0 isum) rest))
+                 rest))))))
+
+;;; BANDS-OP-RECU is the original implementation. It works fine until we run out
+;;; of stack. That's why I wrote an iterative version. -- jd 2024-11-12
+(defun bands-op (as bs isum-op)
+  #- (or)
+  (bands-op-iter as bs isum-op)
+  #+ (or)
+  (let ((r1 (handler-case (bands-op-recu as bs isum-op nil nil nil)
+              (serious-condition (c)
+                (format *debug-io* "BANDS-OP went out of stack!~%~a~%" c)
+                nil)))
+        (r2 (bands-op-iter as bs isum-op)))
+    (if (null r1)
+        (format *debug-io* "REcu went caput!~%")
+        (assert (equal r1 r2)))
+    r1))
 
 (defun canon-empty-bands (x)
   (cond ((null (cdr x)) nil)
         (t x)))
 
 (defun bands-union (as bs)
-  (canon-empty-bands (bands-op as bs #'isum-union* nil nil nil)))
+  (canon-empty-bands (bands-op as bs #'isum-union*)))
 
 (defun bands-intersection (as bs)
-  (canon-empty-bands (bands-op as bs #'isum-intersection* nil nil nil)))
+  (canon-empty-bands (bands-op as bs #'isum-intersection*)))
 
 (defun bands-difference (as bs)
-  (canon-empty-bands (bands-op as bs #'isum-difference* nil nil nil)))
+  (canon-empty-bands (bands-op as bs #'isum-difference*)))
 
 
 (defun rectangle->xy-bands* (x1 y1 x2 y2)
