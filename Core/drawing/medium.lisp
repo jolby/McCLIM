@@ -50,8 +50,8 @@
      (defmethod (setf graphics-state) :after
          ((new-gs ,class-name) (old-gs ,class-name))
        ,@(loop for slot-name in slot-names
-               collect `(setf (slot-value new-gs ',slot-name)
-                              (slot-value old-gs ',slot-name))))))
+               collect `(setf (slot-value old-gs ',slot-name)
+                              (slot-value new-gs ',slot-name))))))
 
 (define-graphics-state-mixin gs-transformation-mixin
     (transformation))
