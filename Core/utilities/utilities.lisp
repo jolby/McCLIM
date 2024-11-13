@@ -545,8 +545,8 @@ in KEYWORDS removed."
     `(labels ((,cont (,@to-bind)
                ,(declare-ignorable-form to-bind)
                ,@body))
-      (declare (dynamic-extent #',cont))
-      (,fun ,@to-bind #',cont ,@to-pass))))
+      (declare (dynamic-extent (function ,cont)))
+      (,fun ,@to-bind (function ,cont) ,@to-pass))))
 
 ;;; Macro writing
 

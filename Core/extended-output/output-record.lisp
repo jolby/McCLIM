@@ -197,7 +197,8 @@ the associated sheet can be determined."
 ;;; and end positions. This is a mixin that implements this. -- jd 2024-01-09
 
 (defclass updating-cursor-mixin ()
-  ((cursor  :initform (make-instance 'standard-text-cursor) :reader start-cursor)
+  ((cursor  :initform (make-instance 'standard-text-cursor) :reader start-cursor
+            :reader record-text-cursor)
    (final-x :accessor output-record-end-position-x)
    (final-y :accessor output-record-end-position-y)))
 

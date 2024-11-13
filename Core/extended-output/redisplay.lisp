@@ -21,9 +21,7 @@
 ;;; UPDATING-OUTPUT forms in the code create UPDATING-OUTPUT-RECORDs in the record
 ;;; tree. These records hold the before and after snapshots of the tree.  When the
 ;;; display code is first run, the bodies of all the UPDATING-OUTPUT forms are
-;;; captured as closures.  Usually only the closure in the top-level output record
-;;; will ever get called, but the programmer can call REDISPLAY on any updating
-;;; output record, so we have to be prepared for that.
+;;; captured as closures.
 ;;;
 ;;; Redisplay proceeds thus:
 ;;;
@@ -48,28 +46,41 @@
 ;;;
 ;;; Before the top level UPDATING-OUTPUT closure returns, various output records
 ;;; in the history tree might be mutated e.g., be moved. The most common case of
-;;; this is in table layout, where the records for each cell are first created and
-;;; then assigned a final location based on the dimensions of the table. But these
-;;; nodes may be children of an updating output record that has been marked
-;;; :CLEAN. Therefore, they have to be treated specially so that the rest of
-;;; incremental redisplay will consider them and not leave the screen in a trashed
-;;; state. An around method on (SETF OUTPUT-RECORD-POSITION) for display records
-;;; checks if incremental redisplay is in progress; if so, it stores the mutated
-;;; record in its closest parent UPDATING-OUTPUT record (if any). If that parent
-;;; is :CLEAN then it and any other clean parent updating output records are
-;;; marked as :UPDATED.
+;;; this is in table layout, where the records for each cell are first created
+;;; and then assigned a final location based on the dimensions of the table. But
+;;; these nodes may be children of an updating output record that has been
+;;; marked :CLEAN. Therefore, they have to be treated specially so that the rest
+;;; of incremental redisplay will consider them and not leave the screen in a
+;;; trashed state. An around method on (SETF OUTPUT-RECORD-POSITION) for display
+;;; records checks if incremental redisplay is in progress; if so, it stores the
+;;; mutated record in its closest parent UPDATING-OUTPUT record (if any). If
+;;; that parent is :CLEAN then it and any other clean parent updating output
+;;; records are marked as :UPDATED and the record itself is marked as :MOVED.
 ;;;
 ;;; Next, COMPUTE-DIFFERENCE-SET compares the old and new trees. Output records
 ;;; may be removed, added or moved. Their region union must be erased and then
 ;;; replayed from the history to ensure the correctness. COMPUTE-DIFFERENCE-SET
 ;;; compares all display output records that are the record descendants.
 ;;;
-;;; Finally, the old tree is walked. All updating output records in state
-;;; :UPDATING were not visited at all and thus are deleted from their parent
-;;; caches.
+;;; Finally, the old tree is walked. All updating output records in the state
+;;; :UPDATING that were not visited at all and thus are deleted from their
+;;; parent caches.
 ;;;
 ;;;
 ;;; Problems / Future work
+;;;
+;;; COMPUTE-DIFFERENCE-SET is very expensive because we compare the old history
+;;; and the new history to compute an exact difference. Unless drawing heavily
+;;; dominates computations (i.e a plotter), it makes more sense to just record
+;;; the bounding rectangle before and after redisplay and dispatch a repaint.
+;;;
+;;; It is not possible to concurrently redisplay and replay the stream history,
+;;; because the updating output record has a position that is relative to the
+;;; stream and not to the output record parent. If we store relative coordinates
+;;; and compute stream coordinates lazily, then we can move compound output
+;;; records for free, and present old children for replay and new for redisplay.
+;;;
+;;; vv Below are past "Future" entries I don't understand.. -- jd 2024-11-26
 ;;;
 ;;; The complete traversals of the output history tree could be avoided by
 ;;; keeping a generation number in the updating output record and updating
@@ -84,15 +95,13 @@
   (with-output-recording-options (stream :record t :draw nil)
     (map-over-updating-output
      #'(lambda (r)
-         (let ((sub-record (sub-record r)))
-           (when sub-record
-             (setf (old-children r) sub-record)
-             (setf (output-record-dirty r) :updating)
-             (setf (rectangle-edges* (old-bounds r))
-                   (rectangle-edges* sub-record)))))
+         (when-let ((sub-record (sub-record r)))
+           (setf (old-children r) sub-record)
+           (setf (output-record-dirty r) :updating)
+           (setf (rectangle-edges* (old-bounds r))
+                 (rectangle-edges* sub-record))))
      record
      nil)
-    (force-output stream)
     ;; Why is this binding here? We need the "environment" in this call that
     ;; computes the new records of an outer updating output record to resemble
     ;; that when a record's contents are computed in invoke-updating-output.
@@ -105,13 +114,17 @@
 (defun compute-new-output-records-1 (record stream displayer)
   "Like compute-new-output-records with an explicit displayer function."
   (check-type record standard-updating-output-record)
+  (stream-add-dirty-region stream record)
   (when-let ((sub-record (sub-record record)))
     (delete-output-record sub-record record))
   ;; Don't add this record repeatedly to a parent updating-output-record.
-  (unless (eq (output-record-parent record)
-              (stream-current-output-record stream))
-    (setf (output-record-parent record) nil)
-    (add-output-record record (stream-current-output-record stream)))
+  (let ((old-parent (output-record-parent record))
+        (new-parent (stream-current-output-record stream)))
+    (unless (eq old-parent new-parent)
+      ;; We don't call DELETE-OUTPUT-RECORD to avoid its :AFTER method that
+      ;; removes RECORD from its PARENT-CACHE.  -- jd 2024-11-20
+      (setf (output-record-parent record) nil)
+      (add-output-record record new-parent)))
   (reinitialize-instance record)
   (letf (((stream-current-output-record stream) record))
     (with-new-output-record (stream)
@@ -221,13 +234,20 @@ in an equalp hash table")
 
 (defvar *no-unique-id* (cons nil nil))
 
+(defmethod invoke-updating-output :around
+    ((stream updating-output-stream-mixin) continuation record-type
+     unique-id id-test cache-value cache-test &key &allow-other-keys)
+  (multiple-value-prog1
+      (with-stream-history-locked (stream :updating)
+        (call-next-method))
+    (force-output stream)))
+
 (defmethod invoke-updating-output ((stream updating-output-stream-mixin)
                                    continuation
                                    record-type
                                    unique-id id-test cache-value cache-test
                                    &key (fixed-position nil) (all-new nil)
                                         (parent-cache nil))
-  (force-output stream)
   (setf parent-cache (or parent-cache *current-updating-output* stream))
   (when (eq unique-id *no-unique-id*)
     (setq unique-id (incf (id-counter parent-cache))))
@@ -253,13 +273,12 @@ in an equalp hash table")
           (all-new
            (tracking-cursor (stream record)
              (letf (((stream-current-output-record stream) record))
-               ;; WITH-NEW-OUTPUT-RECORD should take the display lock, so
-               ;; clearing and creating a new hierarchy is "atomic".
                (with-new-output-record (stream)
                  (clear-output-record record)
                  (funcall continuation stream)))))
           ((or (not (state-matches-stream-p record stream))
-               (not (funcall cache-test cache-value (output-record-cache-value record))))
+               (not (funcall cache-test cache-value
+                             (output-record-cache-value record))))
            (let ((*current-updating-output* record))
              (tracking-cursor (stream record)
                (compute-new-output-records-1 record stream continuation))
@@ -332,9 +351,10 @@ in an equalp hash table")
                                     (stream updating-output-stream-mixin)
                                     &optional (check-overlapping t))
   (let ((*current-updating-output* record)
-        (cursor (stream-text-cursor stream)))
-    (multiple-value-bind (old-x old-y) (cursor-position cursor)
-      (update-cursor cursor (start-cursor record))
+        (stream-cursor (stream-text-cursor stream))
+        (record-cursor (record-text-cursor record)))
+    (multiple-value-bind (old-x old-y) (cursor-position stream-cursor)
+      (update-cursor stream-cursor record-cursor)
       (with-stream-redisplaying (stream)
         (compute-new-output-records record stream))
       (let ((difference-set (compute-difference-set record check-overlapping)))
@@ -345,9 +365,14 @@ in an equalp hash table")
          :check-overlapping check-overlapping))
       (delete-stale-updating-output record)
       (setf (output-record-end-cursor-position record)
-            (cursor-position cursor))
-      (setf (cursor-position cursor)
-            (values old-x old-y)))))
+            (cursor-position stream-cursor))
+      (setf (cursor-position stream-cursor)
+            (values old-x old-y))))
+  (force-output stream))
+
+(defun redisplay-output-record* (unique-id stream)
+  (when-let ((record (get-from-map stream unique-id #'eql)))
+    (redisplay-output-record record stream)))
 
 ;;; Suppress the got-sheet/lost-sheet notices during redisplay.
 
