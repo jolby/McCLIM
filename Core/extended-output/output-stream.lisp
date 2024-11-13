@@ -77,16 +77,19 @@
   (reset-stream-cursor stream (stream-text-cursor stream)))
 
 (defun seos-finish-output (stream)
-  (with-stream-history-locked (stream :read)
-    (when (needs-layout-p stream)
-      (setf (needs-layout-p stream) nil)
+  (let (layout-p scroll-p region)
+    (with-stream-history-locked (stream :read)
+      (setf layout-p (needs-layout-p stream)
+            scroll-p (needs-scroll-p stream)
+            (needs-layout-p stream) nil
+            (needs-scroll-p stream) nil
+            region (stream-pop-dirty-region stream)))
+    (when layout-p
       (change-space-requirements stream))
-    (when (needs-scroll-p stream)
-      (setf (needs-scroll-p stream) nil)
+    (when scroll-p
       (seos-update-scroll stream))
-    (let ((region (stream-pop-dirty-region stream)))
-      (unless (region-equal region +nowhere+)
-        (dispatch-repaint stream region))))
+    (unless (region-equal region +nowhere+)
+      (dispatch-repaint stream region)))
   (values))
 
 (defun seos-update-scroll (stream)

@@ -381,13 +381,16 @@ add output recording facilities. It is not instantiable."))
            (:bottom-to-top (values x0 (- cy vsize vspace)))
            (:left-to-right (values (+ cx hsize hspace) y0))
            (:right-to-left (values (- cx hsize hspace) y0)))
-       (unless nil                     ; soft-newline-p
-         ;; This will close the output record if the stream is recorded.
-         (force-output stream)
+       (unless #- (or) nil
+               #+ (or) soft-newline-p
+         (stream-close-text-output-record stream)
          (empty-stream-cursor stream cursor))
        (setf (cursor-position cursor) (values updated-cx updated-cy)))))
   (when-let ((after-line-break-fn (after-line-break stream)))
-    (funcall after-line-break-fn stream soft-newline-p)))
+    (funcall after-line-break-fn stream soft-newline-p))
+  ;; The output is finished by the caller to avoid calling it from inside the
+  ;; history lock. That said see a FIXME in WITH-STREAM-TEXT-OUTPUT-RECORD.
+  #+ (or) (force-output stream))
 
 (defun stream-add-record-output (stream record)
   (with-stream-text-output-record (text-record stream)
@@ -418,21 +421,25 @@ add output recording facilities. It is not instantiable."))
           (add-object-to-text-record text-record record))))))
 
 (defun stream-add-text-output (stream string start end)
-  (with-stream-text-output-record (text-record stream)
-    (declare (ignore text-record))
-    (let ((seg-start start)
-          (end (or end (length string))))
-      (loop for i from start below end do
-        (case (char string i)
-          (#\newline
-           (stream-add-vector-output stream string seg-start i)
-           (stream-add-newline-output stream nil)
-           (setq seg-start (1+ i)))
-          (#\tab
-           (stream-add-vector-output stream string seg-start i)
-           (stream-add-tab-output stream)
-           (setq seg-start (1+ i)))))
-      (stream-add-vector-output stream string seg-start end))))
+  (let ((force-p nil))
+    (with-stream-text-output-record (text-record stream)
+      (declare (ignore text-record))
+      (let ((seg-start start)
+            (end (or end (length string))))
+        (loop for i from start below end do
+          (case (char string i)
+            (#\newline
+             (stream-add-vector-output stream string seg-start i)
+             (stream-add-newline-output stream nil)
+             (setq seg-start (1+ i))
+             (setf force-p t))
+            (#\tab
+             (stream-add-vector-output stream string seg-start i)
+             (stream-add-tab-output stream)
+             (setq seg-start (1+ i)))))
+        (stream-add-vector-output stream string seg-start end)))
+    (when force-p
+      (force-output stream))))
 
 ;;; FIXME we can call STREAM-CURSOR-MOTION for the whole vector, but what about
 ;;; drawing then? (in other words - implement line-aware REPLAY-OUTPUT-RECORD).
@@ -483,32 +490,36 @@ add output recording facilities. It is not instantiable."))
 
 ;;; DWIM operator.
 (defun stream-add-object-output (stream object &optional start end)
-  (etypecase object
-    (character
-     (let* ((text-style (medium-text-style stream))
-            (height (text-style-height text-style stream))
-            (base-y (text-style-ascent text-style stream))
-            (width (stream-character-width stream object :text-style text-style)))
-       (case object
-         (#\newline
-          (stream-add-newline-output stream nil))
-         (#\tab
-          (stream-add-tab-output stream))
-         (otherwise
-          (stream-add-character-output
-           stream object text-style width height base-y)))))
-    (string
-     (let* ((text-style (medium-text-style stream))
-            (height (text-style-height text-style stream))
-            (base-y (text-style-ascent text-style stream))
-            (width (stream-string-width stream object :text-style text-style
-                                                      :start start :end end)))
-       (stream-add-string-output
-        stream object start end text-style width height base-y)))
-    (output-record
-     (stream-add-record-output stream object))
-    (vector
-     (stream-add-vector-output stream object start end))))
+  (let ((force-p nil))
+    (etypecase object
+      (character
+       (let* ((text-style (medium-text-style stream))
+              (height (text-style-height text-style stream))
+              (base-y (text-style-ascent text-style stream))
+              (width (stream-character-width stream object :text-style text-style)))
+         (case object
+           (#\newline
+            (stream-add-newline-output stream nil)
+            (setf force-p t))
+           (#\tab
+            (stream-add-tab-output stream))
+           (otherwise
+            (stream-add-character-output
+             stream object text-style width height base-y)))))
+      (string
+       (let* ((text-style (medium-text-style stream))
+              (height (text-style-height text-style stream))
+              (base-y (text-style-ascent text-style stream))
+              (width (stream-string-width stream object :text-style text-style
+                                                        :start start :end end)))
+         (stream-add-string-output
+          stream object start end text-style width height base-y)))
+      (output-record
+       (stream-add-record-output stream object))
+      (vector
+       (stream-add-vector-output stream object start end)))
+    (when force-p
+      (force-output stream))))
 
 
 ;;; 16.4.4. Output Recording Utilities
@@ -681,9 +692,15 @@ add output recording facilities. It is not instantiable."))
       (stream-replay stream region-1))))
 
 (defmethod repaint-sheet :around ((stream output-recording-stream) region)
-  (with-output-recording-options (stream :record nil :draw t)
-    (with-stream-history-locked (stream :read)
+  (with-stream-history-locked (stream :repaint-sheet)
+    (with-output-recording-options (stream :record nil :draw t)
       (call-next-method))))
+
+;;; Check an invariant to avoid deadlocks with the mirror.
+(defmethod dispatch-repaint :before ((stream output-recording-stream) region)
+  (assert (not (eq (output-history-lock-owner
+                    (stream-output-history stream))
+                   (clim-sys:current-process)))))
 
 (defmethod scroll-extent :around ((stream output-recording-stream) x y)
   (declare (ignore x y))
