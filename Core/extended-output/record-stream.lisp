@@ -476,13 +476,6 @@ add output recording facilities. It is not instantiable."))
           (setf (cursor-offset cursor) (values bx by))
           (setf (cursor-extent cursor) (values ex ey))
 
-          #+ (or)
-          ;; TODO KLUDGE vector may be a string because STREAM-WRITE-VECTOR is
-          ;; also called by STREAM-WRITE-STRING.
-          (loop for index from start below (or split end)
-                for record = (aref vector index) do
-                  (add-object-to-text-record text-record record))
-          #- (or)
           (stream-add-object-output stream vector start (or split end))
 
           (when (and split (/= split end))
@@ -517,7 +510,11 @@ add output recording facilities. It is not instantiable."))
       (output-record
        (stream-add-record-output stream object))
       (vector
-       (stream-add-vector-output stream object start end)))
+       (orf start 0)
+       (orf end (length object))
+       (loop for index from start below end
+             for record = (aref object index) do
+               (stream-add-record-output stream record))))
     (when force-p
       (force-output stream))))
 
