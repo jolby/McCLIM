@@ -76,22 +76,7 @@
 (defmethod note-sheet-grafted :after ((stream standard-extended-output-stream))
   (reset-stream-cursor stream (stream-text-cursor stream)))
 
-(defun seos-finish-output (stream)
-  (let (layout-p scroll-p region)
-    (with-stream-history-locked (stream :read)
-      (setf layout-p (needs-layout-p stream)
-            scroll-p (needs-scroll-p stream)
-            (needs-layout-p stream) nil
-            (needs-scroll-p stream) nil
-            region (stream-pop-dirty-region stream)))
-    (when layout-p
-      (change-space-requirements stream))
-    (when scroll-p
-      (seos-update-scroll stream))
-    (unless (region-equal region +nowhere+)
-      (dispatch-repaint stream region)))
-  (values))
-
+
 (defun seos-update-scroll (stream)
   (let ((lscroll (eq (stream-end-of-line-action stream) :scroll))
         (pscroll (eq (stream-end-of-page-action stream) :scroll))
@@ -101,7 +86,26 @@
       (lscroll               (scroll-extent/line stream cursor))
       (pscroll               (scroll-extent/page stream cursor)))))
 
-
+(defgeneric seos-finish-output (stream)
+  (:method :around ((stream immediate-repainting-mixin))
+    (clim-sys:with-lock-held ((immediate-repainiting-mixin-lock stream) :finish)
+      (call-next-method)))
+  (:method ((stream standard-extended-output-stream))
+    (let (layout-p scroll-p region)
+      (with-stream-history-locked (stream :read)
+        (setf layout-p (needs-layout-p stream)
+              scroll-p (needs-scroll-p stream)
+              (needs-layout-p stream) nil
+              (needs-scroll-p stream) nil
+              region (stream-pop-dirty-region stream)))
+      (when layout-p
+        (change-space-requirements stream))
+      (when scroll-p
+        (seos-update-scroll stream))
+      (unless (region-equal region +nowhere+)
+        (dispatch-repaint stream region)))
+    (values)))
+
 (defmethod stream-force-output :after ((stream standard-extended-output-stream))
   (stream-close-text-output-record stream)
   (seos-finish-output stream)
