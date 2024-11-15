@@ -318,7 +318,6 @@ add output recording facilities. It is not instantiable."))
     (clear-map stream)
     (when-let ((cursor (stream-text-cursor stream)))
       (reset-stream-cursor stream cursor))
-    (setf (needs-layout-p stream) t)
     (stream-add-dirty-region stream +everywhere+)))
 
 (defmethod stream-add-output-record
@@ -327,7 +326,6 @@ add output recording facilities. It is not instantiable."))
     (if (output-record-ancestor-p (stream-output-history stream) parent)
         (with-stream-history-locked (stream :write)
           (add-output-record record parent)
-          (setf (needs-layout-p stream) t)
           (stream-add-dirty-region stream record))
         (add-output-record record parent))))
 

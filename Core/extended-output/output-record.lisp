@@ -192,6 +192,21 @@ the associated sheet can be determined."
     (basic-output-record
      (find-output-record-sheet (output-record-parent record)))))
 
+(defmethod recompute-extent-for-changed-child :around
+    ((record stream-output-history-mixin) child ox1 oy1 ox2 oy2)
+  (declare (ignore ox1 oy1 ox2 oy2))
+  (let ((bbox-1 (copy-bounding-rectangle record)))
+    (call-next-method)
+    (unless (region-equal bbox-1 record)
+      (setf (needs-layout-p (output-history-stream record)) t))))
+
+(defmethod recompute-extent-for-new-child :around
+    ((record stream-output-history-mixin) child)
+  (let ((bbox-1 (copy-bounding-rectangle record)))
+    (call-next-method)
+    (unless (region-equal bbox-1 record)
+      (setf (needs-layout-p (output-history-stream record)) t))))
+
 
 ;;; Text output records and updating output records maintain the cursor start
 ;;; and end positions. This is a mixin that implements this. -- jd 2024-01-09
@@ -2056,11 +2071,11 @@ the associated sheet can be determined."
 ;;; 16.3.4. Top-Level Output Records
 
 (defclass standard-sequence-output-history
-    (standard-sequence-output-record stream-output-history-mixin)
+    (stream-output-history-mixin standard-sequence-output-record)
   ())
 
 (defclass standard-tree-output-history
-    (standard-tree-output-record stream-output-history-mixin)
+    (stream-output-history-mixin standard-tree-output-record)
   ())
 
 
