@@ -798,6 +798,7 @@ be forms containing FORM."
   (let ((*level* (1+ *level*)))
     (funcall cont)))
 
-(defmacro xxx ((fmt &rest args) &body body)
-  `(flet ((cont () ,@body))
-     (invoke-with-xxx #'cont ,fmt ,@args)))
+(defmacro xxx (fmt-and-args &body body)
+  (destructuring-bind (fmt . args) (ensure-list fmt-and-args)
+    `(flet ((cont () ,@body))
+       (invoke-with-xxx #'cont ,fmt ,@args))))
