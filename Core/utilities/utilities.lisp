@@ -358,6 +358,12 @@ sequence.  The iteration is then \"stepped\" by the specified number."
        (maphash (function ,cont) ,hash-table)
        ,result)))
 
+(defmacro domap ((value sequence &optional result) &body body)
+  (with-gensyms (cont)
+    `(flet ((,cont (,value) ,@body))
+       (map nil (function ,cont) ,sequence)
+       ,result)))
+
 (defun mappend (function &rest lists)
   (loop for results in (apply #'mapcar function lists)
         append results))
