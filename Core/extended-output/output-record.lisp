@@ -237,12 +237,15 @@ the associated sheet can be determined."
   (multiple-value-bind (ox oy) (output-record-position self)
     (move-output-record self (- nx ox) (- ny oy))))
 
-(defmacro tracking-cursor ((stream record) &body body)
-  `(progn
-     (update-cursor (start-cursor ,record) (stream-text-cursor ,stream))
-     (multiple-value-prog1 (progn ,@body)
-       (setf (output-record-end-cursor-position ,record)
-             (cursor-position (stream-text-cursor ,stream))))))
+(defmacro tracking-cursor ((stream cursor record) &body body)
+  (declare (ignore stream))
+  (with-gensyms (tracked-cursor)
+    `(let ((,tracked-cursor ,cursor))
+       (setf (output-record-start-cursor-position ,record)
+             (cursor-position ,tracked-cursor))
+       (multiple-value-prog1 (progn ,@body)
+         (setf (output-record-end-cursor-position ,record)
+               (cursor-position ,tracked-cursor))))))
 
 ;;; XXX Add to values we test, obviously.
 ;;;
