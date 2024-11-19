@@ -208,6 +208,15 @@
         (:top-to-bottom (- cy y1))
         (:bottom-to-top (- y2 cy))))))
 
+(defun stream-page-offset (sheet cursor)
+  (multiple-value-bind (cx cy) (cursor-position cursor)
+    (with-bounding-rectangle* (x1 y1 x2 y2) (stream-page-region sheet)
+      (ecase (stream-page-direction sheet)
+        (:left-to-right (- cx x1))
+        (:right-to-left (- x2 cx))
+        (:top-to-bottom (- cy y1))
+        (:bottom-to-top (- y2 cy))))))
+
 ;;; FIXME we probably should plug UAX-14 here.
 (defun stream-text-break (sheet cursor text start end)
   (orf start 0)
