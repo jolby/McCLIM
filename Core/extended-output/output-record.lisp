@@ -1543,21 +1543,6 @@ the associated sheet can be determined."
                                     (+ after)
                                     (+ below)))))
 
-#+ (or) ;; debugging
-(defmethod replay-output-record :after
-    ((record basic-output-record) stream
-     &optional region (x-offset 0) (y-offset 0))
-  (declare (ignore region))
-  (with-identity-transformation (stream)
-    (with-translation (stream x-offset y-offset)
-      (let ((rect (copy-bounding-rectangle record))
-            (ink1 (compose-in +blue+ (make-opacity .1)))
-            (ink2 +black+)
-            (ink3 (compose-in +black+ (make-opacity .5))))
-        (draw-design stream rect :filled t :ink ink1)
-        (draw-design stream rect :filled nil :ink ink2 :line-thickness .5)
-        (with-bounding-rectangle* (:center-x cx :center-y cy) rect
-          (draw-point* stream cx cy :line-thickness 10 :ink ink3))))))
 
 (defrecord-predicate draw-text-output-record
     (string start end
@@ -2137,3 +2122,42 @@ the associated sheet can be determined."
 (defclass standard-tree-output-history
     (standard-tree-output-record stream-output-history-mixin)
   ())
+
+
+#+ (or) ;; debugging
+(progn
+  (defmethod replay-output-record :after
+      ((record basic-output-record) stream
+       &optional region (x-offset 0) (y-offset 0))
+    (declare (ignore region))
+    (with-identity-transformation (stream)
+      (with-translation (stream x-offset y-offset)
+        (let ((rect (copy-bounding-rectangle record))
+              (ink1 (compose-in +grey+ (make-opacity .1)))
+              (ink2 +black+))
+          (draw-design stream rect :filled t :ink ink1)
+          (draw-design stream rect :filled nil :ink ink2 :line-thickness .5)))))
+
+  (defmethod replay-output-record :after
+      ((record standard-displayed-output-record) stream
+       &optional region (x-offset 0) (y-offset 0))
+    (declare (ignore region))
+    (with-identity-transformation (stream)
+      (with-translation (stream x-offset y-offset)
+        (let ((rect (copy-bounding-rectangle record))
+              (ink1 (compose-in +blue+ (make-opacity .1)))
+              (ink2 +black+))
+          (draw-design stream rect :filled t :ink ink1)
+          (draw-design stream rect :filled nil :ink ink2 :line-thickness .5)))))
+
+  (defmethod replay-output-record :after
+      ((record draw-text-output-record) stream
+       &optional region (x-offset 0) (y-offset 0))
+    (declare (ignore region))
+    (with-identity-transformation (stream)
+      (with-translation (stream x-offset y-offset)
+        (let ((rect (copy-bounding-rectangle record))
+              (ink1 (compose-in +red+ (make-opacity .1)))
+              (ink2 +black+))
+          (draw-design stream rect :filled t :ink ink1)
+          (draw-design stream rect :filled nil :ink ink2 :line-thickness .5))))))
