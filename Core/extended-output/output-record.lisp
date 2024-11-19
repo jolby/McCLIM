@@ -1558,10 +1558,24 @@ the associated sheet can be determined."
                                     (+ after)
                                     (+ below)))))
 
+;;; Helper function used by the displayed text output records.
+(defun make-draw-text-output-record (stream string x y text-style ink)
+  (make-instance 'draw-text-output-record
+                 :stream stream
+                 :string string
+                 :start 0 :end nil
+                 :origin-x x :origin-y y
+                 :toward-x (1+ x) :toward-y y
+                 :align-x :left :align-y :baseline
+                 :transform-glyphs nil
+                 :ink ink :text-style text-style
+                 :line-direction (medium-line-direction stream)
+                 :page-direction (medium-page-direction stream)))
 
 (defrecord-predicate draw-text-output-record
     (string start end
-     x y align-x align-y toward-x toward-y transform-glyphs)
+     x y align-x align-y toward-x toward-y transform-glyphs
+     line-direction page-direction)
   ;; Compare position first because it is cheap and an update is most
   ;; likely to change the position.
   (and (if-supplied (x coordinate)
@@ -1591,7 +1605,11 @@ the associated sheet can be determined."
        (if-supplied (toward-y coordinate)
          (coordinate= (slot-value record 'toward-y) toward-y))
        (if-supplied (transform-glyphs)
-         (eq (slot-value record 'transform-glyphs) transform-glyphs))))
+         (eq (slot-value record 'transform-glyphs) transform-glyphs))
+       (if-supplied (line-direction)
+         (eq (graphics-state-line-direction record) line-direction))
+       (if-supplied (page-direction)
+         (eq (graphics-state-page-direction record) page-direction))))
 
 (def-grecording draw-pattern ()
     (pattern x y)
@@ -1733,22 +1751,15 @@ the associated sheet can be determined."
          (page-direction (medium-page-direction stream)))
     (if (and (typep last-object 'draw-text-output-record)
              (match-output-records last-object
-                                   :text-style text-style :ink ink))
+                                   :text-style text-style :ink ink
+                                   :line-direction line-direction
+                                   :page-direction page-direction))
         (let ((record-string (slot-value last-object 'string)))
           (append-string record-string string start end)
           (reinitialize-instance last-object))
         (let* ((string (create-string string start end))
-               (record (make-instance 'draw-text-output-record
-                                      :stream stream
-                                      :string string
-                                      :start 0 :end nil
-                                      :origin-x 0 :origin-y 0
-                                      :toward-x 1 :toward-y 0
-                                      :align-x :left :align-y :baseline
-                                      :transform-glyphs nil
-                                      :ink ink :text-style text-style
-                                      :line-direction line-direction
-                                      :page-direction page-direction)))
+               (record (make-draw-text-output-record
+                        stream string 0 0 text-style ink)))
           (vector-push-extend record objects)))))
 
 (defmethod text-displayed-output-record-string
