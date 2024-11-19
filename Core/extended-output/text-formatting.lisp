@@ -48,14 +48,12 @@
                                   :after-line-break-composed
                                   :after-line-break-initially
                                   :after-line-break-subsequent))
-      (with-gensyms (continuation old-fresh-line-fn fresh-line-fn
-                                  initial-indent ink text-style)
+      (with-gensyms (continuation old-fresh-line-fn fresh-line-fn ink text-style)
         (once-only (after-line-break
                     after-line-break-composed
                     after-line-break-initially
                     after-line-break-subsequent)
-          `(let ((,initial-indent (stream-cursor-initial-position ,stream))
-                 (,old-fresh-line-fn (after-line-break ,stream))
+          `(let ((,old-fresh-line-fn (after-line-break ,stream))
                  (,ink (medium-ink ,stream))
                  (,text-style (medium-text-style ,stream)))
              (flet ((,continuation (,stream)
@@ -65,19 +63,13 @@
                         (funcall ,old-fresh-line-fn ,stream soft-newline-p))
                       (when (null ,after-line-break)
                         (return-from ,fresh-line-fn))
-                      (multiple-value-bind (cx cy) (stream-cursor-position ,stream)
-                        (setf (stream-cursor-position ,stream) (values ,initial-indent cy))
-                        (when (or (and ,after-line-break-initially (null soft-newline-p))
-                                  (and ,after-line-break-subsequent soft-newline-p))
-                          (with-end-of-line-action (,stream :allow) ; prevent infinite recursion
-                            (with-drawing-options (,stream :ink ,ink :text-style ,text-style)
-                              (etypecase ,after-line-break
-                                (string   (write-string ,after-line-break ,stream))
-                                (function (funcall ,after-line-break ,stream soft-newline-p))))))
-                        ;; When after-line-break goes beyond the
-                        ;; previous position we advance the cursor.
-                        (multiple-value-bind (nx ny) (stream-cursor-position ,stream)
-                          (stream-set-cursor-position ,stream (max cx nx) (max cy ny))))))
+                      (when (or (and ,after-line-break-initially (null soft-newline-p))
+                                (and ,after-line-break-subsequent soft-newline-p))
+                        (with-end-of-line-action (,stream :allow) ; prevent infinite recursion
+                          (with-drawing-options (,stream :ink ,ink :text-style ,text-style)
+                            (etypecase ,after-line-break
+                              (string   (write-string ,after-line-break ,stream))
+                              (function (funcall ,after-line-break ,stream soft-newline-p))))))))
                (declare (dynamic-extent #',continuation #',fresh-line-fn))
                (invoke-with-filling-output ,stream #',continuation #',fresh-line-fn ,@args))))))))
 
