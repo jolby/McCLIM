@@ -235,15 +235,39 @@ add output recording facilities. It is not instantiable."))
     (setf (slot-value stream 'record-context) context
           (slot-value stream 'output-history) history)))
 
+;;; FIXME make this macro a base for CHANGING-SPACE-REQUIREMENTS (w/o frames)
+;;; and make it also collect SCROLL-EXTENT requests.
+(defvar *changing-stream* nil)
+(defvar *deferred-stream-changes* nil)
+(defmacro with-deferred-stream-changes ((stream) &body body)
+  `(if *changing-stream*
+       (progn ,@body)
+       (let ((*changing-stream* ,stream)
+             (*deferred-stream-changes* '()))
+         (unwind-protect (progn ,@body)
+           (loop for stream in (remove-duplicates *deferred-stream-changes*) do
+             (stream-finish-output stream))))))
+
+(defmethod stream-force-output :around ((stream standard-output-recording-stream))
+  (if *changing-stream*
+      (push stream *deferred-stream-changes*)
+      (call-next-method)))
+
+(defmethod stream-finish-output :around ((stream standard-output-recording-stream))
+  (if *changing-stream*
+      (push stream *deferred-stream-changes*)
+      (call-next-method)))
+
 (defmacro with-stream-history-locked ((stream state) &body body)
   (check-type state keyword)
   (let ((history (gensym)))
     `(let ((,history (stream-output-history ,stream)))
-       (clim-sys:with-recursive-lock-held
-           ((output-history-lock ,history) ,state)
-         (letf (((output-history-lock-owner ,history) (clim-sys:current-process))
-                ((output-history-lock-state ,history) ,state))
-           ,@body)))))
+       (with-deferred-stream-changes (,stream)
+         (with-recursive-lock-held
+             ((output-history-lock ,history) ,state)
+           (letf (((output-history-lock-owner ,history) (clim-sys:current-process))
+                  ((output-history-lock-state ,history) ,state))
+             ,@body))))))
 
 (defun stream-add-dirty-region (self dirty-region)
   (with-stream-history-locked (self :dirty-region)
