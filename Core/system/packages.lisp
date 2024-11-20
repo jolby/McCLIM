@@ -2172,7 +2172,7 @@
   (:use :clim :clim-sys :clim-extensions :clim-backend :clim-lisp)
   (:nicknames :climi)
   (:local-nicknames (:mop #:c2mop))
-  (:import-from #:alexandria #:make-keyword #:emptyp #:last-elt #:assoc-value)
+  (:import-from #:alexandria #:make-keyword #:emptyp #:last-elt #:assoc-value #:xor)
   (:intern #:letf))
 
 (defpackage :clim-user
