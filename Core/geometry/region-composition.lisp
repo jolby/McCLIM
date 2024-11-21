@@ -113,9 +113,11 @@
 
 (define-commutative-method region-intersection
     ((bbox bounding-rectangle) (rdif standard-region-complement))
-  (if (region-equal bbox (region-complement rdif))
-      +nowhere+
-      (make-instance 'standard-region-intersection :regions (list bbox rdif))))
+  (let ((complement (region-complement rdif)))
+    (if (and (subtypep (type-of bbox) (type-of complement))
+             (region-equal bbox complement))
+        +nowhere+
+        (make-instance 'standard-region-intersection :regions (list bbox rdif)))))
 
 (defmethod region-intersection
     ((x standard-region-complement) (y standard-region-complement))
@@ -251,8 +253,11 @@
   (polygon-op a b #'logand))
 
 (defmethod region-difference ((x bounding-rectangle) (y bounding-rectangle))
-  (let ((cy (make-instance 'standard-region-complement :complement y)))
-    (make-instance 'standard-region-intersection :regions (list x cy))))
+  (if (and (subtypep (type-of x) (type-of y))
+           (region-equal x y))
+      +nowhere+
+      (let ((cy (make-instance 'standard-region-complement :complement y)))
+        (make-instance 'standard-region-intersection :regions (list x cy)))))
 
 (defmethod region-difference
     ((x standard-region-complement) (y standard-region-complement))
