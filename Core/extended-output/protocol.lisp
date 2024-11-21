@@ -92,6 +92,10 @@
 (define-protocol-class displayed-output-record (output-record)
   ())
 
+;;; McCLIM extension.
+(define-protocol-class formatted-output-record (output-record)
+  ())
+
 ;;; 16.2.1. The Basic Output Record Protocol
 (define-accessor output-record-position (x y record))
 (define-accessor output-record-start-cursor-position (x y record))
@@ -99,6 +103,11 @@
 
 ;;; The setter is McCLIM extension.
 (define-accessor output-record-parent (new-value record))
+
+;;; McCLIM extension.
+(defgeneric format-output-record (record stream)
+  (:method ((record formatted-output-record) stream) record)
+  (:documentation "Arranges RECORD children in a class-specific way."))
 
 (defgeneric replay-output-record (record stream &optional region x-offset y-offset))
 
@@ -241,7 +250,7 @@ FUNCTION-ARGS as APPLY arguments."
 (defgeneric make-design-from-output-record (record))
 
 ;;; 17.3.1 Table Formatting Protocol
-(define-protocol-class table-output-record (output-record))
+(define-protocol-class table-output-record (formatted-output-record))
 
 ;;; 17.3.2 Row and Column Formatting Protocol
 (define-protocol-class row-output-record (output-record))
@@ -251,7 +260,7 @@ FUNCTION-ARGS as APPLY arguments."
 (define-protocol-class cell-output-record (output-record))
 
 ;;; 17.3.4 Item List Formatting Protocol
-(define-protocol-class item-list-output-record ()
+(define-protocol-class item-list-output-record (formatted-output-record)
   ())
 
 ;;;; 17.3 The Table and Item List Formatting Protocols
@@ -284,7 +293,7 @@ corresponding to a table cell within the column."))
 (defgeneric adjust-item-list-cells (item-list-record stream))
 
 ;;; 18.2 The Graph Formatting Protocol
-(define-protocol-class graph-output-record (output-record))
+(define-protocol-class graph-output-record (formatted-output-record))
 (define-protocol-class graph-node-output-record (output-record))
 
 ;;; 21.3 Incremental Redisplay Protocol

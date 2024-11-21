@@ -289,13 +289,20 @@
                 (replay-output-record record stream region x-offset y-offset))
             (nreverse other-records)))))
 
+(defmethod format-output-record ((table standard-table-output-record) stream)
+  (ensure-gutter stream 0 0)
+  (adjust-table-cells table stream)
+  (when (slot-value table 'multiple-columns)
+    (adjust-multiple-columns table stream))
+  (tree-recompute-extent table))
+
 (define-formatting-macro (formatting-table standard-table-output-record)
     ((move-cursor :default t :passp nil)
      (x-spacing :transform (parse-space stream (or x-spacing #\Space) :horizontal))
      (y-spacing :transform (parse-space stream (or y-spacing
                                                    (stream-vertical-spacing stream))
                                         :vertical))
-     (multiple-columns :bindp t)
+     (multiple-columns)
      (multiple-columns-x-spacing :transform (if multiple-columns-x-spacing
                                                 (parse-space stream multiple-columns-x-spacing :horizontal)
                                                 x-spacing))
@@ -303,13 +310,8 @@
   ((stream table)
    (multiple-value-bind (cursor-old-x cursor-old-y)
        (stream-cursor-position stream)
-     (ensure-gutter stream 0 0)
      (funcall continuation stream)
-     (force-output stream)
-     (adjust-table-cells table stream)
-     (when multiple-columns
-       (adjust-multiple-columns table stream))
-     (tree-recompute-extent table)
+     (format-output-record table stream)
      (setf (output-record-position table)
            (values cursor-old-x cursor-old-y))
      (setf (stream-cursor-position stream)
@@ -396,9 +398,8 @@
   ((stream item-list)
    (multiple-value-bind (cursor-old-x cursor-old-y)
        (stream-cursor-position stream)
-     (ensure-gutter stream 0 0)
      (funcall continuation stream)
-     (adjust-item-list-cells item-list stream)
+     (format-output-record item-list stream)
      (setf (output-record-position item-list)
            (values cursor-old-x cursor-old-y))
      (setf (stream-cursor-position stream)
@@ -407,6 +408,11 @@
                  (values x2 y2)) 
                (values cursor-old-x cursor-old-y)))
      item-list)))
+
+(defmethod format-output-record ((item-list standard-item-list-output-record) stream)
+  (ensure-gutter stream 0 0)
+  (adjust-item-list-cells item-list stream)
+  (tree-recompute-extent item-list))
 
 ;;; KLUDGE this function is later redefined to handle the argument
 ;;; PRESENTATION-TYPE.
