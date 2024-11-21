@@ -309,3 +309,9 @@ COUNT specifies how many breaks we want to collect."
              :start1 start1 :end1 end1
              :start2 start :end2 end)
     target))
+
+;;; This function ensures minimal dimensions of the current output record.
+(defun ensure-gutter (stream x y &optional (w 1) (h 1))
+  (maxf w 1)
+  (maxf h 1)
+  (draw-rectangle* stream x y (+ x w) (+ y h) :ink +transparent-ink+))

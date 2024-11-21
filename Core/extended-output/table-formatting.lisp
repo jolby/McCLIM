@@ -24,10 +24,6 @@
 ;;; - All types of widths, heights.
 ;;;   width, height too?
 ;;; - Item list formatting: what is :EQUALIZE-COLUMN-WIDTHS?!
-;;;
-;;; - We should think about inserting actual gutter into the output
-;;;   records so that the bounding box of a row or a cell it its
-;;;   logical dimension.
 
 ;;; - I would prefer if the INITIALIZE-INSTANCE would grok spacing and
 ;;;   all. Hmm, is that correct?
@@ -169,6 +165,7 @@
   ((stream record)
    (declare (ignore record))
    (with-pristine-viewport (stream)
+     (ensure-gutter stream 0 0 min-width min-height)
      (funcall continuation stream))))
 
 
@@ -221,6 +218,9 @@
     ()
   ((stream record)
    (declare (ignore record))
+   ;; FIXME formatting should be done that cols/rows format cells and table
+   ;; format blocks.
+   #+(or) (ensure-gutter stream 0 0)
    (funcall continuation stream)))
 
 
@@ -239,6 +239,9 @@
     ()
   ((stream record)
    (declare (ignore record))
+   ;; FIXME formatting should be done that cols/rows format cells and table
+   ;; format blocks.
+   #+(or) (ensure-gutter stream 0 0)
    (funcall continuation stream)))
 
 
@@ -300,14 +303,15 @@
   ((stream table)
    (multiple-value-bind (cursor-old-x cursor-old-y)
        (stream-cursor-position stream)
+     (ensure-gutter stream 0 0)
      (funcall continuation stream)
      (force-output stream)
-     (setf (stream-cursor-position stream)
-           (values cursor-old-x cursor-old-y))
      (adjust-table-cells table stream)
      (when multiple-columns
        (adjust-multiple-columns table stream))
      (tree-recompute-extent table)
+     (setf (output-record-position table)
+           (values cursor-old-x cursor-old-y))
      (setf (stream-cursor-position stream)
            (if move-cursor
                (with-bounding-rectangle* (:x2 x2 :y2 y2) table
@@ -392,16 +396,11 @@
   ((stream item-list)
    (multiple-value-bind (cursor-old-x cursor-old-y)
        (stream-cursor-position stream)
+     (ensure-gutter stream 0 0)
      (funcall continuation stream)
      (adjust-item-list-cells item-list stream)
-     ;; KLUDGE parent may move the item list record to a specified position.
-     ;; The output record position is based on the its bounding rectangle. If
-     ;; we don't add a transparent pixel at the top-left corner, then margins
-     ;; and initial spacing will be ignored despite correct placement of items
-     ;; during the layout phase.
-     (draw-rectangle* stream 0 0 1 1 :ink +transparent-ink+)
      (setf (output-record-position item-list)
-           (stream-cursor-position stream))
+           (values cursor-old-x cursor-old-y))
      (setf (stream-cursor-position stream)
            (if move-cursor
                (with-bounding-rectangle* (:x2 x2 :y2 y2) item-list
@@ -518,10 +517,8 @@
                         ;; width:
                         (when cell
                           (with-bounding-rectangle* (:width width :height height) cell
-                            (maxf (aref widthen j)
-                                  (max width (cell-min-width cell)))
-                            (maxf (aref heights i)
-                                  (max height (cell-min-height cell)))
+                            (maxf (aref widthen j) width)
+                            (maxf (aref heights i) height)
                             (when (eq (cell-align-y cell) :baseline)
                               (multiple-value-bind (bx by) (output-record-offset cell)
                                 (declare (ignore bx))
@@ -541,17 +538,16 @@
 
         ;; Finally just put the cells where they belong.
 
-        (multiple-value-bind (cx cy) (stream-cursor-position stream)
-          (loop for row across rows
-                for y = cy then (+ y h y-spacing)
-                for h across heights
-                for ascent across ascents
-                do
-                   (loop for cell across row
-                         for x = cx then (+ x w x-spacing)
-                         for w across widthen do
-                           (when cell
-                             (adjust-cell* cell x y w h ascent)))))))))
+        (loop for row across rows
+              for y = 0 then (+ y h y-spacing)
+              for h across heights
+              for ascent across ascents
+              do
+                 (loop for cell across row
+                       for x = 0 then (+ x w x-spacing)
+                       for w across widthen do
+                         (when cell
+                           (adjust-cell* cell x y w h ascent))))))))
 
 (defmethod adjust-multiple-columns ((table standard-table-output-record) stream)
   (with-slots (widths heights rows
