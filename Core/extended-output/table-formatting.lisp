@@ -57,12 +57,12 @@
                (eq (eval record-type) standard-record-type))
       (loop for (key nil) on arguments by #'cddr
             when (constantp key)
-            do (let ((key (eval key)))
-                 (unless (or (eq key :record-type)
-                             (member key valid-keywords))
-                   (with-current-source-form (arguments)
-                     (error "~@<~S is not a valid initarg for ~S.~@:>"
-                            key standard-record-type))))))))
+              do (let ((key (eval key)))
+                   (unless (or (eq key :record-type)
+                               (member key valid-keywords))
+                     (with-current-source-form (arguments)
+                       (error "~@<~S is not a valid initarg for ~S.~@:>"
+                              key standard-record-type))))))))
 
 ;;; Helper macro for defining FORMATTING-* macros in the corresponding
 ;;; INVOKE-FORMATTING-* functions.
@@ -126,14 +126,11 @@
                             &key (record-type ',standard-output-record-class)
                                  ,@keyword-arguments/defaults
                             &allow-other-keys)
-         (let ((initargs (alexandria:remove-from-plist
-                          args :record-type ,@remove-keyword-arguments)))
-           (apply #'invoke-with-new-output-record
-                  stream
+         (with-keywords-removed (args (:record-type ,@remove-keyword-arguments))
+           (apply #'invoke-with-new-output-record stream
                   (lambda (,stream-var ,record-var) ,@body)
-                  record-type
-                  ,@transformed-keyword-arguments
-                  initargs)))
+                  record-type ,@transformed-keyword-arguments
+                  args)))
 
        (defmacro ,name ((&optional (stream t)
                          &rest args
@@ -531,12 +528,13 @@
                                   (max height (cell-min-height cell)))
                             (when (eq (cell-align-y cell) :baseline)
                               (multiple-value-bind (bx by) (output-record-offset cell)
+                                (declare (ignore bx))
                                 (maxf (aref ascents i) by)
                                 (maxf (aref descents i) (- height by))))))))
 
         ;; baseline aligned cells can force the row to be taller.
         (loop for i from 0 below nrows do
-             (maxf (aref heights i) (+ (aref ascents i) (aref descents i))))
+          (maxf (aref heights i) (+ (aref ascents i) (aref descents i))))
 
         (when (slot-value table-record 'equalize-column-widths)
           (setf widthen (make-array ncols :initial-element (reduce #'max widthen :initial-value 0))))
@@ -549,25 +547,25 @@
 
         (multiple-value-bind (cx cy) (stream-cursor-position stream)
           (loop for row across rows
-             for y = cy then (+ y h y-spacing)
-             for h across heights
-             for ascent across ascents
-             do
-               (loop for cell across row
-                  for x = cx then (+ x w x-spacing)
-                  for w across widthen do
-                    (when cell
-                      (adjust-cell* cell x y w h ascent)))))))))
+                for y = cy then (+ y h y-spacing)
+                for h across heights
+                for ascent across ascents
+                do
+                   (loop for cell across row
+                         for x = cx then (+ x w x-spacing)
+                         for w across widthen do
+                           (when cell
+                             (adjust-cell* cell x y w h ascent)))))))))
 
 (defmethod adjust-multiple-columns ((table standard-table-output-record) stream)
   (with-slots (widths heights rows
                multiple-columns multiple-columns-x-spacing x-spacing y-spacing)
       table
     (let* ((mcolumn-width
-            ;; total width of a column of the "meta" table.
-            (+ (reduce #'+ widths)
-               (* (1- (length widths)) x-spacing)
-               multiple-columns-x-spacing))
+             ;; total width of a column of the "meta" table.
+             (+ (reduce #'+ widths)
+                (* (1- (length widths)) x-spacing)
+                multiple-columns-x-spacing))
            (n-columns
              (max 1
                   (if (eq multiple-columns t)
