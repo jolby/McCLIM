@@ -36,6 +36,7 @@
                            &rest initargs)
                           &body body)
      ,doc-string
+     (orf record (gensym))
      (with-stream-designator (stream '*standard-output*)
        (with-gensyms (continuation)
          (multiple-value-bind (bindings m-i-args)
@@ -281,10 +282,10 @@ according to the flags RECORD and DRAW."
 
 (defmethod invoke-with-output-to-output-record
     ((stream output-recording-stream) continuation record-type
-     &rest initargs)
+     &rest initargs &key parent)
   (with-pristine-viewport (stream)
     (with-cursor-off ((stream-text-cursor stream))
-      (let ((new-record (apply #'make-instance record-type initargs)))
+      (let ((new-record (or parent (apply #'make-instance record-type initargs))))
         (with-output-recording-options (stream :record t :draw nil)
           (letf (((stream-current-text-output-record stream) nil)
                  ((stream-current-output-record stream) new-record))
