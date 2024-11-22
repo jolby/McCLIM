@@ -378,8 +378,11 @@
 
 (test regions.ellipse.regressions
   (let ((e1 (make-ellipse* 0 0 20 0 0 5))
+        (e1-equal (make-ellipse* 0 0 20 0 0 5))
         (e2 (make-ellipse* 0 0 10 0 0 10)))
     (is-false (region-contains-region-p e2 e1))
+    (is-true (region-contains-region-p e1 e1))
+    (is-true (region-contains-region-p e1 e1-equal))
     (is-true (typep (region-intersection e1 e2) 'standard-region-intersection))))
 
 (test regions.ellipse.regressions.issue-1411
