@@ -422,7 +422,7 @@
                      &allow-other-keys)
   (declare (ignore presentation-type))
   (with-keywords-removed
-      (args '(:stream :printer :presentation-type :cell-align-x :cell-align-y))
+      (args (:stream :printer :presentation-type :cell-align-x :cell-align-y))
     (apply #'invoke-formatting-item-list stream
            (lambda (stream)
              (dolist (item items)
