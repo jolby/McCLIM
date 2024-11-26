@@ -115,8 +115,7 @@
   "Like compute-new-output-records with an explicit displayer function."
   (check-type record standard-updating-output-record)
   (stream-add-dirty-region stream record)
-  (when-let ((sub-record (sub-record record)))
-    (delete-output-record sub-record record))
+  (clear-output-record record)
   ;; Don't add this record repeatedly to a parent updating-output-record.
   (let ((old-parent (output-record-parent record))
         (new-parent (stream-current-output-record stream)))
@@ -125,7 +124,6 @@
       ;; removes RECORD from its PARENT-CACHE.  -- jd 2024-11-20
       (setf (output-record-parent record) nil)
       (add-output-record record new-parent)))
-  (reinitialize-instance record)
   (letf (((stream-current-output-record stream) record))
     (with-new-output-record (stream)
       (funcall displayer stream)))

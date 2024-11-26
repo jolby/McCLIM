@@ -1903,14 +1903,6 @@ the associated sheet can be determined."
     (when deleted
       (decf (element-count map)))))
 
-;;; Reset the ID counter so that updating output records without explicit IDs
-;;; can be assigned one during a run of the code. I'm not sure about using
-;;; reinitialize-instance for this...
-(defmethod shared-initialize :after
-    ((obj updating-output-map-mixin) slot-names &key)
-  (declare (ignore slot-names))
-  (setf (id-counter obj) 0))
-
 
 
 ;;; Updating output record.
@@ -1982,6 +1974,12 @@ the associated sheet can be determined."
           nil
           (aref children 0)))))
 
+;;; Encode an important invariant that updating output record has at most one
+;;; child.
+(defmethod add-output-record :before
+    (child (record standard-updating-output-record))
+  (assert (null (sub-record record))))
+
 ;;; Prevent deleted output records from coming back from the dead.
 (defmethod delete-output-record :after
     ((child standard-updating-output-record) record &optional errorp)
@@ -1990,6 +1988,9 @@ the associated sheet can be determined."
     (delete-from-map pcache
                      (output-record-unique-id child)
                      (output-record-id-test child))))
+
+(defmethod clear-output-record :after ((obj standard-updating-output-record))
+  (clear-map obj))
 
 ;; XXX Update :{X,Y}-OFFSET? -- jd 2024-01-12
 #+ (or)
