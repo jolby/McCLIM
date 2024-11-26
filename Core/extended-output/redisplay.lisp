@@ -93,28 +93,35 @@
 
 (defmethod compute-new-output-records ((record standard-updating-output-record) stream)
   (with-output-recording-options (stream :record t :draw nil)
-    (map-over-updating-output
-     #'(lambda (r)
-         (when-let ((sub-record (sub-record r)))
-           (setf (old-children r) sub-record)
-           (setf (output-record-dirty r) :updating)
-           (setf (rectangle-edges* (old-bounds r))
-                 (rectangle-edges* sub-record))))
-     record
-     nil)
-    ;; Why is this binding here? We need the "environment" in this call that
-    ;; computes the new records of an outer updating output record to resemble
-    ;; that when a record's contents are computed in invoke-updating-output.
-    (with-stream-draw-record (stream (output-record-parent record))
-      (compute-new-output-records-1 record
-                                    stream
-                                    (output-record-displayer record)))))
+    (with-stream-history-locked (stream :compute)
+      (compute-new-output-records/mark-updating record stream)
+      (compute-new-output-records/invoke-displayer record stream))
+    (compute-new-output-records/drop-stalled record stream)))
 
-(defun compute-new-output-records-1 (record stream displayer)
-  "Like compute-new-output-records with an explicit displayer function."
-  (check-type record standard-updating-output-record)
-  (stream-add-dirty-region stream record)
-  (clear-output-record record)
+(defun compute-new-output-records/mark-updating (record stream)
+  (declare (ignore stream))
+  (map-over-updating-output
+   #'(lambda (r)
+       (when-let ((sub-record (sub-record r)))
+         (setf (old-children r) sub-record)
+         (setf (output-record-dirty r) :updating)
+         (setf (rectangle-edges* (old-bounds r))
+               (rectangle-edges* sub-record))))
+   record
+   nil))
+
+(defun compute-new-output-records/drop-stalled (record stream)
+  (declare (ignore stream))
+  (map-over-updating-output
+   #'(lambda (r)
+       (when (eq (output-record-dirty r) :updating)
+         (delete-from-map (parent-cache r)
+                          (output-record-unique-id r)
+                          (output-record-id-test r))))
+   record
+   t))
+
+(defun compute-new-output-records/update-parent (record stream)
   ;; Don't add this record repeatedly to a parent updating-output-record.
   (let ((old-parent (output-record-parent record))
         (new-parent (stream-current-output-record stream)))
@@ -122,10 +129,18 @@
       ;; We don't call DELETE-OUTPUT-RECORD to avoid its :AFTER method that
       ;; removes RECORD from its PARENT-CACHE.  -- jd 2024-11-20
       (setf (output-record-parent record) nil)
-      (add-output-record record new-parent)))
-  (with-stream-draw-record (stream record)
-    (with-new-output-record (stream)
-      (funcall displayer stream)))
+      (add-output-record record new-parent))))
+
+(defun compute-new-output-records/invoke-displayer (record stream)
+  "Like compute-new-output-records with an explicit displayer function."
+  (check-type record standard-updating-output-record)
+  (stream-add-dirty-region stream record)
+  (clear-output-record record)
+  (let ((cursor (stream-text-cursor stream)))
+    (tracking-cursor (stream cursor record)
+      (with-stream-draw-record (stream record)
+        (with-new-output-record (stream)
+          (funcall (output-record-displayer record) stream)))))
   (setf (output-record-dirty record) :updated))
 
 (defconstant +fixnum-bits+ (integer-length most-positive-fixnum))
@@ -248,8 +263,7 @@ in an equalp hash table")
   (setf parent-cache (or parent-cache *current-updating-output* stream))
   (when (eq unique-id *no-unique-id*)
     (setq unique-id (incf (id-counter parent-cache))))
-  (let ((record (get-from-map parent-cache unique-id id-test))
-        (cursor (stream-text-cursor stream)))
+  (let ((record (get-from-map parent-cache unique-id id-test)))
     (cond ((null record)
            (with-new-output-record
                (stream record-type *current-updating-output*
@@ -263,25 +277,18 @@ in an equalp hash table")
                        :stream stream
                        :parent-updating-output *current-updating-output*)
              (setq record *current-updating-output*)
-             (tracking-cursor (stream cursor record)
-               (with-stream-draw-record (stream record)
-                 (with-new-output-record (stream)
-                   (funcall continuation stream))))
+             (compute-new-output-records/invoke-displayer record stream)
              (add-to-map parent-cache record  unique-id id-test all-new)))
           (all-new
-           (tracking-cursor (stream cursor record)
-             (with-stream-draw-record (stream record)
-               (with-new-output-record (stream)
-                 (clear-output-record record)
-                 (funcall continuation stream)))))
+           (compute-new-output-records/invoke-displayer record stream))
           ((not (funcall cache-test cache-value
                          (output-record-cache-value record)))
            (let ((*current-updating-output* record))
-             (tracking-cursor (stream cursor record)
-               (compute-new-output-records-1 record stream continuation))
-             (setf (slot-value record 'cache-value) cache-value)
-             (setf (parent-cache record) parent-cache)
-             (setf (output-record-displayer record) continuation)))
+             (setf (output-record-displayer record) continuation)
+             (compute-new-output-records/update-parent record stream)
+             (compute-new-output-records/invoke-displayer record stream)
+             (setf (output-record-cache-value record) cache-value)
+             (setf (parent-cache record) parent-cache)))
           ;; It doesn't need to be updated, but it does go into the parent's
           ;; sequence of records.
           ((output-record-fixed-position record)
@@ -359,10 +366,7 @@ in an equalp hash table")
          (output-record-parent record) record :change
          nil (old-bounds record) stream
          :difference-set difference-set
-         :check-overlapping check-overlapping))
-      (delete-stale-updating-output record)
-      (setf (output-record-end-cursor-position record)
-            (cursor-position stream-cursor))))
+         :check-overlapping check-overlapping))))
   (force-output stream))
 
 (defun redisplay-output-record* (unique-id stream)
@@ -382,16 +386,6 @@ in an equalp hash table")
   (declare (ignore record))
   (unless (stream-redisplaying-p sheet)
     (call-next-method)))
-
-(defun delete-stale-updating-output (record)
-  (map-over-updating-output
-   #'(lambda (r)
-       (when (eq (output-record-dirty r) :updating)
-         (delete-from-map (parent-cache r)
-                          (output-record-unique-id r)
-                          (output-record-id-test r))))
-   record
-   t))
 
 ;;; Support for explicitly changing output records.
 ;;; Example where the child of a :CLEAN output record may be moved:
@@ -478,3 +472,49 @@ in an equalp hash table")
       (loop for (nil bbox) in move-overlapping
             do (add-region bbox)))
     (dispatch-repaint stream regions)))
+
+
+;;; Notification protocol for the record change propagation. The function
+;;; NOTE-OUTPUT-RECORD-CHILD-CHANGED propagates changes upwards.
+
+(defmethod propagate-output-record-changes-p
+    (record child mode old-position old-bounding-rectangle)
+  (declare (ignore mode old-position))
+  (and record
+       (or (null old-bounding-rectangle)
+           (not (region-equal child old-bounding-rectangle)))))
+
+(defmethod propagate-output-record-changes
+    (record child mode &optional old-position old-bounding-rectangle
+                                 difference-set check-overlapping)
+  (declare (ignore old-position))
+  (ecase mode
+    (:none
+     nil)
+    (:add
+     (recompute-extent-for-new-child record child))
+    (:delete
+     (with-bounding-rectangle* (x1 y1 x2 y2) child
+       (recompute-extent-for-changed-child record child x1 y1 x2 y2)))
+    ((:change :move :clear)
+     (with-bounding-rectangle* (x1 y1 x2 y2) old-bounding-rectangle
+       (recompute-extent-for-changed-child record child x1 y1 x2 y2))))
+  (values difference-set check-overlapping))
+
+(defmethod note-output-record-child-changed
+    (record child mode old-position old-bounding-rectangle stream
+     &key difference-set check-overlapping)
+  (if (propagate-output-record-changes-p
+       record child mode old-position old-bounding-rectangle)
+      (let ((old-bbox (copy-bounding-rectangle record)))
+        (multiple-value-bind (difference-set check-overlapping)
+            (with-stream-history-locked (stream :propagate)
+              (propagate-output-record-changes
+               record child mode old-position old-bounding-rectangle
+               difference-set check-overlapping))
+          (note-output-record-child-changed
+           (output-record-parent record) record :change nil old-bbox stream
+           :difference-set difference-set
+           :check-overlapping check-overlapping)))
+      (destructuring-bind (erases moves draws erases* moves*) difference-set
+        (incremental-redisplay stream nil erases moves draws erases* moves*))))

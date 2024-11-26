@@ -1918,7 +1918,7 @@ the associated sheet can be determined."
     :initarg :id-test
     :initform #'eql)
    (cache-value
-    :reader output-record-cache-value
+    :accessor output-record-cache-value
     :initarg :cache-value)
    (cache-test
     :reader output-record-cache-test
@@ -1967,12 +1967,31 @@ the associated sheet can be determined."
             (*print-level* 3))
         (format stream " ~S" (output-record-unique-id obj))))))
 
+;;; Function for getting the only child of the updating output record.
 (defgeneric sub-record (record)
   (:method ((record standard-updating-output-record))
     (let ((children (output-record-children record)))
       (if (zerop (length children))
           nil
           (aref children 0)))))
+
+;;; Function for visiting updating-output records in a tree.
+(defgeneric map-over-updating-output (function root use-old-records)
+  (:method (function (record standard-updating-output-record) use-old-records)
+    (funcall function record)
+    (let ((children (cond (use-old-records
+                           (when (slot-boundp record 'old-children)
+                             (old-children record)))
+                          (t (sub-record record)))))
+      (when children
+        (map-over-updating-output function children use-old-records))))
+  (:method (function (record compound-output-record) use-old-records)
+    (flet ((mapper (r) (map-over-updating-output function r use-old-records)))
+      (declare (dynamic-extent #'mapper))
+      (map-over-output-records #'mapper record)))
+  (:method (function record use-old-records)
+    (declare (ignore function record use-old-records))
+    nil))
 
 ;;; Encode an important invariant that updating output record has at most one
 ;;; child.
@@ -2002,71 +2021,6 @@ the associated sheet can be determined."
     (map-over-output-records-overlapping-region
      #'replay-output-record record region x-offset y-offset
      stream region x-offset y-offset)))
-
-
-;;; Helper functions
-
-;;; Function for visiting updating-output records in a tree.
-(defgeneric map-over-updating-output (function root use-old-records)
-  (:method (function (record standard-updating-output-record) use-old-records)
-    (funcall function record)
-    (let ((children (cond (use-old-records
-                           (when (slot-boundp record 'old-children)
-                             (old-children record)))
-                          (t (sub-record record)))))
-      (when children
-        (map-over-updating-output function children use-old-records))))
-  (:method (function (record compound-output-record) use-old-records)
-    (flet ((mapper (r) (map-over-updating-output function r use-old-records)))
-      (declare (dynamic-extent #'mapper))
-      (map-over-output-records #'mapper record)))
-  (:method (function record use-old-records)
-    (declare (ignore function record use-old-records))
-    nil))
-
-;;; Notification protocol for the record change propagation. The function
-;;; NOTE-OUTPUT-RECORD-CHILD-CHANGED propagates changes upwards.
-
-(defmethod propagate-output-record-changes-p
-    (record child mode old-position old-bounding-rectangle)
-  (declare (ignore mode old-position))
-  (and record
-       (or (null old-bounding-rectangle)
-           (not (region-equal child old-bounding-rectangle)))))
-
-(defmethod propagate-output-record-changes
-    (record child mode &optional old-position old-bounding-rectangle
-                                 difference-set check-overlapping)
-  (declare (ignore old-position))
-  (ecase mode
-    (:none
-     nil)
-    (:add
-     (recompute-extent-for-new-child record child))
-    (:delete
-     (with-bounding-rectangle* (x1 y1 x2 y2) child
-       (recompute-extent-for-changed-child record child x1 y1 x2 y2)))
-    ((:change :move :clear)
-     (with-bounding-rectangle* (x1 y1 x2 y2) old-bounding-rectangle
-       (recompute-extent-for-changed-child record child x1 y1 x2 y2))))
-  (values difference-set check-overlapping))
-
-(defmethod note-output-record-child-changed
-    (record child mode old-position old-bounding-rectangle stream
-     &key difference-set check-overlapping)
-  (if (propagate-output-record-changes-p
-       record child mode old-position old-bounding-rectangle)
-      (let ((old-bbox (copy-bounding-rectangle record)))
-        (multiple-value-bind (difference-set check-overlapping)
-            (propagate-output-record-changes
-             record child mode old-position old-bounding-rectangle
-             difference-set check-overlapping)
-          (note-output-record-child-changed
-           (output-record-parent record) record :change nil old-bbox stream
-           :difference-set difference-set
-           :check-overlapping check-overlapping)))
-      (destructuring-bind (erases moves draws erases* moves*) difference-set
-        (incremental-redisplay stream nil erases moves draws erases* moves*))))
 
 
 ;;; 16.3.4. Top-Level Output Records
