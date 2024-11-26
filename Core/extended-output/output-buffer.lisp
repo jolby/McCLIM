@@ -24,9 +24,7 @@
     :bottom (:relative 0)))
 
 (defclass standard-page-layout ()
-  ((text-cursor :accessor stream-text-cursor)
-   (text-buffer :accessor stream-text-buffer)
-   ;; Margins are used to compute the page region.
+  (;; Margins are used to compute the page region.
    (margins :initarg :margins :reader stream-text-margins :type margin-spec)
    (last-viewport-region :initform +nowhere+ :accessor last-viewport-region)
    ;; The page is characterized its region, directions and overflow policy.
@@ -41,13 +39,6 @@
                      :page-direction :top-to-bottom
                      :end-of-line-action :wrap*
                      :end-of-page-action :scroll))
-
-(defmethod initialize-instance :after ((self standard-page-layout) &rest args)
-  (declare (ignore args))
-  (let ((buffer nil) ;; not yet
-        (cursor (make-instance 'standard-text-cursor :sheet self)))
-    (setf (stream-text-buffer self) buffer)
-    (setf (stream-text-cursor self) cursor)))
 
 (defmethod shared-initialize :after ((instance standard-page-layout)
                                      slot-names &key text-margins text-margin)

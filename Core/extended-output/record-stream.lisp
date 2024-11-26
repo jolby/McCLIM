@@ -171,16 +171,25 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
     :dynamic :tls
     :initform t
     :accessor context-draw-p)
+   (draw-output-record
+    :dynamic :tls
+    :initarg :draw-record
+    :initform nil
+    :accessor context-draw-output-record)
    (text-output-record
     :dynamic :tls
     :initarg :text-record
     :initform nil
     :accessor context-text-output-record)
-   (draw-output-record
-    :dynamic :tls
-    :initarg :draw-record
-    :initform nil
-    :accessor context-draw-output-record))
+   (text-cursor
+    :dynamic t                          ; global value is shared
+    :initarg :text-cursor
+    :accessor context-text-cursor)
+   #+ (or)                              ; unused
+   (text-buffer
+    :dynamic t                          ; global value is shared
+    :initarg :text-buffer
+    :accessor context-text-buffer))
   (:metaclass class-with-dynamic-slots))
 
 ;;; We don't use ALLOCATE-MEDIUM, because we are not interested in the medium
@@ -224,17 +233,43 @@ add output recording facilities. It is not instantiable."))
                   (setf (,context-op (stream-record-context stream)) value)))))
   (def-accessor stream-recording-p context-save-p)
   (def-accessor stream-drawing-p context-draw-p)
+  (def-accessor stream-current-output-record context-draw-output-record)
   (def-accessor stream-current-text-output-record context-text-output-record)
-  (def-accessor stream-current-output-record context-draw-output-record))
+  (def-accessor stream-text-cursor context-text-cursor))
 
 (defmethod initialize-instance :after
     ((stream standard-output-recording-stream) &rest args)
   (declare (ignore args))
   (let* ((history (make-instance 'standard-tree-output-history :stream stream))
+         (tcursor (make-instance 'standard-text-cursor :sheet stream))
          (context (make-instance 'tls-record-context :stream stream
-                                                     :draw-record history)))
+                                                     :draw-record history
+                                                     :text-cursor tcursor)))
     (setf (slot-value stream 'record-context) context
           (slot-value stream 'output-history) history)))
+
+(defmacro with-stream-context (stream-and-options bindings &body body)
+  (let* ((context (gensym))
+         (binding (loop for (slot-name slot-value) in bindings
+                        collect `((,context ',slot-name) ,slot-value))))
+    (destructuring-bind (stream) (ensure-list stream-and-options)
+      `(let ((,context (stream-record-context ,stream)))
+         (slot-dlet ,binding ,@body)))))
+
+(defmacro with-stream-draw-record ((stream record) &body body)
+  `(with-stream-context ,stream ((draw-output-record ,record))
+     ,@body))
+
+(defmacro with-stream-text-record ((stream record) &body body)
+  `(with-stream-context ,stream ((text-output-record ,record))
+     ,@body))
+
+(defmacro with-stream-page-layout ((stream &key (cursor nil cursor-supplied-p))
+                                   &body body)
+  (unless cursor-supplied-p
+    (setf cursor `(make-instance 'standard-text-cursor :sheet ,stream)))
+  `(with-stream-context ,stream ((text-cursor ,cursor))
+     ,@body))
 
 ;;; FIXME make this macro a base for CHANGING-SPACE-REQUIREMENTS (w/o frames)
 ;;; and make it also collect SCROLL-EXTENT requests.
@@ -293,10 +328,10 @@ add output recording facilities. It is not instantiable."))
 
 (defmethod invoke-with-output-recording-options
     ((stream standard-output-recording-stream) continuation save draw)
-  (let ((context (stream-record-context stream)))
-    (slot-dlet (((context 'draw-p) draw)
-                ((context 'save-p) save))
-      (funcall continuation stream))))
+  (with-stream-context stream
+      ((draw-p draw)
+       (save-p save))
+    (funcall continuation stream)))
 
 
 (defmethod stream-replay ((stream standard-output-recording-stream)
@@ -564,11 +599,11 @@ add output recording facilities. It is not instantiable."))
     ((stream output-recording-stream) continuation record-type
      &rest initargs &key parent)
   (with-keywords-removed (initargs (:parent))
-    (let ((context (stream-record-context stream))
-          (new-record (apply #'make-instance record-type initargs)))
+    (let ((new-record (apply #'make-instance record-type initargs)))
       (with-output-recording-options (stream :record t)
         (stream-close-text-output-record stream)
-        (slot-dlet (((context 'draw-output-record) new-record))
+        (with-stream-context stream
+            ((draw-output-record new-record))
           (funcall continuation stream new-record)
           (stream-close-text-output-record stream))
         (if parent
@@ -579,11 +614,11 @@ add output recording facilities. It is not instantiable."))
 (defmethod invoke-with-output-to-output-record
     ((stream output-recording-stream) continuation record-type
      &rest initargs)
-  (let ((context (stream-record-context stream))
-        (new-record (apply #'make-instance record-type initargs)))
+  (let ((new-record (apply #'make-instance record-type initargs)))
     (with-output-recording-options (stream :record t :draw nil)
-      (slot-dlet (((context 'draw-output-record) new-record)
-                  ((context 'text-output-record) nil))
+      (with-stream-context stream
+          ((draw-output-record new-record)
+           (text-output-record nil))
         (with-pristine-viewport (stream)
           (funcall continuation stream new-record))))
     new-record))
