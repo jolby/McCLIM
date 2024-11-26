@@ -105,8 +105,7 @@
     ;; Why is this binding here? We need the "environment" in this call that
     ;; computes the new records of an outer updating output record to resemble
     ;; that when a record's contents are computed in invoke-updating-output.
-    (letf (((stream-current-output-record stream)
-            (output-record-parent record)))
+    (with-stream-draw-record (stream (output-record-parent record))
       (compute-new-output-records-1 record
                                     stream
                                     (output-record-displayer record)))))
@@ -124,7 +123,7 @@
       ;; removes RECORD from its PARENT-CACHE.  -- jd 2024-11-20
       (setf (output-record-parent record) nil)
       (add-output-record record new-parent)))
-  (letf (((stream-current-output-record stream) record))
+  (with-stream-draw-record (stream record)
     (with-new-output-record (stream)
       (funcall displayer stream)))
   (setf (output-record-dirty record) :updated))
@@ -265,13 +264,13 @@ in an equalp hash table")
                        :parent-updating-output *current-updating-output*)
              (setq record *current-updating-output*)
              (tracking-cursor (stream cursor record)
-               (letf (((stream-current-output-record stream) record))
+               (with-stream-draw-record (stream record)
                  (with-new-output-record (stream)
                    (funcall continuation stream))))
              (add-to-map parent-cache record  unique-id id-test all-new)))
           (all-new
            (tracking-cursor (stream cursor record)
-             (letf (((stream-current-output-record stream) record))
+             (with-stream-draw-record (stream record)
                (with-new-output-record (stream)
                  (clear-output-record record)
                  (funcall continuation stream)))))
