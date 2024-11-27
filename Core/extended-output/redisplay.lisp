@@ -278,7 +278,7 @@ in an equalp hash table")
                        :parent-updating-output *current-updating-output*)
              (setq record *current-updating-output*)
              (compute-new-output-records/invoke-displayer record stream)
-             (add-to-map parent-cache record  unique-id id-test all-new)))
+             (add-to-map parent-cache record  unique-id id-test)))
           (all-new
            (compute-new-output-records/invoke-displayer record stream))
           ((not (funcall cache-test cache-value

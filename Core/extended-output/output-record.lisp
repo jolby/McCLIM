@@ -1868,29 +1868,24 @@ the associated sheet can be determined."
          collect (cons key record) into alist
          finally (setf (id-map map) alist)))))
 
-(defun add-to-map (map record value test replace)
+(defun add-to-map (map record value test)
   (if (eq (tester-function map) 'none)
       (setf (tester-function map) test)
       (ensure-test map test))
   (let ((val-map (id-map map)))
     (if (hash-table-p val-map)
         (multiple-value-bind (existing-value in-table)
-            (if replace
-                (gethash value val-map)
-                (values nil nil))
+            (gethash value val-map)
           (declare (ignore existing-value))
           (setf (gethash value val-map) record)
           (unless in-table
             (incf (element-count map))))
-        (let ((val-cons (if replace
-                            (assoc value val-map :test test)
-                            nil)))
-          (if val-cons
-              (setf (cdr val-cons) record)
-              (progn
-                (setf (id-map map) (acons value record val-map))
-                (incf (element-count map))
-                (maybe-convert-to-hash map)))))))
+        (if-let ((val-cons (assoc value val-map :test test)))
+          (setf (cdr val-cons) record)
+          (progn
+            (setf (id-map map) (acons value record val-map))
+            (incf (element-count map))
+            (maybe-convert-to-hash map))))))
 
 (defun delete-from-map (map value test)
   (ensure-test map test)
