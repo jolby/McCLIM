@@ -102,9 +102,9 @@
   (declare (ignore stream))
   (map-over-updating-output
    #'(lambda (r)
+       (setf (output-record-dirty r) :updating)
        (when-let ((sub-record (sub-record r)))
          (setf (old-children r) sub-record)
-         (setf (output-record-dirty r) :updating)
          (setf (rectangle-edges* (old-bounds r))
                (rectangle-edges* sub-record))))
    record
@@ -126,9 +126,7 @@
   (let ((old-parent (output-record-parent record))
         (new-parent (stream-current-output-record stream)))
     (unless (eq old-parent new-parent)
-      ;; We don't call DELETE-OUTPUT-RECORD to avoid its :AFTER method that
-      ;; removes RECORD from its PARENT-CACHE.  -- jd 2024-11-20
-      (setf (output-record-parent record) nil)
+      (delete-output-record record old-parent)
       (add-output-record record new-parent))))
 
 (defun compute-new-output-records/invoke-displayer (record stream)
@@ -285,18 +283,17 @@ in an equalp hash table")
                          (output-record-cache-value record)))
            (let ((*current-updating-output* record))
              (setf (output-record-displayer record) continuation)
-             (compute-new-output-records/update-parent record stream)
-             (compute-new-output-records/invoke-displayer record stream)
+             (setf (parent-cache record) parent-cache)
              (setf (output-record-cache-value record) cache-value)
-             (setf (parent-cache record) parent-cache)))
+             (compute-new-output-records/update-parent record stream)
+             (compute-new-output-records/invoke-displayer record stream)))
           ;; It doesn't need to be updated, but it does go into the parent's
           ;; sequence of records.
           ((output-record-fixed-position record)
-           (setf (output-record-parent record) nil)
-           (setf (output-record-dirty record) :clean)
-           (add-output-record record (stream-current-output-record stream))
+           (setf (output-record-displayer record) continuation)
            (setf (parent-cache record) parent-cache)
-           (setf (output-record-displayer record) continuation))
+           (setf (output-record-dirty record) :clean)
+           (compute-new-output-records/update-parent record stream))
           ;; It doesn't need to be updated, but it does go into the parent's
           ;; sequence of records. The record also needs to be moved.
           (t
@@ -305,14 +302,13 @@ in an equalp hash table")
             (multiple-value-bind (sx sy) (output-record-start-cursor-position record))
             (let ((dx (- cx sx))
                   (dy (- cy sy)))
-              (move-output-record record dx dy)
-              (setf (output-record-parent record) nil)
-              (setf (output-record-dirty record) (if (= dx dy 0) :clean :moved))
-              (add-output-record record (stream-current-output-record stream))
-              (setf (stream-cursor-position stream)
-                    (output-record-end-cursor-position record))
+              (setf (output-record-displayer record) continuation)
               (setf (parent-cache record) parent-cache)
-              (setf (output-record-displayer record) continuation)))))
+              (setf (output-record-dirty record) (if (= dx dy 0) :clean :moved))
+              (compute-new-output-records/update-parent record stream)
+              (move-output-record record dx dy)
+              (setf (stream-cursor-position stream)
+                    (output-record-end-cursor-position record))))))
     record))
 
 ;;; The Franz user guide says that updating-output does &allow-other-keys, and
