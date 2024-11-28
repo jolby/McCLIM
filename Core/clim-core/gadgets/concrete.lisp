@@ -1557,7 +1557,7 @@ if INVOKE-CALLBACK is given."))
     (multiple-value-bind (ox oy) (output-record-position record)
       (if (or (/= ox gx) (/= oy gy))
           (move-sheet (gadget record) ox oy)
-          (dispatch-repaint (gadget record) region)))))
+          (repaint-sheet (gadget record) region)))))
 
 (defun setup-gadget-record (sheet record)
   (let* ((child (gadget record))
