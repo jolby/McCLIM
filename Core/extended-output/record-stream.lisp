@@ -598,6 +598,7 @@ add output recording facilities. It is not instantiable."))
 (defmethod invoke-with-new-output-record
     ((stream output-recording-stream) continuation record-type
      &rest initargs &key parent)
+  (orf record-type 'standard-sequence-output-record)
   (with-keywords-removed (initargs (:parent))
     (let ((new-record (apply #'make-instance record-type initargs)))
       (with-output-recording-options (stream :record t)
@@ -613,15 +614,19 @@ add output recording facilities. It is not instantiable."))
 
 (defmethod invoke-with-output-to-output-record
     ((stream output-recording-stream) continuation record-type
-     &rest initargs)
-  (let ((new-record (apply #'make-instance record-type initargs)))
-    (with-output-recording-options (stream :record t :draw nil)
-      (with-stream-context stream
+     &rest initargs &key parent)
+  (orf record-type 'standard-sequence-output-record)
+  (with-keywords-removed (initargs (:parent))
+    (let ((new-record (apply #'make-instance record-type initargs)))
+      (with-output-recording-options (stream :record t :draw nil)
+        (with-stream-context stream
           ((draw-output-record new-record)
            (text-output-record nil))
-        (with-pristine-viewport (stream)
-          (funcall continuation stream new-record))))
-    new-record))
+          (with-pristine-viewport (stream)
+            (funcall continuation stream new-record)))
+        (when parent
+          (add-output-record new-record parent)))
+      new-record)))
 
 (defmethod invoke-with-output-to-pixmap
     ((sheet output-recording-stream) cont &key width height)
