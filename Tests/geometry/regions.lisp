@@ -382,6 +382,34 @@
     (is-false (region-contains-region-p e2 e1))
     (is-true (typep (region-intersection e1 e2) 'standard-region-intersection))))
 
+(test regions.ellipse.regressions.issue-1411
+  (flet ((make-test-ellipse ()
+           (make-ellipse (make-point 400 400) 500 0 0 500))
+         (make-test-polygon-1 ()
+           (make-polygon
+            (list (make-point 726 -492)
+                  (make-point 726 -493)
+                  (make-point 727 -493)
+                  (make-point 728 -492))))
+         (make-test-polygon-2 ()
+           (make-polygon
+            (list (make-point 234 0)
+                  (make-point 726 -493)
+                  (make-point 727 -493)
+                  (make-point 900 0)))))
+    (let ((complex-region-1 (region-intersection
+                             (make-test-ellipse)
+                             (region-union
+                              (region-intersection (make-test-polygon-1)
+                                                   (make-test-ellipse))
+                              (region-intersection (make-test-polygon-2)
+                                                   (make-test-ellipse)))))
+          (complex-region-2 (region-intersection
+                             (make-test-ellipse)
+                             (region-union (make-test-polygon-1)
+                                           (make-test-polygon-2)))))
+      (finishes (region-intersection complex-region-1 complex-region-2)))))
+
 (test regions.elliptical-arc
   (is (subtypep 'elliptical-arc 'path))
   (is (subtypep 'standard-elliptical-arc 'elliptical-arc))
@@ -409,5 +437,3 @@
     (is (= (coordinate ea) (coordinate (ellipse-end-angle ea1))))
     (is-true (null (ellipse-start-angle ea3)))
     (is-true (null (ellipse-end-angle ea3)))))
-
-
