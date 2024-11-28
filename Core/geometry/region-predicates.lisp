@@ -107,18 +107,17 @@
 (defmethod region-contains-region-p ((a standard-ellipse) (b standard-ellipse))
   (flet ((ellipse-contains-end-segments-p (e1 e2)
            (multiple-value-bind (sx sy)
-               (%ellipse-angle->position e2 (or (ellipse-start-angle e2)
-                                                0.0))
+               (%ellipse-angle->position e2 (or (ellipse-start-angle e2) 0.0))
              (multiple-value-bind (ex ey)
-                 (%ellipse-angle->position e2 (or (ellipse-end-angle e2)
-                                                  (* 2 pi)))
+                 (%ellipse-angle->position e2
+                                           (or (ellipse-end-angle e2) (* 2 pi)))
                (and (region-contains-position-p e1 sx sy)
                     (region-contains-position-p e1 ex ey))))))
     (multiple-value-bind (bcx bcy) (ellipse-center-point* b)
       (and (region-contains-position-p a bcx bcy)
-           (let ((ellipse-containment (intersection-ellipse/ellipse a b)))
+           (let ((ellipse-containment (containment-ellipse/ellipse a b)))
              (or (eq :coincident ellipse-containment)
-                 (and (null ellipse-containment)
+                 (and ellipse-containment
                       (ellipse-contains-end-segments-p a b))))))))
 
 ;;; Ellipse is a convex object. That Implies that if each of the rectangle

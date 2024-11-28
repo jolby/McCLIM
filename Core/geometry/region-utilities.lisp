@@ -1177,6 +1177,31 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
 ;;; my notes, to present the derivation for the solution of the
 ;;; conic section problem.
 
+(defun containment-ellipse/ellipse (e1 e2)
+  ;; We reduce one of the two ellipses to the unit circle.
+  (let* ((e1-tr (polar->screen e1))
+         (a (invert-transformation e1-tr)))
+    (containment-ellipse/unit-circle (transform-region a e2))))
+
+(defun containment-ellipse/unit-circle (ell)
+  (multiple-value-bind (a b c d e f) (ellipse-coefficients ell)
+    (flet ((ellipse-polynom ()
+             ;; It is rather funny that for two circles we always get a
+             ;; polynomial of degree two.
+             (canonize-polynom
+              (vector (+ (* (- b a) (- b a)) (* c c))
+                      (+ (* 2 b e) (* -2 a e) (* 2 c d))
+                      (+ (* e e) (* 2 (- b a) (+ a f)) (* -1 c c) (* d d))
+                      (+ (* 2 e a) (* 2 e f) (* -2 c d))
+                      (+ (* (+ a f) (+ a f)) (* -1 d d))))))
+      (let ((pn (ellipse-polynom)))
+        (when (= (length pn) 0)
+          (return-from containment-ellipse/unit-circle :coincident))
+        (dolist (y (newton-iteration pn 0d0) t)
+          (when (realp (sqrt (- 1 (* y y))))
+            ;; INV there are intersection points so ell is not a subset.
+            (return-from containment-ellipse/unit-circle nil)))))))
+
 (defun intersection-ellipse/ellipse (e1 e2)
   ;; We reduce one of the two ellipses to the unit circle.
   (let* ((e1-tr (polar->screen e1))
