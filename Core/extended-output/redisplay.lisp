@@ -262,6 +262,10 @@ in an equalp hash table")
   (when (eq unique-id *no-unique-id*)
     (setq unique-id (incf (id-counter parent-cache))))
   (let ((record (get-from-map parent-cache unique-id id-test)))
+    ;; INV since there is a sub-record the start position is bound.
+    (when (and fixed-position record (sub-record record))
+      (setf (stream-cursor-position stream)
+            (output-record-start-cursor-position record)))
     (cond ((null record)
            (with-new-output-record
                (stream record-type *current-updating-output*
