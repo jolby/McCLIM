@@ -79,9 +79,13 @@
 ;;;
 
 ;;; "generic" version
-(defmethod region-contains-region-p ((a bounding-rectangle) (b bounding-rectangle))
+(defmethod region-contains-region-p :around
+    ((a bounding-rectangle) (b bounding-rectangle))
   (or (eq a b)
-      (region-equal +nowhere+ (region-difference b a))))
+      (call-next-method)))
+
+(defmethod region-contains-region-p ((a bounding-rectangle) (b bounding-rectangle))
+  (region-equal +nowhere+ (region-difference b a)))
 
 (defmethod region-contains-region-p ((a standard-rectangle) (b bounding-rectangle))
   (with-standard-rectangle* (x1 y1 x2 y2) a
