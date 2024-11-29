@@ -79,9 +79,13 @@
 ;;;
 
 ;;; "generic" version
-(defmethod region-contains-region-p ((a bounding-rectangle) (b bounding-rectangle))
+(defmethod region-contains-region-p :around
+    ((a bounding-rectangle) (b bounding-rectangle))
   (or (eq a b)
-      (region-equal +nowhere+ (region-difference b a))))
+      (call-next-method)))
+
+(defmethod region-contains-region-p ((a bounding-rectangle) (b bounding-rectangle))
+  (region-equal +nowhere+ (region-difference b a)))
 
 (defmethod region-contains-region-p ((a standard-rectangle) (b bounding-rectangle))
   (with-standard-rectangle* (x1 y1 x2 y2) a
@@ -101,15 +105,20 @@
                                 (region-complement a))))
 
 (defmethod region-contains-region-p ((a standard-ellipse) (b standard-ellipse))
-  (multiple-value-bind (bcx bcy) (ellipse-center-point* b)
-    (and (region-contains-position-p a bcx bcy)
-         (null (intersection-ellipse/ellipse a b))
-         (or (null (ellipse-start-angle a))
-             (multiple-value-bind (sx sy) (%ellipse-angle->position a (ellipse-start-angle a))
-               (multiple-value-bind (ex ey) (%ellipse-angle->position a (ellipse-end-angle a))
-                 (multiple-value-bind (cx cy) (ellipse-center-point* a)
-                   (and (null (region-intersection b (make-line* sx sy cx cy)))
-                        (null (region-intersection b (make-line* ex ey cx cy)))))))))))
+  (flet ((ellipse-contains-end-segments-p (e1 e2)
+           (multiple-value-bind (sx sy)
+               (%ellipse-angle->position e2 (or (ellipse-start-angle e2) 0.0))
+             (multiple-value-bind (ex ey)
+                 (%ellipse-angle->position e2
+                                           (or (ellipse-end-angle e2) (* 2 pi)))
+               (and (region-contains-position-p e1 sx sy)
+                    (region-contains-position-p e1 ex ey))))))
+    (multiple-value-bind (bcx bcy) (ellipse-center-point* b)
+      (and (region-contains-position-p a bcx bcy)
+           (let ((ellipse-containment (containment-ellipse/ellipse a b)))
+             (or (eq :coincident ellipse-containment)
+                 (and ellipse-containment
+                      (ellipse-contains-end-segments-p a b))))))))
 
 ;;; Ellipse is a convex object. That Implies that if each of the rectangle
 ;;; vertexes lies inside it, then whole rectangle fits as well. We take a
