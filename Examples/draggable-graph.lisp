@@ -69,7 +69,7 @@
      (offset-x 'real :default 0)
      (offset-y 'real :default 0))
   (with-application-frame (frame)
-    (let* ((stream (find-pane-named frame 'app))
+    (let* ((stream (get-frame-pane frame 'app))
            (node-record (find-graph-node record))
            (edge-records (node-edges node-record))
            (graph-record (output-record-parent node-record))
