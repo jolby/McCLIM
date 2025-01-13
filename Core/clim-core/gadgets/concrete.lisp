@@ -398,11 +398,15 @@
 
 (defmethod* (setf scroll-bar-values)
     (min-value max-value thumb-size value (scroll-bar scroll-bar-pane))
-  (setf (slot-value scroll-bar 'min-value) min-value
-        (slot-value scroll-bar 'max-value) max-value
-        (slot-value scroll-bar 'thumb-size) thumb-size
-        (slot-value scroll-bar 'value) value)
-  (scroll-bar/update-display scroll-bar))
+  (when (or (/= (slot-value scroll-bar 'min-value) min-value)
+            (/= (slot-value scroll-bar 'max-value) max-value)
+            (/= (slot-value scroll-bar 'thumb-size) thumb-size)
+            (/= (slot-value scroll-bar 'value) value))
+    (setf (slot-value scroll-bar 'min-value) min-value
+          (slot-value scroll-bar 'max-value) max-value
+          (slot-value scroll-bar 'thumb-size) thumb-size
+          (slot-value scroll-bar 'value) value)
+    (scroll-bar/update-display scroll-bar)))
 
 ;;;; event handler
 
