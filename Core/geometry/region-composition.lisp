@@ -172,25 +172,25 @@
   (let (p1x p1y p2x p2y)
     (multiple-value-setq (p1x p1y) (line-start-point* line-var))
     (multiple-value-setq (p2x p2y) (line-end-point* line-var))
-    (let ((region
-            (if (and (region-contains-position-p ellipse-var p1x p1y)
-                     (region-contains-position-p ellipse-var p2x p2y))
-                line-var
-                (multiple-value-bind (x1 y1 x2 y2)
-                    (cond ((= p1x p2x)
-                           (intersection-vline/ellipse ellipse-var p1x))
-                          ((= p1y p2y)
-                           (intersection-hline/ellipse ellipse-var p1y))
-                          (t
-                           (intersection-line/ellipse ellipse-var p1x p1y p2x p2y)))
-                  (if (some #'complexp (list x1 y1 x2 y2))
-                      +nowhere+
-                      (make-line* x1 y1 x2 y2)))))
-          (start-angle (ellipse-start-angle ellipse-var))
-          (end-angle (ellipse-end-angle ellipse-var)))
-      (when (or (null start-angle) (region-equal region +nowhere+))
-        (return-from region-intersection region))
-      (multiple-value-bind (cx cy) (ellipse-center-point* ellipse-var)
+    (multiple-value-bind (cx cy) (ellipse-center-point* ellipse-var)
+      (let ((region
+              (if (and (region-contains-position-p ellipse-var p1x p1y)
+                       (region-contains-position-p ellipse-var p2x p2y))
+                  line-var
+                  (multiple-value-bind (x1 y1 x2 y2)
+                      (cond ((= (- p1x cx) (- p2x cx))
+                             (intersection-vline/ellipse ellipse-var p1x))
+                            ((= (- p1y cy) (- p2y cy))
+                             (intersection-hline/ellipse ellipse-var p1y))
+                            (t
+                             (intersection-line/ellipse ellipse-var p1x p1y p2x p2y)))
+                    (if (some #'complexp (list x1 y1 x2 y2))
+                        +nowhere+
+                        (make-line* x1 y1 x2 y2)))))
+            (start-angle (ellipse-start-angle ellipse-var))
+            (end-angle (ellipse-end-angle ellipse-var)))
+        (when (or (null start-angle) (region-equal region +nowhere+))
+          (return-from region-intersection region))
         (multiple-value-bind (sx sy)
             (%ellipse-angle->position ellipse-var start-angle)
           (multiple-value-bind (ex ey)
