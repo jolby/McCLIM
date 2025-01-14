@@ -416,6 +416,16 @@
                                            (make-test-polygon-2)))))
       (finishes (region-intersection complex-region-1 complex-region-2)))))
 
+(test regions.ellipse.regressions.almost-point
+  ;; this line is nearly a point... good test here?
+  (let ((ellipse (make-ellipse* 100.0 100.0 100.0 0 0 100.0))
+        (line (make-line* 7.773160856352559d0
+                          20.425342560312544d0
+                          7.77316085635256d0
+                          20.425342560312536d0)))
+    (finishes (region-intersection line ellipse))
+    (is-true (region-intersection line ellipse))))
+
 (test regions.elliptical-arc
   (is (subtypep 'elliptical-arc 'path))
   (is (subtypep 'standard-elliptical-arc 'elliptical-arc))
