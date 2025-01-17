@@ -426,6 +426,11 @@
     (finishes (region-intersection line ellipse))
     (is-true (region-intersection line ellipse))))
 
+(test regions.ellipse.regressions.nearly-coincident
+  (let ((e1 (make-ellipse* 910.78d0 -6.618558541806351d0 100.00000000000001d0 0 0 100.00000000000001d0))
+        (e2 (make-ellipse* 910.78d0 -6.618558541806323d0 100.00000000000001d0 0 0 100.00000000000001d0)))
+    (is-false (clim:region-contains-region-p e1 e2))))
+
 (test regions.elliptical-arc
   (is (subtypep 'elliptical-arc 'path))
   (is (subtypep 'standard-elliptical-arc 'elliptical-arc))
