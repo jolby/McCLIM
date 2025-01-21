@@ -348,7 +348,7 @@ according to the flags RECORD and DRAW."
                (progn
                  (with-new-output-record (self)
                    (funcall continuation))
-                 (seos-finish-output self))
+                 (finish-output self))
                (funcall continuation))))
     (call-next-method self #'cont buffered-p)))
 
