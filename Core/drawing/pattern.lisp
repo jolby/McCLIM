@@ -255,7 +255,7 @@ non-NIL returns INDEXED-PATTERN and design-inks for it."
   (funcall (or (gethash format *bitmap-file-readers*)
                (gethash :fallback *bitmap-file-readers*)
                (error 'unsupported-bitmap-format))
-           pathname))
+           (truename pathname)))
 
 (defun write-bitmap-file (image pathname &key (format :bitmap))
   "Write the image-pattern to file named by PATHNAME. FORMAT is a keyword symbol
