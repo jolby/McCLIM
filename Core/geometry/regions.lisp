@@ -250,10 +250,10 @@
        ;; mathematically imprecise, but not incorrect. -- 2022-01-13
        (unless (typep r '(or standard-region-complement everywhere-region))
          (multiple-value-bind (x1 y1 x2 y2) (bounding-rectangle* r)
-           (setf bx1 (max (or bx1 x1) x1)
-                 bx2 (min (or bx2 x2) x2)
-                 by1 (max (or by1 y1) y1)
-                 by2 (min (or by2 y2) y2)))))
+           (setf bx1 (min (or bx1 x1) x1)
+                 bx2 (max (or bx2 x2) x2)
+                 by1 (min (or by1 y1) y1)
+                 by2 (max (or by2 y2) y2)))))
      region)
     (values bx1 by1 bx2 by2)))
 
