@@ -46,6 +46,9 @@
     ()
   (frame-exit *application-frame*))
 
+(define-command (com-clear :command-table global-command-table :name "Clear")
+    ()
+  (window-clear *query-io*))
 
 ;;; Describe command.  I don't know if this should go in the global command
 ;;; table, but we don't exactly have a surplus of commands yet...
