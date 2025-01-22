@@ -301,7 +301,7 @@ Invokes a rescan operation on the \term{input editing stream} \arg{stream} if
 operation has taken place.  Resets the state of the ``rescan queued'' flag to
 \term{false}.
 
-If \arg{inhibit-activation} is \term{false}, the input line will not be
+If \arg{inhibit-activation} is \term{true}, the input line will not be
 activated even if there is an activation character in it.
 
 \Defgeneric {erase-input-buffer} {stream \optional (start-position \cl{0})}
