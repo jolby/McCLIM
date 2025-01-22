@@ -26,9 +26,6 @@ calling `with-input-editing'.
 
 Members of this class are mutable."))
 
-(defmethod interactive-stream-p ((stream standard-input-editing-stream))
-  t)
-
 (defmethod stream-accept ((stream standard-input-editing-stream) type
                           &rest args
                           &key (view (stream-default-view stream))

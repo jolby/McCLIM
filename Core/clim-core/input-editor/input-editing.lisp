@@ -32,6 +32,9 @@ output record."))
   (:documentation "A mixin implementing some useful standard
 behavior for input-editing streams."))
 
+(defmethod interactive-stream-p ((stream standard-input-editing-mixin))
+  t)
+
 (defmethod typeout-record :around ((stream standard-input-editing-mixin))
   ;; Can't do this in an initform, since we need to proper position...
   (or (call-next-method)
