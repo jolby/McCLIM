@@ -359,35 +359,41 @@
         while (cursor< lcursor rcursor)
         do (smooth-delete-item lcursor)))
 
-(defun smooth-insert-input (cursor input)
+(defun smooth-insert-input (cursor items &key start end)
   ;; This "insert" splits the line on a newline character.
-  (map nil (curry #'smooth-insert-item cursor) input))
+  (loop for idx from (or start 0) below (or end (length items))
+        for item = (aref items idx)
+        do (smooth-insert-item cursor item)))
 
-(defun smooth-insert-items (cursor items)
-  ;; This "insert" preserves a newline character. Render goes crazy here :-).
-  (map nil (curry #'cluffer:insert-item cursor) items))
+(defun smooth-insert-items (cursor items &key start end)
+  (loop for idx from (or start 0) below (or end (length items))
+        for item = (aref items idx)
+        do (cluffer:insert-item cursor item)))
 
-(defun smooth-insert-line (cursor items)
+(defun smooth-insert-line (cursor items &key start end)
   ;; This "insert" ignores a newline character.
-  (do-sequence (item items)
-    (unless (eql item #\newline)
-      (cluffer:insert-item cursor item))))
+  (loop for idx from (or start 0) below (or end (length items))
+        for item = (aref items idx)
+        unless (eql item #\newline)
+          do (cluffer:insert-item cursor item)))
 
-(defun smooth-replace-input (slide items)
+(defun smooth-replace-input (slide items &rest args &key start end)
+  (declare (ignore start end))
   (loop with lcursor = (lcursor slide)
         with rcursor = (rcursor slide)
           initially (assert (cursor<= lcursor rcursor))
         while (cursor< lcursor rcursor)
         do (smooth-delete-item lcursor)
-        finally (smooth-insert-input rcursor items)))
+        finally (apply #'smooth-insert-input rcursor items args)))
 
-(defun smooth-replace-line (slide items)
+(defun smooth-replace-line (slide items &rest args &key start end)
+  (declare (ignore start end))
   (loop with lcursor = (lcursor slide)
         with rcursor = (rcursor slide)
           initially (assert (cursor<= lcursor rcursor))
         while (cursor< lcursor rcursor)
         do (smooth-delete-item lcursor)
-        finally (smooth-insert-line rcursor items)))
+        finally (apply #'smooth-insert-line rcursor items args)))
 
 ;;; This DWIM operator compares line and cursor positions. When a cursor is
 ;;; compared with a line then 0 means "attached to a line". [-1 0 +1]
