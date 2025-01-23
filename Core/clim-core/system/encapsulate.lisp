@@ -536,3 +536,18 @@
 ;;; Input editing
 (def-stream-method invoke-with-input-editor-typeout
     ((stream standard-encapsulating-stream) continuation &key erase))
+
+;;; Updating output
+(def-stream-method invoke-updating-output
+    ((stream standard-encapsulating-stream) continuation
+                                            record-type
+                                            unique-id id-test cache-value cache-test
+                                            &key (fixed-position nil) (all-new nil)
+                                            (parent-cache nil)))
+
+(def-stream-method redisplay-output-record
+    (record (stream standard-encapsulating-stream) &optional check-overlapping))
+
+;;; Selections
+(def-stream-method publish-selection ((stream standard-encapsulating-stream)
+                                      selection object presentation-type))
