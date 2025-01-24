@@ -122,12 +122,12 @@
 
 (defmethod window-clear ((pane clim-stream-pane))
   (stream-close-text-output-record pane)
-  (window-erase-viewport pane)
   (clear-output-record (stream-output-history pane))
   (when-let ((cursor (stream-text-cursor pane)))
     (reset-stream-cursor pane cursor))
   (scroll-extent pane 0 0)
-  (change-space-requirements pane))
+  (change-space-requirements pane)
+  (window-refresh pane))
 
 (defmethod window-refresh ((pane clim-stream-pane))
   (window-erase-viewport pane)
