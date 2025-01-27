@@ -623,20 +623,20 @@ Usually, programmers will pass either \cl{complete-from-possibilities} or
 is a string containing the user's input ``so far''.  Its second argument is the
 completion mode, one of the following:
 
+% http://bitsavers.org/pdf/symbolics/software/genera_7/999025_Programming_the_User_Interface_Sep86.pdf
 \begin{itemize}
+\item \cl{:complete}---the function must complete the input as much as
+  possible. This is the mode used when the user issues a delimiter or
+  activation gesture that is not a partial completer.
+
 \item \cl{:complete-limited}---the function must complete the input up to the
-next partial delimiter.  This is the mode used when the user types one of the
-partial completers.
+  next partial delimiter.  This is the mode used when the user types one of
+  the partial completers.
 
 \item \cl{:complete-maximal}---the function must complete the input as much as
-possible.  This is the mode used when the user issues a gesture that matches any
-of the gesture names in \cl{*completion-gestures*}.
-
-\item \cl{:complete}---the function must complete the input as much as possible,
-except that if the user's input exactly matches one of the possibilities, even
-if it is a left substring of another possibility, the shorter possibility is
-returned as the result.  This is the mode used when the user issues a delimiter
-or activation gesture that is not a partial completer.
+  possible even if that means adding empty tokens between delimiters.  This is
+  the mode used when the user issues a gesture that matches any of the gesture
+  names in \cl{*completion-gestures*}.
 
 \item \cl{:possibilities}---the function must return an alist of the possible
 completions as its fifth value.  This is the mode used when the user a gesture
