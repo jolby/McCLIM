@@ -194,7 +194,7 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
 
 ;;; We don't use ALLOCATE-MEDIUM, because we are not interested in the medium
 ;;; specialized by the backend. This faux medium is used only for recording.
-;;; Text queries are an exception handled by the stream. -- jd 2024-11-13
+;;; Some queries are an exceptions handled by the stream. -- jd 2024-11-13
 (defmethod slot-unbound ((class standard-class)
                          (self tls-record-context)
                          (slot-name (eql 'medium)))
@@ -687,6 +687,24 @@ add output recording facilities. It is not instantiable."))
   (frob medium-foreground)
   (frob medium-background)
   (frob medium-default-text-style))
+
+;;; Pixmaps are port-dependent and specialization is on medium.
+(defmethod allocate-pixmap
+    ((self standard-output-recording-stream) width height)
+  (with-output-recording-options (self :record nil :draw t)
+    (call-next-method)))
+
+(defmethod copy-from-pixmap (pixmap pixmap-x pixmap-y width height
+                             (self standard-output-recording-stream)
+                             sheet-x sheet-y)
+  (with-output-recording-options (self :record nil :draw t)
+    (call-next-method)))
+
+(defmethod copy-to-pixmap ((self standard-output-recording-stream)
+                           sheet-x sheet-y width height
+                           &optional pixmap (pixmap-x 0) (pixmap-y 0))
+  (with-output-recording-options (self :record nil :draw t)
+    (call-next-method)))
 
 ;;; Text metrics are heavily dependent on the port, so we must use the
 ;;; specialized medium allocated by it. -- jd 2024-11-13

@@ -967,6 +967,64 @@ the associated sheet can be determined."
   nil)
 
 
+;;; Extension that allows to add pixmaps directly to the output. This interface
+;;; should be improved and exported from extensions.
+
+(defclass pixmap-output-record (basic-output-record displayed-output-record)
+  ((pixmap :initarg :pixmap :reader pixmap-output-record-pixmap)
+   (from-x :initarg :from-x :reader pixmap-output-record-from-x)
+   (from-y :initarg :from-y :reader pixmap-output-record-from-y)
+   (copy-ws :initarg :copy-ws :reader pixmap-output-record-copy-ws)
+   (copy-hs :initarg :copy-hs :reader pixmap-output-record-copy-hs))
+  (:default-initargs :from-x 0 :from-y 0 :copy-ws nil :copy-hs nil))
+
+(defmethod initialize-instance :after ((self pixmap-output-record) &key)
+  (with-slots (pixmap from-x from-y copy-ws copy-hs) self
+    (let ((ws (pixmap-width pixmap))
+          (hs (pixmap-height pixmap)))
+      (check-type from-x (integer 0))
+      (check-type from-y (integer 0))
+      (when (or (>= from-x ws) (>= from-y hs))
+        (error "Invalid pixmap indices ~a ~a [~s ~s]~%" from-x from-y ws hs))
+      (orf copy-ws (- ws from-x))
+      (orf copy-hs (- hs from-y))
+      (when (or (> (+ from-x copy-ws) ws)
+                (> (+ from-x copy-hs) hs))
+        (error "Invalid pixmap area ~a ~a ~a ~a~%"
+               from-x from-y
+               (+ from-x copy-ws) (+ from-y copy-hs)))
+      (multiple-value-bind (x y) (output-record-position self)
+        (setf (rectangle-edges* self)
+              (values x y (+ x copy-ws) (+ y copy-hs)))))))
+
+(defun make-output-record-from-pixmap (pixmap &rest initargs)
+  (apply #'make-instance 'pixmap-output-record :pixmap pixmap initargs))
+
+(defmethod replay-output-record ((self pixmap-output-record) stream
+                                 &optional region x-offset y-offset)
+  (declare (ignore region))
+  (let ((pixmap (pixmap-output-record-pixmap self))
+        (from-x (pixmap-output-record-from-x self))
+        (from-y (pixmap-output-record-from-y self))
+        (copy-ws (pixmap-output-record-copy-ws self))
+        (copy-hs (pixmap-output-record-copy-hs self)))
+    (multiple-value-bind (x y) (output-record-position self)
+      (with-sheet-medium (medium stream)
+        (copy-from-pixmap pixmap from-x from-y copy-ws copy-hs
+                          medium (+ x x-offset) (+ y y-offset))))))
+
+(defun draw-pixmap* (stream pixmap x y &rest args)
+  (cond
+    ((stream-recording-p stream)
+     (let ((record (apply #'make-output-record-from-pixmap pixmap
+                          :x-position x :y-position y args)))
+       (stream-add-output-record stream record)))
+    ((stream-drawing-p stream)
+     (let ((record (apply #'make-output-record-from-pixmap pixmap
+                          :x-position x :y-position y args)))
+       (replay-output-record record stream)))))
+
+
 ;;; 16.3.2. Graphics Displayed Output Records: drawing classes (utilities)
 
 (defmacro generate-medium-recording-body (class-name args)
