@@ -34,7 +34,7 @@
     (continuation (sheet sheet-with-medium-mixin))
   (if-let ((sheet-medium (sheet-medium sheet)))
     (funcall continuation sheet-medium)
-    (when-let ((port (port sheet)))
+    (if-let ((port (port sheet)))
       (let ((new-medium (allocate-medium port sheet)))
         (unwind-protect
              (progn
@@ -43,7 +43,8 @@
                (funcall continuation new-medium))
           (setf (%sheet-medium sheet) nil)
           (degraft-medium new-medium port sheet)
-          (deallocate-medium port new-medium))))))
+          (deallocate-medium port new-medium)))
+      (error "Sheet ~s is not grafted." sheet))))
 
 ;;; The purpose of this macro is not clearly spelled out in the specification.
 ;;; This macro is necessary when we want to use a medium before the sheet is
