@@ -415,21 +415,23 @@ during the current execution of CHANGING-SPACE-REQUIREMENTS.")
                             (funcall continuation))
       (let ((frames (car *changed-space-requirements*))
             (panes (cdr *changed-space-requirements*)))
-        (loop for frame in frames do
-          (layout-frame frame))
-        (loop for pane in panes
-              for frame = (pane-frame pane)
-              unless (or (member frame frames)
-                         (some (lambda (p)
-                                 (and (not (eq p pane))
-                                      (sheet-ancestor-p pane p)))
-                               panes))
-                do (cond
-                     (resize-frame
-                      (layout-frame frame))
-                     (layout
-                      (with-bounding-rectangle* (:width width :height height)
-                          (frame-top-level-sheet frame)
-                        (layout-frame frame width height)))
-                     (t
-                      (note-space-requirements-changed (sheet-parent pane) pane))))))))
+        (dolist (frame frames)
+          (when (port frame)
+            (layout-frame frame)))
+        (dolist (pane panes)
+          (when (sheet-grafted-p pane)
+            (let ((frame (pane-frame pane)))
+              (unless (or (member frame frames)
+                          (some (lambda (p)
+                                  (and (not (eq p pane))
+                                       (sheet-ancestor-p pane p)))
+                                panes))
+                (cond
+                  (resize-frame
+                   (layout-frame frame))
+                  (layout
+                   (with-bounding-rectangle* (:width width :height height)
+                                             (frame-top-level-sheet frame)
+                     (layout-frame frame width height)))
+                  (t
+                   (note-space-requirements-changed (sheet-parent pane) pane)))))))))))
