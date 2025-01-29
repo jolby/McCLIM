@@ -175,9 +175,15 @@
   (defmethod region-contains-position-p ((region standard-bezigon) x y)
     (region-contains-position-p (polything<-bezierthing region) x y))
 
-  (defmethod region-intersection ((a bounding-rectangle) (b standard-bezigon))
+  (define-commutative-method region-intersection
+      ((a bounding-rectangle) (b standard-bezigon))
     (region-intersection a (polything<-bezierthing b)))
 
-  (defmethod region-intersection ((b standard-bezigon) (a bounding-rectangle))
-    (region-intersection a (polything<-bezierthing b))))
+  (define-commutative-method region-difference
+      ((a bounding-rectangle) (b standard-bezigon))
+    (region-difference a (polything<-bezierthing b)))
+
+  (define-commutative-method region-union
+      ((a bounding-rectangle) (b standard-bezigon))
+    (region-union a (polything<-bezierthing b))))
 

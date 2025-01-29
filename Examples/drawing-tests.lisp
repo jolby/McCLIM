@@ -2158,21 +2158,49 @@ outside the clipping area should be grey.")
 ;;;
 
 (define-drawing-test "Bezier" "Area" (frame stream)
-    "Draws a single bezier-area. Currently this is quite slow and needs to be optimized. Also, the shape of the drawn bezier area is not particularly attractive."
+    "Draws a single bezier-area."
   (declare (ignore frame))
   (let ((r (clime:make-bezigon* '(120 160 35 200 220 280 220 40 180 160 160 180 120 160))))
     (draw-design stream r :ink +cyan2+)))
 
 (define-drawing-test "Bezier" "Curve" (frame stream)
-    "Draws a single bezier curve. This is currently broken as it should just draw the stroke of the bezier and instead renders the design as a bezier area."
+    "Draws a single bezier curve."
   (declare (ignore frame))
   (let ((r (clime::make-polybezier* '(20 150 20 80 90 110 90 170 90 220 140 210 140 140))))
     (draw-design stream r :line-thickness 12 :ink +orange+)))
 
 (define-drawing-test "Bezier" "Difference" (frame stream)
-    "Draws a single bezier difference"
+    "Draws a single bezier difference."
   (declare (ignore frame))
   (let* ((r1 (clime:make-bezigon* '(100 100 200 200 300 200 400 100 300 50 200 50 100 100)))
          (r2 (clime:make-bezigon* '(150 100 200 120 300 150 350 100 300 80 200 80 150 100)))
          (r3 (region-difference r1 r2)))
-    (draw-design stream r3)))
+    (draw-design stream r3 :ink (compose-in +black+ (make-opacity .7)))
+    (draw-design stream r1 :ink (compose-in +dark-blue+ (make-opacity .5))
+                           :filled nil :line-thickness 8)
+    (draw-design stream r2 :ink (compose-in +dark-red+ (make-opacity .5))
+                           :filled nil :line-thickness 8)))
+
+(define-drawing-test "Bezier" "Intersection" (frame stream)
+    "Draws a single bezier intersection."
+  (declare (ignore frame))
+  (let* ((r1 (clime:make-bezigon* '(100 100 200 200 300 200 400 100 300 50 200 50 100 100)))
+         (r2 (transform-region (make-translation-transformation 30 30) r1))
+         (r3 (region-intersection r1 r2)))
+    (draw-design stream r3 :ink (compose-in +black+ (make-opacity .7)))
+    (draw-design stream r1 :ink (compose-in +dark-blue+ (make-opacity .5))
+                           :filled nil :line-thickness 8)
+    (draw-design stream r2 :ink (compose-in +dark-red+ (make-opacity .5))
+                           :filled nil :line-thickness 8)))
+
+(define-drawing-test "Bezier" "Union" (frame stream)
+    "Draws a single bezier union."
+  (declare (ignore frame))
+  (let* ((r1 (clime:make-bezigon* '(100 100 200 200 300 200 400 100 300 50 200 50 100 100)))
+         (r2 (transform-region (make-translation-transformation 30 30) r1))
+         (r3 (region-union r1 r2)))
+    (draw-design stream r3 :ink (compose-in +black+ (make-opacity .7)))
+    (draw-design stream r1 :ink (compose-in +dark-blue+ (make-opacity .5))
+                           :filled nil :line-thickness 8)
+    (draw-design stream r2 :ink (compose-in +dark-red+ (make-opacity .5))
+                           :filled nil :line-thickness 8)))
