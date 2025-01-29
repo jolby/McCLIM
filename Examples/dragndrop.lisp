@@ -41,7 +41,8 @@
         (pane (make-instance 'circle :center center
                                      :radius radius)
               'circle)
-      (draw-circle pane center radius))))
+      (draw-circle pane center radius))
+    (finish-output pane)))
 
 (define-dragndrop-command (com-quit-dragndrop :name "Quit")
     ()

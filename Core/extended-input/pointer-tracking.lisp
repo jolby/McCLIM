@@ -250,30 +250,28 @@
 
 
 ;;; DRAG-OUTPUT-RECORD and DRAGGING-OUTPUT.
-(defun make-default-feedback-function (erase repaint dx dy)
-  (lambda (record sheet x0 y0 x y action)
-    (declare (ignore x0 y0))
-    (setf (output-record-position record) (values (+ x dx) (+ y dy)))
-    (ecase action
-      (:erase
-       (if (output-recording-stream-p sheet)
-           (maybe-funcall erase record sheet)
-           (dispatch-repaint sheet (bounding-rectangle record))))
-      (:repaint
-       (when repaint
-         (dispatch-repaint sheet (bounding-rectangle record))))
-      (:draw
-       (replay-output-record record sheet))
-      (:finish
-       (stream-add-output-record sheet record)))))
 
-(defun make-custom-feedback-function (function)
-  (lambda (record sheet x0 y0 x y action)
-    (ecase action
-      ((:erase :repaint)
-       (funcall function record sheet x0 y0 x y :erase))
-      ((:draw :finish)
-       (funcall function record sheet x0 y0 x y :draw)))))
+(defun make-default-feedback-function (erase repaint dx dy)
+  ;; ERASE is the function that removes the record from the output history.
+  ;; REPAINT decides whether we should dispatch repaint on the old position.
+  (let ((erase-region +nowhere+)
+        (last-sheet nil))
+    (lambda (record sheet x0 y0 x y action)
+      (declare (ignore x0 y0))
+      (ecase action
+        (:erase
+         (when repaint
+           (setf erase-region (copy-bounding-rectangle record)))
+         (setf last-sheet sheet)
+         (maybe-funcall erase record sheet))
+        (:draw
+         (setf (output-record-position record) (values (+ x dx) (+ y dy)))
+         (add-output-record record (stream-output-history sheet))
+         (if (or (eq sheet last-sheet) (not repaint))
+             (dispatch-repaint sheet (region-union erase-region record))
+             (progn
+               (dispatch-repaint last-sheet erase-region)
+               (dispatch-repaint sheet record))))))))
 
 (defmethod drag-output-record
     ((stream output-recording-stream) (record output-record)
@@ -283,12 +281,7 @@
    (multiple-value-bind (abs-x0 abs-y0) (pointer-position (port-pointer (port stream))))
    (multiple-value-bind (str-x0 str-y0) (stream-pointer-position stream))
    (multiple-value-bind (rx ry)         (output-record-position record))
-   (let* (;; If output-record has a parent it means we need to re-add it
-          ;; to the destination stream after dragging. That makes
-          ;; possible implementation of dragging-output-record macro
-          ;; without introducing extra flags. -- jd 2019-08-07
-          (parent (output-record-parent record))
-          ;; last-sheet, last-x and last-y show the last pointer
+   (let* (;; last-sheet, last-x and last-y show the last pointer
           ;; position as observed from pointer-motion handler. This is
           ;; necessary to provide correct arguments for erasure.
           last-sheet last-x last-y
@@ -296,25 +289,14 @@
           ;; necessary to drag it without repositioning it to
           ;; start where the cursor does.
           (dx (- rx str-x0))
-          (dy (- ry str-y0))
-          (feedback-fn
-           (if feedback
-               (make-custom-feedback-function feedback)
-               (make-default-feedback-function erase repaint dx dy)))))
-   (flet ((finish (window x y)
-            (multiple-value-bind (x0 y0)
-                (let ((graft (graft window)))
-                  (untransform-position (sheet-delta-transformation window graft) abs-x0 abs-y0))
-              (funcall feedback-fn record last-sheet x0 y0 last-x last-y :repaint)
-              (unless (null parent)
-                (funcall feedback-fn record window x0 y0 x y :finish)))
-            (return-from drag-output-record (values x y))))
+          (dy (- ry str-y0)))
+     (orf feedback (make-default-feedback-function erase repaint dx dy))
      (setf (stream-current-output-record stream)
            (stream-output-history stream))
      ;; feedback function may draw something not resembling
      ;; output record so we erase and draw it right away.
-     (funcall feedback-fn record stream str-x0 str-y0 str-x0 str-y0 :erase)
-     (funcall feedback-fn record stream str-x0 str-y0 str-x0 str-y0 :draw)
+     (funcall feedback record stream str-x0 str-y0 str-x0 str-y0 :erase)
+     (funcall feedback record stream str-x0 str-y0 str-x0 str-y0 :draw)
      (setf last-sheet stream
            last-x str-x0
            last-y str-y0)
@@ -324,34 +306,34 @@
         (unless (and (eql last-sheet window)
                      (= last-x x)
                      (= last-y y))
-          (multiple-value-bind (x0 y0)
-              (if (eql window stream)
-                  (values str-x0 str-y0)
-                  (let* ((graft (graft window))
-                         (tr (sheet-delta-transformation window graft)))
-                    (untransform-position tr abs-x0 abs-y0)))
-            (funcall feedback-fn record last-sheet x0 y0 last-x last-y :repaint)
-            (funcall feedback-fn record window x0 y0 x y :draw))
-          (setf last-sheet window
-                last-x x
-                last-y y)))
+          (when (output-recording-stream-p window)
+            (multiple-value-bind (x0 y0)
+                (if (eql window stream)
+                    (values str-x0 str-y0)
+                    (let* ((graft (graft window))
+                           (tr (sheet-delta-transformation window graft)))
+                      (untransform-position tr abs-x0 abs-y0)))
+              (funcall feedback record last-sheet x0 y0 last-x last-y :erase)
+              (funcall feedback record window x0 y0 x y :draw))
+            (setf last-sheet window
+                  last-x x
+                  last-y y))))
        (:pointer-button-press
-        (&key event x y)
+        (&key x y)
         (unless finish-on-release
-          (finish (event-sheet event) x y)))
+          (return-from drag-output-record (values x y))))
        (:pointer-button-release
-        (&key event x y)
+        (&key x y)
         (when finish-on-release
-          (finish (event-sheet event) x y)))))))
+          (return-from drag-output-record (values x y))))))))
 
 (defmacro dragging-output ((&optional (stream '*standard-output*) &rest args
-                                      &key (repaint t) finish-on-release multiple-window)
+                            &key (repaint t) finish-on-release multiple-window)
                            &body body)
   (declare (ignore repaint finish-on-release multiple-window))
   (with-stream-designator (stream '*standard-output*)
     (with-gensyms (erase record)
-      `(let ((,record (with-output-to-output-record (,stream) ,@body)))
-         (flet ((,erase (record sheet)
-                  ;; Default function would signal error.
-                  (erase-output-record record sheet nil)))
-           (drag-output-record ,stream ,record :erase #',erase ,@args))))))
+      `(let ((,record (with-new-output-record (,stream) ,@body)))
+         (multiple-value-prog1
+             (drag-output-record ,stream ,record ,@args)
+           (erase-output-record ,record ,stream nil))))))
