@@ -46,6 +46,9 @@ instantiated."))
   (declare (ignore min-width))
   ;;(check-type min-width (or (integer 0) (eql t)))
   (check-type stream clim-stream-pane)
+  ;; This should be implicit from WITH-INPUT-EDITOR-TYPEOUT, but apparently
+  ;; that's not what Drei does :x.
+  (finish-output stream)
   (multiple-value-bind (cx cy)
       (stream-cursor-position stream)
     (let ((max-width (- (stream-text-margin stream) cx)))
