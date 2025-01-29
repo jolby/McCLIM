@@ -325,6 +325,10 @@
 ;;; frame is not called but simply recorded and then called when
 ;;; changing-space-requirements is left.
 
+;;; FIXME this implementation is wrong. The specification does not spell this
+;;; out, but the macro CHANGING-SPACE-REQUIREMENTS should batch changed specs
+;;; for the current frame and not for all frames in the dynamic context.
+
 (defvar *changing-space-requirements* nil
   "Bound to non-NIL while within the execution of CHANGING-SPACE-REQUIREMENTS.")
 
