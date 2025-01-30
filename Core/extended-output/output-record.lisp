@@ -900,7 +900,7 @@ the associated sheet can be determined."
   (and (if-supplied (line-direction)
          (eql (slot-value record 'line-direction) line-direction))
        (if-supplied (page-direction)
-         (eql (slot-value record 'line-direction) page-direction))))
+         (eql (slot-value record 'page-direction) page-direction))))
 
 ;;; 16.3.2. Graphics Displayed Output Records
 
@@ -1757,9 +1757,9 @@ the associated sheet can be determined."
         (let ((record-string (slot-value last-object 'string)))
           (append-string record-string string start end)
           (reinitialize-instance last-object))
-        (let* ((string (create-string string start end))
+        (let* ((new-string (create-string string start end))
                (record (make-draw-text-output-record
-                        stream string 0 0 text-style ink)))
+                        stream new-string 0 0 text-style ink)))
           (vector-push-extend record chunks)))))
 
 (defmethod text-displayed-output-record-string
