@@ -706,6 +706,30 @@ add output recording facilities. It is not instantiable."))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
+;;; Self-copy
+(defmethod copy-area ((self standard-output-recording-stream) src-x src-y
+                      copy-ws copy-hs dst-x dst-y)
+  (with-output-recording-options (self :record nil :draw t)
+    (call-next-method)))
+
+(defmethod medium-copy-area ((self standard-output-recording-stream) src-x src-y
+                             copy-ws copy-hs destination dst-x dst-y)
+  (with-output-recording-options (self :record nil :draw t)
+    (call-next-method)))
+
+(defmethod medium-copy-area (source src-x src-y copy-ws copy-hs
+                             (self standard-output-recording-stream) dst-x dst-y)
+  (with-output-recording-options (self :record nil :draw t)
+    (call-next-method)))
+
+(defmethod medium-copy-area ((self1 standard-output-recording-stream)
+                             src-x src-y copy-ws copy-hs
+                             (self2 standard-output-recording-stream)
+                             dst-x dst-y)
+  (with-output-recording-options (self1 :record nil :draw t)
+    (with-output-recording-options (self2 :record nil :draw t)
+      (call-next-method))))
+
 ;;; Text metrics are heavily dependent on the port, so we must use the
 ;;; specialized medium allocated by it. -- jd 2024-11-13
 
