@@ -113,8 +113,10 @@
                                      &key)
   (surrounding-output-with-border (stream :shape :rectangle :background +beige+)
     (princ (name object) stream)
-    (with-translation (stream (+ (stream-cursor-position stream) 8) 0)
-      (draw-polygon* stream '(0 0 10 0 12 3 16 3 16 16 0 16)))
+    (with-room-for-graphics (stream :first-quadrant nil)
+      (with-translation (stream 0 -16)
+        (draw-rectangle* stream -8 0 8 16 :ink +transparent-ink+)
+        (draw-polygon* stream '(0 0 10 0 12 3 16 3 16 16 0 16))))
     (terpri stream)
     (print-directory-contents (children object) stream)))
 
@@ -135,8 +137,10 @@
                                      &key)
   (surrounding-output-with-border (stream :shape :rectangle :background +beige+)
     (princ (name object) stream)
-    (with-translation (stream (+ (stream-cursor-position stream) 8) 0)
-      (draw-polygon* stream '(0 4 4 2 12 2 16 4 12 4 12 16 4 16 4 4)))))
+    (with-room-for-graphics (stream :first-quadrant nil)
+      (with-translation (stream 0 -16)
+        (draw-rectangle* stream -8 0 8 16 :ink +transparent-ink+)
+        (draw-polygon* stream '(0 4 4 2 12 2 16 4 12 4 12 16 4 16 4 4))))))
 
 ;;; Application
 
