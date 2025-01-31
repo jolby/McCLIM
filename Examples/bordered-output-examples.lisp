@@ -49,8 +49,7 @@
                                     :ink (make-ihs-color 0.8 1.0 0.5)
                                     :line-thickness 3
                                     :background (make-ihs-color 1.0 0.0 0.5)
-                                    ;; FIXME, breaks on ovals. =(
-                                    ;:highlight-background (make-ihs-color 1.5 0.0 0.5)
+                                    :highlight-background (make-ihs-color 1.5 0.0 0.5)
                                     :shadow-offset 8
                                     :shadow +gray80+
                                     :filled t)
