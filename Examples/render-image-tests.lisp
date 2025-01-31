@@ -305,4 +305,4 @@ purple, olive."
               (render-image-test-08 stream 10)
               (draw-rectangle* stream 10 10 50 50 :ink +green+ :filled t)))))
     (setf (output-record-position record) (values 10 310))
-    (replay record stream)))
+    (stream-add-output-record stream record)))
