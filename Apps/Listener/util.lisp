@@ -47,7 +47,7 @@
      ,@body))
 
 (defmacro underlining ((stream) &body body)
-  `(surrounding-output-with-border (,stream :shape :underline :move-cursor nil)
+  `(surrounding-output-with-border (,stream :shape :underline)
     ,@body))
 
 (defun note (string &rest args)

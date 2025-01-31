@@ -1298,15 +1298,13 @@ outside the clipping area should be grey.")
     (format stream "~&We all live in a yellow subroutine.~%")
     (format stream "~&We ")
     (surrounding-output-with-border (stream :shape :underline
-                                            :line-thickness 2
-                                            :move-cursor nil)
+                                            :line-thickness 2)
       (format stream "all live"))
     (format stream " in a yellow subroutine.~%")
     (format stream "~&We ")
     (surrounding-output-with-border (stream :shape :underline
                                             :ink +red+
-                                            :line-dashes t
-                                            :move-cursor nil)
+                                            :line-dashes t)
       (format stream "all live"))
     (format stream " in a yellow subroutine.~%")
     (format stream "~&We all live in a yellow subroutine.~%")
@@ -1319,15 +1317,13 @@ outside the clipping area should be grey.")
     (format stream "~&We all live in a yellow subroutine.~%")
     (format stream "~&We ")
     (surrounding-output-with-border (stream :shape :crossout
-                                            :line-thickness 2
-                                            :move-cursor nil)
+                                            :line-thickness 2)
       (format stream "all live"))
     (format stream " in a yellow subroutine.~%")
     (format stream "~&We ")
     (surrounding-output-with-border (stream :shape :crossout
                                             :ink +red+
-                                            :line-dashes t
-                                            :move-cursor nil)
+                                            :line-dashes t)
       (format stream "all live"))
     (format stream " in a yellow subroutine.~%")
     (format stream "~&We all live in a yellow subroutine.~%")

@@ -145,23 +145,20 @@
            (setf (stream-cursor-position stream)
                  (values (* outer-radius (sin (* i 2 pi (/ n))))
                          (* outer-radius (cos (* i 2 pi (/ n))))))
-           (surrounding-output-with-border (stream :shape :ellipse
-                                                   :circle t
-                                                   :min-radius inner-radius
-                                                   :shadow +gray88+
-                                                   :shadow-offset 7
-                                                   :filled t
-                                                   :line-thickness 1
-                                                   :background +gray50+
-                                                   :outline-ink +gray40+)
-             (with-new-output-record (stream 'standard-sequence-output-record foo)
-               (draw-point* stream
-                            (* outer-radius (sin (* i 2 pi (/ n))))
-                            (* outer-radius (cos (* i 2 pi (/ n))))
-                            :ink +red+ :line-thickness 15)
-               (setf my-record foo)))
-           (multiple-value-bind (x y) (output-record-position my-record)
-             (setf (output-record-position my-record) (values (+ x 100) (+ y 100))))))))
+           ((lambda (my-record)
+              (multiple-value-bind (x y) (output-record-position my-record)
+                (setf (output-record-position my-record) (values (+ x 100) (+ y 100)))))
+            (surrounding-output-with-border (stream :shape :ellipse
+                                                    :circle t
+                                                    :min-radius inner-radius
+                                                    :shadow +gray88+
+                                                    :shadow-offset 7
+                                                    :filled t
+                                                    :line-thickness 1
+                                                    :background +gray50+
+                                                    :outline-ink +gray40+
+                                                    :move-cursor nil)
+              (draw-point* stream 0 0 :ink +red+ :line-thickness 15)))))))
 
 (define-misc-test "Highlighted Borders" (stream)
     "Tests handling of empty output records by surrounding-output-with-border which is highlighted. If successful, you will see twelve small circles arranged themselves in a larger circle. When you move mouse over them, background color should change, when you move away, it should get back to its normal state. Do not click on the circles, it will remove the drawing (and it is not a bug)."
@@ -192,20 +189,18 @@
   (declare (ignore style)))
 
 (define-misc-test "Underlining" (stream)
-    "Tests the underlining border style. You should see five lines of text, equally spaced, with the second and third lines having the phrase 'all live' underlined, first by a thick black line then by a thin dashed red line. If the lines are broken or the spacing is irregular, the :move-cursor nil key of surrounding-output-with-border may not have behaved as expected. "
+    "Tests the underlining border style. You should see five lines of text, equally spaced, with the second and third lines having the phrase 'all live' underlined, first by a thick black line then by a thin dashed red line. If the lines are broken or the spacing is irregular, then the line has not been correctly added to the text line. "
   (with-text-family (stream :sans-serif)
     (format stream "~&We all live in a yellow subroutine.~%")
     (format stream "~&We ")
     (surrounding-output-with-border (stream :shape :underline
-                                            :line-thickness 2
-                                            :move-cursor nil)
+                                            :line-thickness 2)
       (format stream "all live"))
     (format stream " in a yellow subroutine.~%")
     (format stream "~&We ")
     (surrounding-output-with-border (stream :shape :underline
                                             :ink +red+
-                                            :line-dashes t
-                                            :move-cursor nil)
+                                            :line-dashes t)
       (format stream "all live"))
     (format stream " in a yellow subroutine.~%")
     (format stream "~&We all live in a yellow subroutine.~%")
