@@ -284,11 +284,13 @@ the associated sheet can be determined."
   (with-slots (x y) record
     (values x y)))
 
+;;; Changes the origin without moving the output record.
 (defun set-output-record-origin (self nx ny)
   (with-slots (x y) self
     (and nx (setf x nx))
     (and ny (setf y ny))))
 
+;;; Moves the origin and the output record accordingly.
 (defun set-output-record-origin* (self nx ny)
   (multiple-value-bind (ox oy) (output-record-origin self)
     (let ((dx (- nx ox))

@@ -117,16 +117,19 @@
                   (alexandria:appendf remove-keyword-arguments (list keyword))))))
           args)
     `(progn
-       (defun ,invoke-name (stream continuation
+       (defun ,invoke-name (,stream-var continuation
                             &rest args
                             &key (record-type ',standard-output-record-class)
                                  ,@keyword-arguments/defaults
                             &allow-other-keys)
-         (with-keywords-removed (args (:record-type ,@remove-keyword-arguments))
-           (apply #'invoke-with-new-output-record stream
-                  (lambda (,stream-var ,record-var) ,@body)
-                  record-type ,@transformed-keyword-arguments
-                  args)))
+         ((lambda (,record-var) ,@body)
+          (with-keywords-removed (args (:record-type ,@remove-keyword-arguments))
+            (apply #'invoke-with-output-to-output-record ,stream-var
+                   (lambda (,stream-var ,record-var)
+                     (declare (ignore ,record-var))
+                     (funcall continuation ,stream-var))
+                   record-type ,@transformed-keyword-arguments
+                   args))))
 
        (defmacro ,name ((&optional (stream t)
                          &rest args
@@ -142,6 +145,15 @@
          (with-stream-designator (stream '*standard-output*)
            (gen-invoke-trampoline
             ',invoke-name (list stream) args body))))))
+
+(defun format-insert-record (record stream move-cursor)
+  (if (null move-cursor)
+      (multiple-value-bind (cx cy) (stream-cursor-position stream)
+        (set-output-record-origin* record cx cy)
+        (stream-add-output-record stream record))
+      (multiple-value-bind (cx cy) (output-record-offset record)
+        (set-output-record-origin record cx cy)
+        (stream-write-object stream record))))
 
 ;;; Cell formatting
 
@@ -163,10 +175,9 @@
      (min-height :default 0
                  :transform (parse-space stream min-height :vertical)))
   ((stream record)
-   (declare (ignore record))
-   (with-pristine-viewport (stream)
-     (ensure-gutter stream 0 0 min-width min-height)
-     (funcall continuation stream))))
+   (with-output-to-output-record (stream nil nil :parent record)
+     (ensure-gutter stream 0 0 min-width min-height))
+   (stream-add-output-record stream record)))
 
 
 ;;; Generic block formatting
@@ -217,11 +228,11 @@
 (define-formatting-macro (formatting-row standard-row-output-record)
     ()
   ((stream record)
-   (declare (ignore record))
-   ;; FIXME formatting should be done that cols/rows format cells and table
-   ;; format blocks.
-   #+(or) (ensure-gutter stream 0 0)
-   (funcall continuation stream)))
+   #+ (or)
+   ;; FIXME cols/rows should format cells and table should format blocks.
+   (with-output-to-output-record (stream nil nil :parent record)
+     (ensure-gutter stream 0 0))
+   (stream-add-output-record stream record)))
 
 
 ;;; Column formatting
@@ -238,11 +249,11 @@
 (define-formatting-macro (formatting-column standard-column-output-record)
     ()
   ((stream record)
-   (declare (ignore record))
-   ;; FIXME formatting should be done that cols/rows format cells and table
-   ;; format blocks.
-   #+(or) (ensure-gutter stream 0 0)
-   (funcall continuation stream)))
+   #+ (or)
+   ;; FIXME cols/rows should format cells and table should format blocks.
+   (with-output-to-output-record (stream nil nil :parent record)
+     (ensure-gutter stream 0 0))
+   (stream-add-output-record stream record)))
 
 
 ;;; Table formatting
@@ -290,7 +301,6 @@
             (nreverse other-records)))))
 
 (defmethod format-output-record ((table standard-table-output-record) stream)
-  (ensure-gutter stream 0 0)
   (adjust-table-cells table stream)
   (when (slot-value table 'multiple-columns)
     (adjust-multiple-columns table stream))
@@ -307,18 +317,12 @@
                                                 (parse-space stream multiple-columns-x-spacing :horizontal)
                                                 x-spacing))
      (equalize-column-widths))
-  ((stream table)
-   (multiple-value-bind (cursor-old-x cursor-old-y)
-       (stream-cursor-position stream)
-     (funcall continuation stream)
-     (format-output-record table stream)
-     (setf (output-record-position table)
-           (values cursor-old-x cursor-old-y))
-     (setf (stream-cursor-position stream)
-           (if move-cursor
-               (with-bounding-rectangle* (:x2 x2 :y2 y2) table
-                 (values x2 y2))
-               (values cursor-old-x cursor-old-y))))))
+  ((stream record)
+   (with-output-to-output-record (stream nil nil :parent record)
+     (ensure-gutter stream 0 0))
+   (format-output-record record stream)
+   (format-insert-record record stream move-cursor)
+   record))
 
 ;;; Think about rewriting this using a common superclass for row and
 ;;; column records.
@@ -395,19 +399,12 @@
      (max-height)
      (initial-spacing)
      (row-wise :default t))
-  ((stream item-list)
-   (multiple-value-bind (cursor-old-x cursor-old-y)
-       (stream-cursor-position stream)
-     (funcall continuation stream)
-     (format-output-record item-list stream)
-     (setf (output-record-position item-list)
-           (values cursor-old-x cursor-old-y))
-     (setf (stream-cursor-position stream)
-           (if move-cursor
-               (with-bounding-rectangle* (:x2 x2 :y2 y2) item-list
-                 (values x2 y2)) 
-               (values cursor-old-x cursor-old-y)))
-     item-list)))
+    ((stream record)
+      (with-output-to-output-record (stream nil nil :parent record)
+        (ensure-gutter stream 0 0))
+      (format-output-record record stream)
+      (format-insert-record record stream move-cursor)
+      record))
 
 (defmethod format-output-record ((item-list standard-item-list-output-record) stream)
   (ensure-gutter stream 0 0)

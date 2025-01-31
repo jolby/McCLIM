@@ -156,36 +156,14 @@
                                               (move-cursor t)
                                               &allow-other-keys)
   (with-keywords-removed (drawing-options (:shape :move-cursor))
-    (multiple-value-bind (cx cy) (stream-cursor-position stream)
-      (let ((border (apply #'make-bordered-output-record
-                           stream
-                           shape
-                           (with-output-to-output-record
-                               (stream 'standard-sequence-output-record
-                                       foo
-                                       :x-position cx
-                                       :y-position cy)
-                             ;; w-o-t-o-r moved the cursor to the origin.
-                             (setf (stream-cursor-position stream) (values cx cy))
-                             (funcall cont stream)
-                             (setf (values cx cy) (stream-cursor-position stream)))
-                           drawing-options)))
-        ;; FIXME we need to rethink borders and higlighting for the repaint
-        ;; queue. -- jd 2024-10-23
-        (cond ((stream-recording-p stream)
-               (stream-add-output-record stream border))
-              ((stream-drawing-p stream)
-               (replay border stream)))
-        (if move-cursor
-            ;; move-cursor is true, move cursor to lower-right corner
-            ;; of output.
-            (with-bounding-rectangle* (nil nil right bottom) border
-              (setf (stream-cursor-position stream) (values right bottom)))
-            ;; move-cursor is false, preserve the cursor position from
-            ;; after the output (I think this is right, it's useful
-            ;; for :underline)
-            (setf (stream-cursor-position stream) (values cx cy)))
-        border))))
+    (let ((record (apply #'make-bordered-output-record
+                         stream shape
+                         (with-output-to-output-record
+                             (stream 'standard-sequence-output-record)
+                           (funcall cont stream))
+                         drawing-options)))
+      (format-insert-record record stream move-cursor)
+      record)))
 
 (defmethod draw-output-border-under
     (shape stream record &rest drawing-options &key &allow-other-keys)
