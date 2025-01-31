@@ -148,9 +148,11 @@
 
 (defun format-insert-record (record stream move-cursor)
   (if (null move-cursor)
-      (multiple-value-bind (cx cy) (stream-cursor-position stream)
-        (set-output-record-origin* record cx cy)
-        (stream-add-output-record stream record))
+      (cond
+        ((stream-recording-p stream)
+         (stream-add-output-record stream record))
+        ((stream-drawing-p stream)
+         (replay-output-record record stream)))
       (multiple-value-bind (cx cy) (output-record-offset record)
         (set-output-record-origin record cx cy)
         (stream-write-object stream record))))
