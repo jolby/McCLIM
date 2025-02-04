@@ -382,7 +382,7 @@
          (eol-p nil) (eop-p nil))
      ;; The line direction determines the cursor advancement.
      (ecase line-direction
-       (:left-to-right (setf x0 (+ cx l)) (incf cx w) (setf eol-p (> cx px2)))
+       (:left-to-right (setf x0 (+ cx 0)) (incf cx r) (setf eol-p (> cx px2)))
        (:right-to-left (setf x0 (- cx r)) (decf cx w) (setf eol-p (< cx px1)))
        (:top-to-bottom (setf y0 (+ cy a)) (incf cy h) (setf eol-p (> cy py2)))
        (:bottom-to-top (setf y0 (- cy b)) (decf cy h) (setf eol-p (< cy py1))))

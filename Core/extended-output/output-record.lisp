@@ -1619,7 +1619,7 @@ the associated sheet can be determined."
                  :start 0 :end nil
                  :origin-x x :origin-y y
                  :toward-x (1+ x) :toward-y y
-                 :align-x :left :align-y :baseline
+                 :align-x :baseline :align-y :baseline
                  :transform-glyphs nil
                  :ink ink :text-style text-style
                  :line-direction (medium-line-direction stream)

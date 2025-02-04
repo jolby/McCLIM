@@ -318,7 +318,7 @@
 (define-drawing-function (draw-text* sheet string x y)
     ((start 0)
      (end nil)
-     (align-x :left)
+     (align-x :baseline)
      (align-y :baseline)
      (toward-x (1+ x))
      (toward-y y)
