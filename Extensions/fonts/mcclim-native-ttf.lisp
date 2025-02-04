@@ -723,20 +723,12 @@ a font implementing the protocol defined below."))
         (line-metrics medium font string start end)
       (declare (ignore cursor-dx cursor-dy))
       (values xmin ymin xmax ymax
-              ;; cursor-dx cursor-dy
-              ;; prior above after below
-              ))))
+              cursor-dx cursor-dy))))
 
 (defmethod text-size ((medium ttf-medium-mixin) string &key text-style (start 0) end)
   (setf string (string string)
         end (or end (length string))
         text-style (merge-text-styles text-style (medium-merged-text-style medium)))
-  (when (>= start end)
-    (return-from text-size
-      (values (text-style-width text-style medium)
-              (text-style-height text-style medium)
-              0 0
-              (text-style-ascent text-style medium))))
   (let* ((font (text-style-mapping (port medium) text-style))
          (baseline (ecase (medium-line-direction medium)
                      ((:left-to-right :right-to-left)

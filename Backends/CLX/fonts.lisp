@@ -98,11 +98,17 @@
   (unless end
     (setf end (length string)))
   (when (>= start end)
-    (return-from text-bounding-rectangle* (values 0 0 0 0)))
+    (return-from text-bounding-rectangle* (values 0 0 0 0 0 0)))
   (let* ((text (string string))
          (text-style (merge-text-styles text-style (medium-merged-text-style medium)))
          (font (text-style-mapping (clim:port medium) text-style)))
-    (clx-font-text-extents font text :start start :end end)))
+    (multiple-value-bind (xmin ymin xmax ymax
+                          left top width height
+                          ascent descent linegap
+                          cursor-dx cursor-dy)
+        (clx-font-text-extents font text :start start :end end)
+      (declare (ignore left top width height ascent descent linegap))
+      (values xmin ymin xmax ymax cursor-dx cursor-dy))))
 
 (defmethod text-size ((medium clx-medium) string &key text-style (start 0) end)
   (setf string (string string)

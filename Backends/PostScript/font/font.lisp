@@ -190,7 +190,7 @@
   (climi::orf end (length string))
   (when (>= start end)
     (return-from climb:text-bounding-rectangle*
-      (values 0 0 0 0)))
+      (values 0 0 0 0 0 0)))
   (setf text-style
         (if text-style
             (merge-text-styles text-style
@@ -204,8 +204,15 @@
                           font-ascent font-descent
                           direction first-not-done)
         (psfont-text-extents metrics-key string :start start :end end)
-      (declare (ignore width font-ascent font-descent direction first-not-done))
-      (values (* scale xmin) (* scale ymin) (* scale xmax) (* scale ymax)))))
+      (declare (ignore direction first-not-done))
+      (multiple-value-bind (cursor-dx cursor-dy)
+          (ecase (climb:medium-line-direction medium)
+            ((:left-to-right :right-to-left)
+             (values width 0))
+            ((:top-to-bottom :bottom-to-top)
+             (values 0 (+ font-ascent font-descent))))
+        (values (* scale xmin) (* scale ymin) (* scale xmax) (* scale ymax)
+                (* scale cursor-dx) (* scale cursor-dy))))))
 
 (defun psfont-text-extents (metrics-key string &key (start 0) (end (length string)))
   (let* ((font-info (or (gethash metrics-key *font-metrics*)

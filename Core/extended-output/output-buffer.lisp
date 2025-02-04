@@ -287,22 +287,21 @@
   (declare (ignore sheet))
   ;; Here we may decide on padding in the future.
   (with-bounding-rectangle* (:x2 x2 :y2 y2 :width w :height h) item
-    (values w h x2 y2)))
+    (values w h x2 y2 x2 y2)))
 
 (defmethod text-metrics (sheet (record output-record) &key)
   (declare (ignore sheet))
   ;; Here we may decide on padding in the future.
   (with-bounding-rectangle* (:x2 x2 :y2 y2 :width w :height h) record
     (multiple-value-bind (x0 y0) (output-record-offset record)
-      (values w h (- x2 x0) (- y2 y0)))))
+      (let ((after (- x2 x0))
+            (below (- y2 y0)))
+       (values w h after below after below)))))
 
 (defmethod text-metrics (sheet (record string) &rest args)
-  (multiple-value-bind (xmin ymin xmax ymax)
+  (multiple-value-bind (xmin ymin xmax ymax dx dy)
       (apply #'text-bounding-rectangle* sheet record args)
-    (values (- xmax xmin)
-            (- ymax ymin)
-            xmax
-            ymax)))
+    (values (- xmax xmin) (- ymax ymin) xmax ymax dx dy)))
 
 ;;; The compound line size of multiple elements. This is tricky, because the
 ;;; embedded line may have a different direction from the parent. The page
@@ -310,7 +309,7 @@
 (defmethod text-metrics (sheet (object vector) &key start end line-direction)
   (orf start 0) (orf end (length object))
   (when (>= start end)
-    (return-from text-metrics (values 0 0 0 0)))
+    (return-from text-metrics (values 0 0 0 0 0 0)))
   (orf line-direction :left-to-right)
   (let ((sum-w 0) (sum-h 0)
         (max-l 0) (max-t 0)
@@ -349,7 +348,7 @@
         (:bottom-to-top
          (setf ln-above r1-above)
          (setf ln-below (- sum-h ln-above))))
-      (values sum-w sum-h ln-after ln-below))))
+      (values sum-w sum-h ln-after ln-below ln-after ln-below))))
 
 
 ;;; This function computes the cursor change after inserting the element while
@@ -375,17 +374,17 @@
    (multiple-value-bind (cx cy) (cursor-position cursor))
    (multiple-value-bind (bx by) (cursor-offset cursor))
    (multiple-value-bind (ex ey) (cursor-extent cursor))
-   (multiple-value-bind (w h r b) (apply #'text-metrics sheet record args))
+   (multiple-value-bind (w h r b dx dy) (apply #'text-metrics sheet record args))
    (let ((l (- w r))
          (a (- h b))
          (x0 cx) (y0 cy)
          (eol-p nil) (eop-p nil))
      ;; The line direction determines the cursor advancement.
      (ecase line-direction
-       (:left-to-right (setf x0 (+ cx 0)) (incf cx r) (setf eol-p (> cx px2)))
-       (:right-to-left (setf x0 (- cx r)) (decf cx w) (setf eol-p (< cx px1)))
-       (:top-to-bottom (setf y0 (+ cy a)) (incf cy h) (setf eol-p (> cy py2)))
-       (:bottom-to-top (setf y0 (- cy b)) (decf cy h) (setf eol-p (< cy py1))))
+       (:left-to-right (setf x0 cx) (incf cx dx) (setf eol-p (> cx px2)))
+       (:right-to-left (setf x0 cx) (incf cx dx) (setf eol-p (< cx px1)))
+       (:top-to-bottom (setf y0 cy) (incf cy dy) (setf eol-p (> cy py2)))
+       (:bottom-to-top (setf y0 cy) (incf cy dy) (setf eol-p (< cy py1))))
      ;; The page direction determines the baseline alignment.
      (ecase page-direction
        (:top-to-bottom

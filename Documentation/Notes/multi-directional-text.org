@@ -129,6 +129,36 @@ requires the information about the bounding rectangle of graphics to decide hit
 tests, highlight records and format output. This is why core needs to ask the
 backend about the bounding rectangle for text on a specified baseline.
 
+** Text Metrics
+
+When drawing text we care about the following metrics:
+
+- text bounding rectangle
+- text cursor advancement
+
+The bounding rectangle contains the glyph bearings and is used to determine the
+output record size. The text cursor advancement decides in what direction the
+cursor moves. Note, that the cursor may end inside the bounding rectangle of the
+text or outside of it, there is no consistent rule for that.
+
+CLIM II specifies the operator:
+- TEXT-SIZE that returns (width height cursor-dx cursor-dy vbaseline)
+
+McCLIM defines another operator:
+- TEXT-BOUNDING-RECTANGLE* that returns (xmin ymin xmax ymax)
+
+Note that neither of these information is complete for our purpose, so we either
+need to call both functions, or synthesize these behaviors in a single operator.
+For that reason we extend TEXT-BOUNDING-RECTANGLE* to return six values, where
+the last two denote CURSOR-DX and CURSOR-DY. Then we can infer:
+
+BEFORE = XMIN     = VBASELINE
+ABOVE  = (- YMIN) = HBASELINE
+AFTER  = XMAX
+BELOW  = YMAX
+
+And CURSOR-DX/CURSOR-DY decide on the cursor advancement from the origin.
+
 * Devlog
 
 - [X] implement text-style-unit
