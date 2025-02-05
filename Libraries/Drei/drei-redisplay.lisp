@@ -624,6 +624,8 @@ iteration."
           (line-stroke-count line) 0)
     ;; So yeah, this is fairly black magic, but it's not actually
     ;; ugly, just complex.
+    ;;
+    ;; Except from the fact that it is buggy.
     (multiple-value-bind (line-width baseline descent pump-state)
         ;; Pump all the line strokes and calculate their dimensions.
         (loop with offset = start-offset
@@ -710,15 +712,15 @@ type (found via `presentation-type-of') to generate output."
                     (with-output-to-output-record (stream)
                       (present object (presentation-type-of object) :stream stream))
                     baseline (clim-extensions:output-record-baseline output-record)))
-            ;; You will not believe this! If `cursor-x' is 0, it seems
-            ;; like the changing position is ignored. So add some
-            ;; minuscule amount to it, and all will be well. 0.1
-            ;; device units shouldn't even be visible.
+            ;; You will not believe this! If `cursor-x' is 0, it seems like the
+            ;; changing position is ignored. So add some minuscule amount to it,
+            ;; and all will be well. 0.1 device units shouldn't even be visible.
             (let ((width (bounding-rectangle-width output-record)))
-              (setf (output-record-position output-record)
-                    (values (+ cursor-x 0.1) (- cursor-y baseline)))
-              (with-output-recording-options (stream :draw t :record nil)
-                (replay-output-record output-record stream))
+              (when draw
+                (setf (output-record-position output-record)
+                      (values cursor-x (- cursor-y baseline)))
+                (with-output-recording-options (stream :draw t :record nil)
+                  (replay-output-record output-record stream)))
               (setf (aref widths 1) width)
               (record-stroke stroke parts widths
                              cursor-x (- cursor-y baseline)
