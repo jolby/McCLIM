@@ -96,6 +96,33 @@
               (:character (* value (stream-character-width pane #\m)))
               (:line      (* value (stream-line-height pane))))))))
 
+#+ (or)
+;;; XXX this method may seem like a good idea, but in practice it is rather
+;;; annoying. Usually the user specifies the initial width and height of the
+;;; pane and expects, that it will be resized as new output is added.
+;;;
+;;; With this method, unless the user specified :COMPUTE, output outside of the
+;;; window will be clipped without updating the scroller pane. -- jd 2025-02-05
+(defmethod compose-space ((pane clim-stream-pane) &key (width 100) (height 100))
+  (let ((default-sr (call-next-method))
+        (history-sr (with-bounding-rectangle* (min-x min-y max-x max-y)
+                        (stream-output-history pane)
+                      (let* ((w (max max-x (- max-x min-x)))
+                             (h (max max-y (- max-y min-y)))
+                             (width (max w width))
+                             (height (max h height)))
+                        (make-space-requirement
+                         :min-width (clamp w 0 width)
+                         :width width
+                         :max-width +fill+
+                         :min-height (clamp h 0 height)
+                         :height height
+                         :max-height +fill+)))))
+    (space-requirement-combine
+     (lambda (user data)
+       (if (eq user :compute) data user))
+     default-sr history-sr)))
+
 (defmethod compose-space ((pane clim-stream-pane) &key (width 100) (height 100))
   (with-bounding-rectangle* (min-x min-y max-x max-y)
       (stream-output-history pane)
