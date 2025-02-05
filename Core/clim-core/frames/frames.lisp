@@ -51,11 +51,9 @@
                          (space-requirement-height (compose-space pane))))
              ;; See if a position is wanted and return left, top.
              (left (or geometry-left
-                       (and geometry-right (- geometry-right geometry-width))
-                       50))
+                       (and geometry-right (- geometry-right geometry-width))))
              (top (or geometry-top
-                      (and geometry-bottom (- geometry-bottom geometry-height))
-                      50)))
+                      (and geometry-bottom (- geometry-bottom geometry-height)))))
         (values width height left top)))))
 
 (defclass standard-application-frame (application-frame

@@ -226,7 +226,9 @@
         (sheet-adopt-child (find-graft :port (port fm)) tpl-sheet))
       ;; Set the geometry for a new frame.
       (multiple-value-bind (w h x y) (frame-geometry* frame)
-        (move-and-resize-sheet tpl-sheet x y w h)))))
+        (if (and x y)
+            (move-and-resize-sheet tpl-sheet x y w h)
+            (resize-sheet tpl-sheet w h))))))
 
 (defmethod generate-panes
     ((fm standard-frame-manager) (frame standard-application-frame))
