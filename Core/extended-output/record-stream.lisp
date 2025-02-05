@@ -345,10 +345,8 @@ according to the flags RECORD and DRAW."
     ((self output-recording-stream) continuation &optional buffered-p)
   (flet ((cont ()
            (if (stream-recording-p self)
-               (progn
-                 (with-new-output-record (self)
-                   (funcall continuation))
-                 (finish-output self))
+               (with-new-output-record (self)
+                 (funcall continuation))
                (funcall continuation))))
     (call-next-method self #'cont buffered-p)))
 
