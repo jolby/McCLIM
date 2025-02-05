@@ -42,10 +42,12 @@
 (defun draw-handler-label (stream text x y align-x align-y &optional transformp)
   (if (null transformp)
       (surrounding-output-with-border
-          (stream :shape :rectangle :background +light-yellow+)
+          (stream :shape :rectangle :background +light-yellow+
+                  :move-cursor nil)
         (draw-text* stream text x y :align-x align-x :align-y align-y))
       (surrounding-output-with-border  ;; FIXME :shape :polygon
-          (stream :shape :rectangle :background +light-green+)
+          (stream :shape :rectangle :background +light-green+
+                  :move-cursor nil)
         (draw-text* stream text x y :align-x align-x :align-y align-y
                                     :transform-glyphs t :text-size :larger))))
 
