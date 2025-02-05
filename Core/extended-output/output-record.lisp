@@ -1806,6 +1806,24 @@ the associated sheet can be determined."
     ((record clipping-output-record) x y)
   (region-contains-position-p (graphics-state-clip record) x y))
 
+(defun fixup-clip-rectangle-edges* (self)
+  (setf (rectangle-edges* self)
+        (bounding-rectangle*
+         (region-intersection (bounding-rectangle (graphics-state-clip self))
+                              self))))
+
+(defmethod recompute-extent-for-new-child :after
+    ((self clipping-output-record) child)
+  (fixup-clip-rectangle-edges* self))
+
+(defmethod recompute-extent-for-changed-child :after
+    ((self clipping-output-record) child ox1 oy1 ox2 oy2)
+  (fixup-clip-rectangle-edges* self))
+
+(defmethod tree-recompute-extent :after
+    ((self clipping-output-record))
+  (fixup-clip-rectangle-edges* self))
+
 
 ;;; Baseline
 
