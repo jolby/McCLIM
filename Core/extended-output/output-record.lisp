@@ -1855,7 +1855,7 @@ the associated sheet can be determined."
 
 (defclass updating-output-map-mixin ()
   ((id-map :accessor id-map :initform nil)
-   (id-counter :accessor id-counter
+   (id-counter :accessor id-counter :initform 0
                :documentation "The counter used to assign unique ids to
                 updating output records without one.")
    (tester-function :accessor tester-function :initform 'none
