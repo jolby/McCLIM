@@ -845,7 +845,8 @@
   (with-slots (array) pane
     (stack-space-requirements-horizontally
      (loop for j from 0 below (array-dimension array 1)
-           collect (compose-space (aref array i j))))))
+           for child = (aref array i j)
+           if child collect (compose-space child)))))
 
 (defgeneric table-pane-col-space-requirement (pane j))
 
@@ -853,7 +854,8 @@
   (with-slots (array) pane
     (stack-space-requirements-vertically
      (loop for i from 0 below (array-dimension array 0)
-           collect (compose-space (aref array i j))))))
+           for child = (aref array i j)
+           if child collect (compose-space child)))))
 
 (defmethod compose-space ((pane table-pane) &key width height)
   (declare (ignore width height))
@@ -899,7 +901,7 @@
                      for w in cols
                      for j from 0
                      for child = (aref array i j)
-                     do (layout-child child align-x align-y x y w h))))))
+                     if child do (layout-child child align-x align-y x y w h))))))
 
 (defun table-pane-p (pane)
   (typep pane 'table-pane))
@@ -926,9 +928,11 @@
 (defmethod compose-space ((grid grid-pane) &key width height)
   (declare (ignore width height))
   (mapc #'compose-space (sheet-children grid))
-  (with-slots (array) grid
+  (with-slots (array x-spacing y-spacing) grid
     (loop with nb-children-pl = (array-dimension array 1)
           with nb-children-pc = (array-dimension array 0)
+          with xs = (* x-spacing (1- nb-children-pl))
+          with ys = (* y-spacing (1- nb-children-pc))
           for child in (sheet-children grid)
           for req = (pane-space-requirement child)
           maximizing (space-requirement-width      req) into width
@@ -943,30 +947,30 @@
                     (clampf height min-height max-height)
                     (return
                       (make-space-requirement
-                       :width      (* width      nb-children-pl)
-                       :height     (* height     nb-children-pc)
-                       :max-width  (* max-width  nb-children-pl)
-                       :max-height (* max-height nb-children-pc)
-                       :min-width  (* min-width  nb-children-pl)
-                       :min-height (* min-height nb-children-pc)))))))
+                       :width      (+ xs (* width      nb-children-pl))
+                       :height     (+ ys (* height     nb-children-pc))
+                       :max-width  (+ xs (* max-width  nb-children-pl))
+                       :max-height (+ ys (* max-height nb-children-pc))
+                       :min-width  (+ xs (* min-width  nb-children-pl))
+                       :min-height (+ ys (* min-height nb-children-pc))))))))
 
 (defmethod allocate-space ((pane grid-pane) width height)
-  (with-slots (array) pane
+  (with-slots (array x-spacing y-spacing) pane
     (loop with nb-kids-p-l = (array-dimension array 1)
           with nb-kids-p-c = (array-dimension array 0)
           for c from nb-kids-p-c downto 1
           for row-index from 0 by 1
           for tmp-height = height then (decf tmp-height new-height)
           for new-height = (/ tmp-height c)
-          for y = 0 then (+ y new-height)
+          for y = 0 then (+ y new-height y-spacing)
           do (loop
                for col-index from 0 by 1
                for l from nb-kids-p-l downto 1
                for child = (aref array row-index col-index)
                for tmp-width = width then (decf tmp-width new-width)
                for new-width = (/ tmp-width l)
-               for x = 0 then (+ x new-width)
-               do (move-and-resize-sheet child x y new-width new-height)))))
+               for x = 0 then (+ x new-width x-spacing)
+               if child do (move-and-resize-sheet child x y new-width new-height)))))
 
 ;;; SPACING PANE
 
