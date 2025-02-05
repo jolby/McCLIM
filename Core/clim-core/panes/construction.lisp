@@ -177,8 +177,7 @@ returned or error is signaled depending on the argument ERRORP.")
 (defmethod window-clear ((pane pane))
   nil)
 
-(defclass basic-pane (standard-space-requirement-options-mixin
-                      sheet-parent-mixin ;mirrored-sheet-mixin
+(defclass basic-pane (sheet-parent-mixin ;mirrored-sheet-mixin
                       ;; UX mixins
                       always-repaint-background-mixin
                       mouse-wheel-scroll-mixin
@@ -187,6 +186,7 @@ returned or error is signaled depending on the argument ERRORP.")
                       standard-sheet-input-mixin
                       sheet-transformation-mixin
                       layout-protocol-mixin
+                      standard-space-requirement-options-mixin
                       pane
                       basic-sheet)
   ((name              :initarg :name
