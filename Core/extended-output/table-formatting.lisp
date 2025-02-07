@@ -152,7 +152,9 @@
         ((stream-recording-p stream)
          (stream-add-output-record stream record))
         ((stream-drawing-p stream)
-         (replay-output-record record stream)))
+         ;; See #1423. --jd 2025-02-07
+         (with-identity-transformation (stream)
+           (replay-output-record record stream))))
       (multiple-value-bind (cx cy) (output-record-offset record)
         (set-output-record-origin record cx cy)
         (stream-write-object stream record))))
