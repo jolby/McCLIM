@@ -197,15 +197,17 @@ the associated sheet can be determined."
   (declare (ignore ox1 oy1 ox2 oy2))
   (let ((bbox-1 (copy-bounding-rectangle record)))
     (call-next-method)
-    (unless (region-equal bbox-1 record)
-      (setf (needs-layout-p (output-history-stream record)) t))))
+    (when-let ((stream (output-history-stream record)))
+      (unless (region-equal bbox-1 record)
+        (setf (needs-layout-p stream) t)))))
 
 (defmethod recompute-extent-for-new-child :around
     ((record stream-output-history-mixin) child)
   (let ((bbox-1 (copy-bounding-rectangle record)))
     (call-next-method)
-    (unless (region-equal bbox-1 record)
-      (setf (needs-layout-p (output-history-stream record)) t))))
+    (when-let ((stream (output-history-stream record)))
+      (unless (region-equal bbox-1 record)
+        (setf (needs-layout-p stream) t)))))
 
 
 ;;; Text output records and updating output records maintain the cursor start
