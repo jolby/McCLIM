@@ -125,7 +125,7 @@
    (scrolling (:width 600 :height 700)
      (make-pane :application-pane
                 :end-of-line-action :allow
-                :end-of-page-action :allow ; Why isn't this working?
+                :end-of-page-action :allow
                 :background +gray90+
                 :name :border-examples
                 :display-function
