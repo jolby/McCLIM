@@ -790,6 +790,9 @@ add output recording facilities. It is not instantiable."))
                    (region-intersection (sheet-region sheet) clip))))))
       (call-next-method)))
 
+;;; This may look like a good idea but it is not. With this method it is
+;;; impossible to have feedback when recording. -- jd 2025-02-07
+#+ (or)
 (defmethod invoke-with-output-buffered
     ((self output-recording-stream) continuation &optional buffered-p)
   (flet ((cont ()
@@ -798,6 +801,16 @@ add output recording facilities. It is not instantiable."))
                  (funcall continuation))
                (funcall continuation))))
     (call-next-method self #'cont buffered-p)))
+
+(defmethod invoke-with-output-buffered
+    ((self output-recording-stream) continuation &optional buffered-p)
+  (let ((medium (with-output-recording-options (self :record nil :draw t)
+                  (sheet-medium self))))
+    (invoke-with-output-buffered medium continuation buffered-p)))
+
+(defmethod medium-buffering-output-p ((self standard-output-recording-stream))
+  (with-output-recording-options (self :record nil :draw t)
+    (call-next-method)))
 
 ;;; FIXME: Change things so the rectangle below is only drawn in response
 ;;;        to explicit repaint requests from the user, not exposes from X.
