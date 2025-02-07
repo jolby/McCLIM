@@ -195,12 +195,15 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
 ;;; We don't use ALLOCATE-MEDIUM, because we are not interested in the medium
 ;;; specialized by the backend. This faux medium is used only for recording.
 ;;; Some queries are an exceptions handled by the stream. -- jd 2024-11-13
+(defun make-context-medium (self)
+  (let ((stream (context-stream self)))
+    (make-instance 'basic-medium :port (port stream) :stream stream)))
+
 (defmethod slot-unbound ((class standard-class)
                          (self tls-record-context)
                          (slot-name (eql 'medium)))
-  (when-let* ((stream (context-stream self))
-              (port (port stream))
-              (medium (make-instance 'basic-medium :port port :stream stream)))
+  (let ((stream (context-stream self))
+        (medium (make-context-medium self)))
     (setf (graphics-state medium) stream)
     (setf (context-medium self) medium)))
 
@@ -328,10 +331,19 @@ add output recording facilities. It is not instantiable."))
 
 (defmethod invoke-with-output-recording-options
     ((stream standard-output-recording-stream) continuation save draw)
-  (with-stream-context stream
-      ((draw-p draw)
-       (save-p save))
-    (funcall continuation stream)))
+  (if save
+      (let* ((context (stream-record-context stream))
+             (medium (make-context-medium context)))
+        (setf (graphics-state medium) (sheet-medium stream))
+        (with-stream-context stream
+            ((draw-p draw)
+             (save-p save)
+             (medium medium))
+          (funcall continuation stream)))
+      (with-stream-context stream
+          ((draw-p draw)
+           (save-p save))
+        (funcall continuation stream))))
 
 
 (defmethod stream-replay ((stream standard-output-recording-stream)
