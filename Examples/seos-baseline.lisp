@@ -105,7 +105,7 @@
                  (with-drawing-options (stream :text-size size :ink ink)
                    (format stream "~a " word))
                  (with-room-for-graphics (stream :first-quadrant t :move-cursor t)
-                   (draw-polygon* stream '(-20 0 0 25 20 0)
+                   (draw-polygon* stream '(0 0 20 25 40 0)
                                   :ink (compose-in ink (make-opacity .5)))))))
   (progn
     (print-header "Mean scenario for word wrap:" stream)
