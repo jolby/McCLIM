@@ -49,11 +49,33 @@
 (define-commutative-method region-union ((a standard-rectangle-set) (b polygon))
   (region-union (rectangle-set->polygon-union a) b))
 
+(define-commutative-method region-union
+    ((a standard-region-intersection) (b standard-region-union))
+  (collect (regions)
+    (dolist (region-b (region-set-regions b))
+      (cond
+        ;; Our intersection is already contained in this set.
+        ((region-contains-region-p region-b a)
+         (return-from region-union b))
+        ;; Our intersection contains this set element (skip)
+        ((region-contains-region-p a region-b))
+        (t (regions region-b))))
+    (make-instance 'standard-region-union :regions (list* a (regions)))))
+
 ;;; REGION-INTERSECTION
 
 ;;; STANDARD-REGION-UNION
 (define-commutative-method region-intersection
     ((a standard-region-union) (b bounding-rectangle))
+  (let ((res +nowhere+))
+    (map-over-region-set-regions
+     (lambda (r)
+       (setf res (region-union res (region-intersection r b))))
+     a)
+    res))
+
+(define-commutative-method region-intersection
+    ((a standard-region-union) (b standard-region-intersection))
   (let ((res +nowhere+))
     (map-over-region-set-regions
      (lambda (r)
