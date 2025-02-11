@@ -760,12 +760,13 @@ a presentation"
               (highl (frame-highlited-presentation frame)))
     (setf (frame-highlited-presentation frame) nil)
     (destructuring-bind (presentation . stream) highl
-      (with-output-recording-options (stream :record nil)
-        (funcall-presentation-generic-function highlight-presentation
-                                               (presentation-type presentation)
-                                               presentation
-                                               stream
-                                               :unhighlight))))
+      (when (sheet-grafted-p stream)
+        (with-output-recording-options (stream :record nil)
+          (funcall-presentation-generic-function highlight-presentation
+                                                 (presentation-type presentation)
+                                                 presentation
+                                                 stream
+                                                 :unhighlight)))))
   nil)
 
 (defun highlight-applicable-presentation (frame stream input-context
