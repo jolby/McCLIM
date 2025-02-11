@@ -242,7 +242,9 @@
   (with-sheet-medium-bound (pane (allocate-medium (port realizer) pane))
     (let ((space (compose-space pane)))
       (wrap-clim-pane pane nil :scroll-bars
-                      `(nil :width ,(space-requirement-min-width space)
+                      `(nil :min-width ,(space-requirement-min-width space)
+                            :min-height ,(space-requirement-min-height space)
+                            :width ,(space-requirement-min-width space)
                             :height ,(space-requirement-min-height space))))))
 
 (defmethod make-pane-1 :around
