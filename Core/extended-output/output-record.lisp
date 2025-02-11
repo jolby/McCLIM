@@ -197,25 +197,20 @@ the associated sheet can be determined."
 ;;; and end positions. This is a mixin that implements this. -- jd 2024-01-09
 
 (defclass updating-cursor-mixin ()
-  ((cursor  :initform (make-instance 'standard-text-cursor) :reader start-cursor
-            :reader record-text-cursor)
+  ((cursor  :initform (make-instance 'standard-text-cursor) :reader record-text-cursor)
+   (start-x :accessor output-record-start-position-x)
+   (start-y :accessor output-record-start-position-y)
    (final-x :accessor output-record-end-position-x)
    (final-y :accessor output-record-end-position-y)))
 
-(macrolet ((def-accessor (name jump)
-             `(progn
-                (defmethod ,name (stream)
-                  (,jump (start-cursor stream)))
-                (defmethod (setf ,name) (val stream)
-                  (setf (,jump (start-cursor stream)) val)))))
-  (def-accessor output-record-start-position-x cursor-position-x)
-  (def-accessor output-record-start-position-y cursor-position-y))
+(defmethod output-record-start-cursor-position ((self updating-cursor-mixin))
+  (values (output-record-start-position-x self)
+          (output-record-start-position-y self)))
 
-(defmethod output-record-start-cursor-position ((record updating-cursor-mixin))
-  (cursor-position (start-cursor record)))
-
-(defmethod* (setf output-record-start-cursor-position) (x y (record updating-cursor-mixin))
-  (setf (cursor-position (start-cursor record)) (values x y)))
+(defmethod* (setf output-record-start-cursor-position) (x y (self updating-cursor-mixin))
+  (setf (values (output-record-start-position-x self)
+                (output-record-start-position-y self))
+        (values x y)))
 
 (defmethod output-record-end-cursor-position ((self updating-cursor-mixin))
   (values (output-record-end-position-x self)
@@ -261,7 +256,7 @@ the associated sheet can be determined."
 (defun state-matches-stream-p (record stream)
   (or (output-record-fixed-position record)
       ;; Note: We don't match the y coordinate.
-      (= (cursor-position (start-cursor record))
+      (= (cursor-position (record-text-cursor record))
          (cursor-position (stream-text-cursor stream)))))
 
 
@@ -1627,11 +1622,21 @@ the associated sheet can be determined."
 
 (defclass standard-text-displayed-output-record (updating-cursor-mixin
                                                  text-displayed-output-record
-                                                 standard-displayed-output-record)
+                                                 standard-displayed-output-record
+                                                 standard-sequence-output-record)
   (;; Stream is used to query record dimensions and drawing options.
-   (stream :initarg :stream)
+   (stream
+    :reader text-output-record-stream
+    :initarg :stream)
+   ;; Was the text output record closed with a newline?
+   ;; ... otherwise it is possible to reopen it and join the next text.
+   (closed
+    :accessor text-output-record-closed
+    :initform nil)
    ;; All objects making the output record.
-   (records :initform (make-array 0 :adjustable t :fill-pointer t))))
+   (records
+    :accessor text-output-record-chunks
+    :initform (make-array 0 :adjustable t :fill-pointer t))))
 
 ;;; Forget MATCH-OUTPUT-RECORDS-1 for STANDARD-TEXT-DISPLAYED-OUTPUT-RECORD; it
 ;;; doesn't make sense because these records have state that is not initialized
@@ -1639,97 +1644,36 @@ the associated sheet can be determined."
 
 (defmethod output-record-equal and ((r1 standard-text-displayed-output-record)
                                     (r2 standard-text-displayed-output-record))
-  (and (equals (start-cursor r1) (start-cursor r2))
-       (eql (slot-value r1 'records) (slot-value r2 'records))))
+  (and (equals (record-text-cursor r1) (record-text-cursor r2))
+       (eql (text-output-record-chunks r1)
+            (text-output-record-chunks r2))))
 
 (defmethod print-object ((self standard-text-displayed-output-record) stream)
   (print-unreadable-object (self stream :type t :identity t)
-    (multiple-value-bind (x y) (cursor-position (start-cursor self))
-      (format stream "[~D ~D] (~D records)" x y (length (slot-value self 'records))))))
+    (multiple-value-bind (x y) (cursor-position (record-text-cursor self))
+      (format stream "[~D ~D] (~D records)" x y
+              (length (text-output-record-chunks self))))))
 
 ;;; Before implementing a dynamic reflow we must implement the repaint
 ;;; queue. Otherwise we'll get nasty race conditions. -- jd 2023-12-29
+;;;
+;;; Optimization opportunity: rewrapping lines in a resized windows with a lot
+;;; of lines may take a lot of time, even if most lines does not need wrapping,
+;;; because we need to check that for each line. We could amortize this cost by
+;;; maintaining a list of lines sorted by length, and rewrap from the longest
+;;; until the first line that fits in a viewport. -- jd 2024-11-18
 (defmethod replay-output-record ((self standard-text-displayed-output-record) stream
                                  &optional region (x-offset 0) (y-offset 0))
-  (declare (ignore region))
-  (let ((cursor (make-instance 'standard-text-cursor :sheet stream)))
-    (update-cursor cursor (start-cursor self))
-    (increment-cursor-position cursor x-offset y-offset)
-    (with-identity-transformation (stream)
-      (loop for record across (slot-value self 'records)
-            do (multiple-value-bind (x0 y0) (output-record-origin record)
-                 (multiple-value-bind (dx dy fx fy bx by ex ey)
-                     (stream-cursor-motion stream cursor record)
-                   (setf (cursor-offset cursor) (values bx by))
-                   (setf (cursor-extent cursor) (values ex ey))
-                   (replay-output-record record stream nil (- dx x0) (- dy y0))
-                   (setf (cursor-position cursor) (values fx fy))))))))
+  (declare (ignore self stream region x-offset y-offset))
+  (call-next-method))
 
-(defun update-output-record-cursor (self object)
-  (let* ((stream (slot-value self 'stream))
-         (start-cursor (start-cursor self))
-         (sheet-cursor (stream-text-cursor stream)))
-    (multiple-value-bind (x0 y0 fx fy bx by ex ey)
-        (stream-cursor-motion stream sheet-cursor object)
-      (declare (ignore x0 y0))
-      (setf (output-record-end-cursor-position self) (values fx fy)
-            (cursor-position sheet-cursor) (values fx fy)
-            (cursor-offset start-cursor) (values bx by)
-            (cursor-offset sheet-cursor) (values bx by)
-            (cursor-extent start-cursor) (values ex ey)
-            (cursor-extent sheet-cursor) (values ex ey)))))
-
-;;; Recomputes the cursor motion from scratch.
-(defun compute-output-record-cursor (self)
-  (let ((stream (slot-value self 'stream))
-        (cursor (start-cursor self)))
-    (multiple-value-bind (x0 y0) (output-record-start-cursor-position self)
-      (reset-stream-cursor stream cursor)
-      (setf (cursor-position cursor) (values x0 y0))
-      (update-cursor (stream-text-cursor stream) cursor)))
-  (loop for object across (slot-value self 'records) do
-    (update-output-record-cursor self object)))
-
-(defmethod tree-recompute-extent ((self standard-text-displayed-output-record))
-  (nest
-   (let ((start-cursor (start-cursor self))
-         (stream (slot-value self 'stream))))
-   (multiple-value-bind (cx cy) (output-record-start-cursor-position self))
-   (multiple-value-bind (fx fy) (output-record-end-cursor-position self))
-   (multiple-value-bind (sw sh) (cursor-size start-cursor))
-   (let (x1 y1 x2 y2)
-     (ecase (stream-line-direction stream)
-       (:left-to-right (setf x1 cx x2 fx))
-       (:right-to-left (setf x2 cx x1 fx))
-       (:top-to-bottom (setf y1 cy y2 fy))
-       (:bottom-to-top (setf y2 cy y1 fy)))
-     (ecase (stream-page-direction stream)
-       (:top-to-bottom (setf y1 cy y2 (+ fy sh)))
-       (:bottom-to-top (setf y2 cy y1 (- fy sh)))
-       (:left-to-right (setf x1 cx x2 (+ fx sw)))
-       (:right-to-left (setf x2 cx x1 (- fx sw))))
-     (setf (rectangle-edges* self)
-           (values (coordinate x1) (coordinate y1)
-                   (coordinate x2) (coordinate y2)))))
-  self)
+;;; The newline character is not part of the text output record, however it
+;;; signifies that it can't be reopened.
+(defun add-newline-output-to-text-record (self)
+  (setf (text-output-record-closed self) t))
 
 (defun add-object-to-text-record (self object)
-  (vector-push-extend object (slot-value self 'records)))
-
-;;; The newline character is not part of the text output record, however it may
-;;; influence the cursor (but only when there is no other content on the line).
-(defun add-newline-output-to-text-record (self)
-  (when (zerop (length (slot-value self 'records)))
-    (let* ((stream (slot-value self 'stream))
-           (start-cursor (start-cursor self))
-           (sheet-cursor (stream-text-cursor stream)))
-      (multiple-value-bind (x0 y0 fx fy bx by ex ey)
-          (stream-cursor-motion stream sheet-cursor "M")
-        (declare (ignore x0 y0 fx fy))
-        (setf (cursor-offset start-cursor) (values bx by)
-              (cursor-offset sheet-cursor) (values bx by)
-              (cursor-extent start-cursor) (values ex ey)
-              (cursor-extent sheet-cursor) (values ex ey))))))
+  (vector-push-extend object (text-output-record-chunks self)))
 
 (defmethod add-character-output-to-text-record
     ((self standard-text-displayed-output-record)
@@ -1742,10 +1686,10 @@ the associated sheet can be determined."
     ((self standard-text-displayed-output-record)
      string start end text-style width height baseline)
   (orf end (length string))
-  (let* ((objects (slot-value self 'records))
-         (stream (slot-value self 'stream))
-         (last-object (unless (emptyp objects)
-                        (last-elt objects)))
+  (let* ((chunks (text-output-record-chunks self))
+         (stream (text-output-record-stream self))
+         (last-object (unless (emptyp chunks)
+                        (last-elt chunks)))
          (ink (medium-ink stream))
          (line-direction (medium-line-direction stream))
          (page-direction (medium-page-direction stream)))
@@ -1760,7 +1704,7 @@ the associated sheet can be determined."
         (let* ((string (create-string string start end))
                (record (make-draw-text-output-record
                         stream string 0 0 text-style ink)))
-          (vector-push-extend record objects)))))
+          (vector-push-extend record chunks)))))
 
 (defmethod text-displayed-output-record-string
     ((self standard-text-displayed-output-record))
@@ -1769,15 +1713,15 @@ the associated sheet can be determined."
              (character (string object))
              (string object)
              (otherwise "@"))))
-    (let ((objects (slot-value self 'records)))
-      (cond ((= 0 (length objects))
-             "")
-            ((= 1 (length objects))
-             (to-string (elt objects 0)))
-            (t
-             (with-output-to-string (result)
-               (loop for object across objects
-                     do (write-string (to-string object) result))))))))
+    (let* ((chunks (text-output-record-chunks self))
+           (length (length chunks)))
+      (case length
+        (0 "")
+        (1 (to-string (elt chunks 0)))
+        (otherwise
+         (with-output-to-string (result)
+           (loop for object across chunks
+                 do (write-string (to-string object) result))))))))
 
 
 (defclass clipping-output-record (standard-tree-output-record)
@@ -1828,7 +1772,7 @@ the associated sheet can be determined."
     (values x0 y0)))
 
 (defmethod output-record-offset ((self standard-text-displayed-output-record))
-  (multiple-value-bind (x y) (cursor-offset (start-cursor self))
+  (multiple-value-bind (x y) (cursor-offset (record-text-cursor self))
     (values x y t)))
 
 (defmethod output-record-offset ((record compound-output-record))

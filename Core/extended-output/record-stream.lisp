@@ -323,29 +323,161 @@ add output recording facilities. It is not instantiable."))
   (declare (ignore text-style))
   (or (stream-current-text-output-record stream)
       (setf (stream-current-text-output-record stream)
-            (make-instance 'standard-text-displayed-output-record :stream stream))))
+            (stream-open-text-output-record stream))))
+
+(defun stream-advance-one-line (stream cursor soft-newline-p)
+  (nest
+   (let ((hspace (stream-horizontal-spacing stream))
+         (vspace (stream-vertical-spacing stream))))
+   (multiple-value-bind (x0 y0) (stream-cursor-initial-position stream))
+   ;; (multiple-value-bind (xn yn) (stream-cursor-final-position stream))
+   (multiple-value-bind (cx cy) (cursor-position cursor))
+   (multiple-value-bind (hsize vsize) (cursor-size cursor))
+   (multiple-value-bind (updated-cx updated-cy)
+       (ecase (stream-page-direction stream)
+         (:top-to-bottom (values x0 (+ cy vsize vspace)))
+         (:bottom-to-top (values x0 (- cy vsize vspace)))
+         (:left-to-right (values (+ cx hsize hspace) y0))
+         (:right-to-left (values (- cx hsize hspace) y0)))
+     (setf (cursor-position cursor) (values updated-cx updated-cy))))
+  (unless soft-newline-p
+    (empty-stream-cursor stream cursor))
+  (stream-advance-one-line-hook stream cursor soft-newline-p))
+
+(defun stream-advance-one-line-hook (stream cursor soft-newline-p)
+  (when-let ((after-line-break-fn (after-line-break stream)))
+    (letf (((stream-text-cursor stream) cursor))
+      (funcall after-line-break-fn stream soft-newline-p)
+      (stream-close-text-output-record stream))))
+
+;; FIXME wrapping the page to the beginning is a nonsense - the text overlaps
+;; with past output and is not readable at all. Figure out the right thing to
+;; do, for example (+ (* PAGE-NUM PAGE-OFF) INITIAL-POS). -- jd 2024-11-18
+(defun stream-advance-one-page (stream cursor)
+  (setf (cursor-position cursor) (stream-cursor-initial-position stream)))
+
+;;; FIXME merge both methods(?)
+(defgeneric %rewrap-text-output-record-chunk (stream cursor record chunk)
+  (:method (stream cursor record (chunk output-record))
+    (let* ((break-line-p (member (stream-end-of-line-action stream) '(:wrap :wrap*)))
+           (break-page-p (member (stream-end-of-page-action stream) '(:wrap :wrap*)))
+           (fresh-line-p (zerop (stream-text-offset stream cursor)))
+           (fresh-page-p (zerop (stream-page-offset stream cursor))))
+      (tagbody
+         (go :start-line)
+       :break-page
+         (stream-advance-one-page stream cursor)
+         (setf fresh-page-p t)
+         (setf fresh-line-p t)
+         (go :start-line)
+       :break-line
+         (stream-advance-one-line stream cursor t)
+         (setf fresh-line-p t)
+         (go :start-line)
+       :start-line
+         (multiple-value-bind (dx dy fx fy bx by ex ey eol-p eop-p)
+             (stream-cursor-motion stream cursor chunk)
+           (when (and eop-p break-page-p (not fresh-page-p))
+             (go :break-page))
+           (when (and eol-p break-line-p (not fresh-line-p))
+             (go :break-line))
+           (set-output-record-origin* chunk dx dy)
+           (add-output-record chunk record)
+           (setf (cursor-position cursor) (values fx fy)
+                 (cursor-offset cursor) (values bx by)
+                 (cursor-extent cursor) (values ex ey))))))
+  (:method (stream cursor record (chunk draw-text-output-record))
+    (let* ((break-line-p (member (stream-end-of-line-action stream) '(:wrap :wrap*)))
+           (break-page-p (member (stream-end-of-page-action stream) '(:wrap :wrap*)))
+           (fresh-page-p (zerop (stream-page-offset stream cursor)))
+           (string (slot-value chunk 'string))
+           (text-style (graphics-state-text-style chunk))
+           (ink (graphics-state-ink chunk))
+           (start 0)
+           (end (length string))
+           (split end))
+      (tagbody
+         (go :start-line)
+       :break-page
+         (stream-advance-one-page stream cursor)
+         (setf fresh-page-p t)
+         (go :start-line)
+       :break-line
+         (stream-advance-one-line stream cursor t)
+         (setf start split split end)
+         (go :start-line)
+       :start-line
+         (multiple-value-bind (dx dy fx fy bx by ex ey eol-p eop-p)
+             (stream-cursor-motion stream cursor string :start start :end end
+                                                        :text-style text-style)
+           (when (and eop-p break-page-p (not fresh-page-p))
+             (go :break-page))
+           (when (and eol-p break-line-p)
+             (setf split (stream-text-break stream cursor text-style
+                                            string start end)))
+           (let* ((sub-string (create-string string start split))
+                  (sub-record (make-draw-text-output-record stream sub-string dx dy
+                                                            text-style ink)))
+             (add-output-record sub-record record))
+           (setf (cursor-position cursor) (values fx fy)
+                 (cursor-offset cursor) (values bx by)
+                 (cursor-extent cursor) (values ex ey))
+           (when (and split (/= split end))
+             (setf fresh-page-p nil)
+             (go :break-line)))))))
+
+;;; This function takes TEXT-OUTPUT-RECORD-CHUNKS and depending on the record's
+;;; start position, stream margins and overflow actions splits them into parts
+;;; that are replayed onto the stream. These parts are added to the text output
+;;; record as children. The end cursor position is updated. -- jd 2024-11-15
+(defun rewrap-text-output-record (stream record)
+  (let* ((cursor (record-text-cursor record))
+         (chunks (text-output-record-chunks record)))
+    (domap (chunk chunks)
+      (multiple-value-bind (dx dy fx fy bx by ex ey)
+          (if (typep chunk 'gs-text-style-mixin)
+              (stream-cursor-motion stream cursor " " :text-style
+                                    (graphics-state-text-style chunk))
+              (stream-cursor-motion stream cursor chunk))
+        (declare (ignore dx dy fx fy))
+        (setf (cursor-offset cursor) (values bx by)
+              (cursor-extent cursor) (values ex ey))))
+    (domap (chunk chunks)
+      (%rewrap-text-output-record-chunk stream cursor record chunk))))
+
+;;; This function either creates a new one, or reopens the last output record.
+;;; Currently we simply create a new one.
+(defgeneric stream-open-text-output-record (stream)
+  (:method ((stream standard-output-recording-stream))
+    (make-instance 'standard-text-displayed-output-record :stream stream)))
 
 (defmethod stream-close-text-output-record ((stream standard-output-recording-stream))
-  (with-stream-history-locked (stream :write-text)
-    (when-let ((record (stream-current-text-output-record stream)))
-      (setf (stream-current-text-output-record stream) nil)
-      (when (stream-recording-p stream)
-        (update-cursor (start-cursor record) (stream-text-cursor stream))
-        (setf (output-record-end-cursor-position record)
-              (stream-cursor-position stream))
-        (compute-output-record-cursor record)
+  ;; INV STREAM-CURRENT-TEXT-OUTPUT-RECORD is thread-local. -- jd 2024-11-15
+  (when-let ((record (stream-current-text-output-record stream)))
+    (setf (stream-current-text-output-record stream) nil)
+    (with-stream-history-locked (stream :write-text)
+      (let ((stream-cursor (stream-text-cursor stream))
+            (record-cursor (record-text-cursor record)))
+        (setf (cursor-position record-cursor)
+              (cursor-position stream-cursor))
+        (tracking-cursor (stream record-cursor record)
+          (rewrap-text-output-record stream record))
+        (update-cursor stream-cursor record-cursor)
         (tree-recompute-extent record)
         (stream-add-output-record stream record)
-        (setf (needs-scroll-p stream) t))
+        (when (text-output-record-closed record)
+          (stream-advance-one-line stream stream-cursor nil)))
+      (setf (needs-scroll-p stream) t)
       t)))
 
-;;; FIXME do we really need to lock whole recording for this? Perhaps we could
-;;; lock only the text record until it is added? -- jd 2024-09-20
 (defmacro with-stream-text-output-record ((record stream) &body body)
   (check-type stream symbol)
-  `(with-stream-history-locked (,stream :write)
-     (let ((,record (stream-text-output-record ,stream nil)))
-       ,@body)))
+  `(let ((,record (stream-text-output-record ,stream nil)))
+     ,@body))
+
+(defun stream-add-record-output (stream record)
+  (with-stream-text-output-record (text-record stream)
+    (add-object-to-text-record text-record record)))
 
 (defmethod stream-add-character-output ((stream standard-output-recording-stream)
                                         character text-style width height baseline)
@@ -361,160 +493,44 @@ add output recording facilities. It is not instantiable."))
     (add-string-output-to-text-record
      text-record string start end text-style width height baseline)))
 
-(defun stream-add-tab-output (stream)
-  (stream-add-object-output stream "        "))
-
 (defun stream-add-newline-output (stream soft-newline-p)
+  (declare (ignore soft-newline-p))
   (with-stream-text-output-record (text-record stream)
     (add-newline-output-to-text-record text-record)
-    (nest
-     (let ((cursor (stream-text-cursor stream))
-           (hspace (stream-horizontal-spacing stream))
-           (vspace (stream-vertical-spacing stream))))
-     (multiple-value-bind (x0 y0) (stream-cursor-initial-position stream))
-     ;; (multiple-value-bind (xn yn) (stream-cursor-final-position stream))
-     (multiple-value-bind (cx cy) (cursor-position cursor))
-     (multiple-value-bind (hsize vsize) (cursor-size cursor))
-     (multiple-value-bind (updated-cx updated-cy)
-         (ecase (stream-page-direction stream)
-           (:top-to-bottom (values x0 (+ cy vsize vspace)))
-           (:bottom-to-top (values x0 (- cy vsize vspace)))
-           (:left-to-right (values (+ cx hsize hspace) y0))
-           (:right-to-left (values (- cx hsize hspace) y0)))
-       (unless #- (or) nil
-               #+ (or) soft-newline-p
-         (stream-close-text-output-record stream)
-         (empty-stream-cursor stream cursor))
-       (setf (cursor-position cursor) (values updated-cx updated-cy)))))
-  (when-let ((after-line-break-fn (after-line-break stream)))
-    (funcall after-line-break-fn stream soft-newline-p))
-  ;; The output is finished by the caller to avoid calling it from inside the
-  ;; history lock. That said see a FIXME in WITH-STREAM-TEXT-OUTPUT-RECORD.
-  #+ (or) (force-output stream))
-
-(defun stream-add-record-output (stream record)
-  (with-stream-text-output-record (text-record stream)
-    (nest
-     (with-identity-transformation (stream))
-     (let* ((cursor (stream-text-cursor stream))
-            (end-of-page-action (stream-end-of-page-action stream))
-            (end-of-line-action (stream-end-of-line-action stream))
-            (wrapl (member end-of-line-action '(:wrap :wrap*)))))
-     (tagbody
-        (go :start-line)
-      :break-page
-        (setf (stream-cursor-position stream)
-              (stream-cursor-initial-position stream))
-        (go :start-line)
-      :break-line
-        (stream-add-newline-output stream t)
-      :start-line
-        (multiple-value-bind (dx dy fx fy bx by ex ey eol-p eop-p)
-            (stream-cursor-motion stream cursor record)
-          (declare (ignore dx dy fx fy))
-          (when (and eop-p (member end-of-page-action '(:wrap :wrap*)))
-            (go :break-page))
-          (when (and eol-p wrapl (plusp (stream-text-offset stream cursor)))
-            (go :break-line))
-          (setf (cursor-offset cursor) (values bx by))
-          (setf (cursor-extent cursor) (values ex ey))
-          (add-object-to-text-record text-record record))))))
+    (stream-close-text-output-record stream)))
 
 (defun stream-add-text-output (stream string start end)
   (let ((force-p nil))
     (with-stream-text-output-record (text-record stream)
       (declare (ignore text-record))
-      (let ((seg-start start)
-            (end (or end (length string))))
-        (loop for i from start below end do
-          (case (char string i)
-            (#\newline
-             (stream-add-vector-output stream string seg-start i)
-             (stream-add-newline-output stream nil)
-             (setq seg-start (1+ i))
-             (setf force-p t))
-            (#\tab
-             (stream-add-vector-output stream string seg-start i)
-             (stream-add-tab-output stream)
-             (setq seg-start (1+ i)))))
-        (stream-add-vector-output stream string seg-start end)))
-    (when force-p
-      (force-output stream))))
-
-;;; FIXME we can call STREAM-CURSOR-MOTION for the whole vector, but what about
-;;; drawing then? (in other words - implement line-aware REPLAY-OUTPUT-RECORD).
-(defun stream-add-vector-output (stream vector start end)
-  (with-stream-text-output-record (text-record stream)
-    (declare (ignore text-record))
-    (nest
-     (with-identity-transformation (stream))
-     (let* ((cursor (stream-text-cursor stream))
-            (end-of-page-action (stream-end-of-page-action stream))
-            (end-of-line-action (stream-end-of-line-action stream))
-            (text-style (medium-text-style stream))
-            (split end)
-            (wrapl (member end-of-line-action '(:wrap :wrap*)))))
-     (tagbody
-        (go :start-line)
-      :break-page
-        (setf (stream-cursor-position stream)
-              (stream-cursor-initial-position stream))
-        (go :start-line)
-      :break-line
-        (stream-add-newline-output stream t)
-        (setf start split
-              split end)
-      :start-line
-        (multiple-value-bind (dx dy fx fy bx by ex ey eol-p eop-p)
-            (stream-cursor-motion stream cursor vector :start start :end end
-                                                       :text-style text-style)
-          (declare (ignore dx dy fx fy))
-          (when (and eop-p (member end-of-page-action '(:wrap :wrap*)))
-            (go :break-page))
-          (when (and eol-p wrapl)
-            (setf split (stream-text-break stream cursor vector start end)))
-          (setf (cursor-offset cursor) (values bx by))
-          (setf (cursor-extent cursor) (values ex ey))
-
-          (stream-add-object-output stream vector start (or split end))
-
-          (when (and split (/= split end))
-            (go :break-line)))))))
-
-;;; DWIM operator.
-(defun stream-add-object-output (stream object &optional start end)
-  (let ((force-p nil))
-    (etypecase object
-      (character
-       (let* ((text-style (medium-text-style stream))
-              (height (text-style-height text-style stream))
-              (base-y (text-style-ascent text-style stream))
-              (width (stream-character-width stream object :text-style text-style)))
-         (case object
-           (#\newline
-            (stream-add-newline-output stream nil)
-            (setf force-p t))
-           (#\tab
-            (stream-add-tab-output stream))
-           (otherwise
-            (stream-add-character-output
-             stream object text-style width height base-y)))))
-      (string
-       (let* ((text-style (medium-text-style stream))
-              (height (text-style-height text-style stream))
-              (base-y (text-style-ascent text-style stream))
-              (width (stream-string-width stream object :text-style text-style
-                                                        :start start :end end)))
-         (stream-add-string-output
-          stream object start end text-style width height base-y)))
-      (output-record
-       (stream-add-record-output stream object))
-      (vector
-       (orf start 0)
-       (orf end (length object))
-       (loop for index from start below end
-             for record = (aref object index) do
-               (stream-add-record-output stream record))))
+      (let* ((text-style (medium-text-style stream))
+             (text-style-height (text-style-height text-style stream))
+             (text-style-base-y (text-style-ascent text-style stream))
+             (seg-start start)
+             (end (or end (length string))))
+        (flet ((stream-add-string-output (string start end)
+                 ;; XXX ADD-STRING-OUTPUT-TO-TEXT-RECORD does not care about
+                 ;; width and cursor is updated on the result of calling
+                 ;; STREAM-CURSOR-MOTION , so we could skip this computation.
+                 ;; -- jd 2024-11-15
+                 (let ((width (stream-string-width stream string
+                                                   :text-style text-style
+                                                   :start start :end end)))
+                   (stream-add-string-output
+                    stream string start end text-style
+                    width text-style-height text-style-base-y))))
+          (loop for i from start below end do
+            (case (char string i)
+              (#\newline
+               (stream-add-string-output string seg-start i)
+               (stream-add-newline-output stream nil)
+               (setq seg-start (1+ i))
+               (setf force-p t))
+              (#\tab
+               (stream-add-string-output string seg-start i)
+               (stream-add-string-output "        " 0 8)
+               (setq seg-start (1+ i)))))
+          (stream-add-string-output string seg-start end))))
     (when force-p
       (force-output stream))))
 

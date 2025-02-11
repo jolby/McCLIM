@@ -218,7 +218,7 @@
         (:bottom-to-top (- y2 cy))))))
 
 ;;; FIXME we probably should plug UAX-14 here.
-(defun stream-text-break (sheet cursor text start end)
+(defun stream-text-break (sheet cursor text-style text start end)
   (orf start 0)
   (orf end (length text))
   (when (>= start end)
@@ -229,7 +229,8 @@
         (end-of-line (stream-end-of-line-action sheet)))
     (labels ((size (text start end)
                (multiple-value-bind (sum-w sum-h)
-                   (text-metrics sheet text :start start :end end)
+                   (text-metrics sheet text :start start :end end
+                                            :text-style text-style)
                  (ecase direction
                    ((:left-to-right :right-to-left) sum-w)
                    ((:top-to-bottom :bottom-to-top) sum-h))))
