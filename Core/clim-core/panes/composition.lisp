@@ -140,45 +140,6 @@
                `(locally
                     ,@(walk body))))))
 
-;;;; Layout Utilities
-
-(defun layout-child (child align-x align-y x y width height)
-  "Allocates space to a child of a pane.
-   x, y, width, height designate the area of available space.
-   align-x, align-y name the desired child alignment.
-   If the child does not have enough strechability to cover all of the
-   given area, it is aligned within that area according to the given
-   options.
-
-   As a special option we allow align-x or align-y be :expand, which
-   means that the child wouldn't be aligned in that direction but its
-   size would be forced."
-  (let* ((sr           (compose-space child))
-         ;; The child's dimension is clamped within its min/max space requirement
-         (child-width  (if (eql :expand align-x)
-                           width
-                           (clamp width
-                                  (space-requirement-min-width sr)
-                                  (space-requirement-max-width sr))))
-         (child-height (if (eql :expand align-y)
-                           height
-                           (clamp height
-                                  (space-requirement-min-height sr)
-                                  (space-requirement-max-height sr))))
-         ;; Align the child within the available area
-         (child-x      (ecase align-x
-                         ((:left)   x)
-                         ((:center) (+ x (/ (- width child-width) 2)))
-                         ((:right)  (+ x (- width child-width)))
-                         ((:expand)  x) ))
-         (child-y      (ecase align-y
-                         ((:top)    y)
-                         ((:center) (+ y (/ (- height child-height) 2)))
-                         ((:bottom) (+ y (- height child-height)))
-                         ((:expand)  y) )))
-    ;; Actually layout the child
-    (move-and-resize-sheet child child-x child-y child-width child-height)))
-
 ;;;;
 ;;;; Composite Panes
 ;;;;
@@ -275,7 +236,7 @@
            (hs (clamp height
                       (space-requirement-min-height req)
                       (space-requirement-max-height req))))
-      (resize-sheet child ws hs))))
+      (%layout-sheet child ws hs))))
 
 (defmethod handle-event ((sheet top-level-sheet-pane)
                          (event window-configuration-event))

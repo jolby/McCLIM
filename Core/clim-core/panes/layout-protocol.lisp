@@ -265,6 +265,55 @@
         (allocate-space sheet width height)
         (resize-sheet sheet width height))))
 
+;;; FIXME instead of calling MOVE-AND-RESIZE-SHEET, MOVE-SHEET and RESIZE-SHEET
+;;; all composition sheets should call LAYOUT-CHILD, otherwise, when the sheet
+;;; does not change its region, ALLOCATE-SPACE calls are not propagated to child.
+;;; -- jd 2025-02-11
+(defun layout-child (child align-x align-y x y width height)
+  "Allocates space to a child of a pane.
+   x, y, width, height designate the area of available space.
+   align-x, align-y name the desired child alignment.
+   If the child does not have enough strechability to cover all of the
+   given area, it is aligned within that area according to the given
+   options.
+
+   As a special option we allow align-x or align-y be :expand, which
+   means that the child wouldn't be aligned in that direction but its
+   size would be forced."
+  (let* ((sr           (compose-space child))
+         ;; The child's dimension is clamped within its min/max space requirement
+         (child-width  (if (eql :expand align-x)
+                           width
+                           (clamp width
+                                  (space-requirement-min-width sr)
+                                  (space-requirement-max-width sr))))
+         (child-height (if (eql :expand align-y)
+                           height
+                           (clamp height
+                                  (space-requirement-min-height sr)
+                                  (space-requirement-max-height sr))))
+         ;; Align the child within the available area
+         (child-x      (ecase align-x
+                         ((:left)   x)
+                         ((:center) (+ x (/ (- width child-width) 2)))
+                         ((:right)  (+ x (- width child-width)))
+                         ((:expand)  x) ))
+         (child-y      (ecase align-y
+                         ((:top)    y)
+                         ((:center) (+ y (/ (- height child-height) 2)))
+                         ((:bottom) (+ y (- height child-height)))
+                         ((:expand)  y) )))
+    ;; Actually layout the child.
+    (with-bounding-rectangle* (x0 y0 :width ws :height hs) child
+      (if (and (= x0 child-x)
+               (= y0 child-y)
+               (= ws child-width)
+               (= hs child-height))
+          (allocate-space child ws hs)
+          (move-and-resize-sheet child
+                                 child-x child-y
+                                 child-width child-height)))))
+
 ;;; Note
 
 ;;; This is how I read the relevant section of the specification:
