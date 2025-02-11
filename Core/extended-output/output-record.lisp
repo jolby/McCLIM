@@ -242,23 +242,6 @@ the associated sheet can be determined."
          (setf (output-record-end-cursor-position ,record)
                (cursor-position ,tracked-cursor))))))
 
-;;; XXX Add to values we test, obviously.
-;;;
-;;; Well, maybe not.  The goal is to support output records that have moved
-;;; but that are otherwise clean. I.e., some previous part of the output has
-;;; changed (lines added or deleted, for example). If the stream cursor
-;;; position is different, I'm not sure now that the code for the updating
-;;; output record needs to be rerun; I think we could use only the difference
-;;; in cursor position to move the record. Any other graphics state change --
-;;; like a different foreground color -- should probably be handled by the
-;;; programmer forcing all new output.
-
-(defun state-matches-stream-p (record stream)
-  (or (output-record-fixed-position record)
-      ;; Note: We don't match the y coordinate.
-      (= (cursor-position (record-text-cursor record))
-         (cursor-position (stream-text-cursor stream)))))
-
 
 ;;; 16.2 Output Records: BASIC-OUTPUT-RECORD
 

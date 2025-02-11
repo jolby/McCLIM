@@ -277,9 +277,8 @@ in an equalp hash table")
                (with-new-output-record (stream)
                  (clear-output-record record)
                  (funcall continuation stream)))))
-          ((or (not (state-matches-stream-p record stream))
-               (not (funcall cache-test cache-value
-                             (output-record-cache-value record))))
+          ((not (funcall cache-test cache-value
+                         (output-record-cache-value record)))
            (let ((*current-updating-output* record))
              (tracking-cursor (stream cursor record)
                (compute-new-output-records-1 record stream continuation))
