@@ -133,7 +133,8 @@
   "Like compute-new-output-records with an explicit displayer function."
   (check-type record standard-updating-output-record)
   (stream-add-dirty-region stream record)
-  (clear-output-record record)
+  (when-let ((sub-record (sub-record record)))
+    (delete-output-record sub-record record))
   (let ((cursor (stream-text-cursor stream)))
     (tracking-cursor (stream cursor record)
       (with-stream-draw-record (stream record)
@@ -260,7 +261,7 @@ in an equalp hash table")
                                         (parent-cache nil))
   (setf parent-cache (or parent-cache *current-updating-output* stream))
   (when (eq unique-id *no-unique-id*)
-    (setq unique-id (incf (id-counter parent-cache))))
+    (setq unique-id (gensym "UNIQUE-ID")))
   (let ((record (get-from-map parent-cache unique-id id-test)))
     ;; INV since there is a sub-record the start position is bound.
     (when (and fixed-position record (sub-record record))

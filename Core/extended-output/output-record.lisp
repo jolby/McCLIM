@@ -1875,9 +1875,6 @@ the associated sheet can be determined."
 
 (defclass updating-output-map-mixin ()
   ((id-map :accessor id-map :initform nil)
-   (id-counter :accessor id-counter :initform 0
-               :documentation "The counter used to assign unique ids to
-                updating output records without one.")
    (tester-function :accessor tester-function :initform 'none
                     :documentation "The function used to lookup
   updating output records in this map if unique; otherwise, :mismatch.")
@@ -1907,11 +1904,9 @@ the associated sheet can be determined."
     (explode-map-hash map)
     (setf (tester-function map) :mismatch)))
 
-(defgeneric clear-map (map)
-  (:method ((map updating-output-map-mixin))
-    (setf (id-map map) nil)
-    (setf (id-counter map) 0)
-    (setf (element-count map) 0)))
+(defun clear-map (map)
+  (setf (id-map map) nil)
+  (setf (element-count map) 0))
 
 ;;; Perhaps these should be generic functions, but in the name of premature
 ;;; optimization they're not :)
