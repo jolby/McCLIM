@@ -1485,9 +1485,9 @@ outside the clipping area should be grey.")
     "Draws 12 unfilled ovals in various orientations, including one that reduces to a single line and another that yields a circle."
   (declare (ignore frame))
   (let ((scale 0.8))
-    (with-room-for-graphics (stream :first-quadrant nil)
+    (with-room-for-graphics (stream :first-quadrant nil :move-cursor t)
       (with-scaling (stream scale scale)
-        (with-translation (stream  0 100)
+        (with-translation (stream 300 0)
           (loop for theta from 0.0 below (* 2 pi) by (/ (* 2 pi) 11)
                 do (let* ((x2 (* 250 (sin theta)))
                           (y2 (* 250 (cos theta)))
@@ -1510,9 +1510,9 @@ outside the clipping area should be grey.")
     "Draws 12 filled ovals in various orientations, including one that reduces to a single line and another that yields a circle. The ovals overlap so it is not possible to make out all 12 ovals."
   (declare (ignore frame))
   (let ((scale 0.8))
-    (with-room-for-graphics (stream :first-quadrant nil)
+    (with-room-for-graphics (stream :first-quadrant nil :move-cursor t)
       (with-scaling (stream scale scale)
-        (with-translation (stream  0 100)
+        (with-translation (stream 300 0)
           (loop for theta from 0.0 below (* 2 pi) by (/ (* 2 pi) 11)
                 do (let* ((x2 (* 250 (sin theta)))
                           (y2 (* 250 (cos theta)))
@@ -1709,19 +1709,19 @@ outside the clipping area should be grey.")
 (define-drawing-test "Bordered" "Empty Records 1" (frame stream)
     ""
   (declare (ignore frame))
-  (surrounding-output-with-border (stream :shape :rectangle)
+  (surrounding-output-with-border (stream :shape :rectangle :move-cursor nil)
     (draw-circle* stream 100 200 40)
     (with-new-output-record (stream)))
-  (surrounding-output-with-border (stream :shape :oval)
+  (surrounding-output-with-border (stream :shape :oval :move-cursor nil)
     (draw-circle* stream 300 200 40)
     (with-new-output-record (stream)))
-  (surrounding-output-with-border (stream :shape :rounded)
+  (surrounding-output-with-border (stream :shape :rounded :move-cursor nil)
     (draw-circle* stream 100 350 40)
     (with-new-output-record (stream)))
-  (surrounding-output-with-border (stream :shape :ellipse)
+  (surrounding-output-with-border (stream :shape :ellipse :move-cursor nil)
     (draw-circle* stream 300 350 40)
     (with-new-output-record (stream)))
-  (surrounding-output-with-border (stream :shape :drop-shadow)
+  (surrounding-output-with-border (stream :shape :drop-shadow :move-cursor nil)
     (draw-circle* stream 100 500 40)
     (with-new-output-record (stream))))
 
@@ -1735,13 +1735,14 @@ outside the clipping area should be grey.")
             with n = 12
             for i from 0 below n do
             (setf (stream-cursor-position stream)
-                  (values (* outer-radius (sin (* i 2 pi (/ n))))
-                          (* outer-radius (cos (* i 2 pi (/ n))))))
+                  (values (+ (* outer-radius (sin (* i 2 pi (/ n)))) 250)
+                          (+ (* outer-radius (cos (* i 2 pi (/ n)))) 250)))
             (surrounding-output-with-border (stream :shape :ellipse
                                                     :circle t
                                                     :min-radius inner-radius
                                                     :shadow +gray88+
                                                     :shadow-offset 7
+                                                    :move-cursor t
                                                     :filled t
                                                     :line-thickness 1
                                                     :background +gray50+
