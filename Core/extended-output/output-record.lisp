@@ -238,16 +238,14 @@ the associated sheet can be determined."
                 (output-record-end-position-y self))
         (values x y)))
 
-(defun move-output-record (self dx dy)
-  ;(assert (not (output-record-fixed-position record)))
-  (incf (output-record-start-position-x self) dx)
-  (incf (output-record-start-position-y self) dy)
-  (incf (output-record-end-position-x self) dx)
-  (incf (output-record-end-position-y self) dy))
-
 (defmethod* (setf output-record-position) :before (nx ny (self updating-cursor-mixin))
   (multiple-value-bind (ox oy) (output-record-position self)
-    (move-output-record self (- nx ox) (- ny oy))))
+    (let ((dx (- nx ox))
+          (dy (- ny oy)))
+      (incf (output-record-start-position-x self) dx)
+      (incf (output-record-start-position-y self) dy)
+      (incf (output-record-end-position-x self) dx)
+      (incf (output-record-end-position-y self) dy))))
 
 (defmacro tracking-cursor ((stream cursor record) &body body)
   (declare (ignore stream))
