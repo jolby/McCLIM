@@ -249,13 +249,14 @@ the associated sheet can be determined."
 
 (defmacro tracking-cursor ((stream cursor record) &body body)
   (declare (ignore stream))
-  (with-gensyms (tracked-cursor)
+  (with-gensyms (tracked-cursor cx cy)
     `(let ((,tracked-cursor ,cursor))
-       (setf (output-record-start-cursor-position ,record)
-             (cursor-position ,tracked-cursor))
-       (multiple-value-prog1 (progn ,@body)
-         (setf (output-record-end-cursor-position ,record)
-               (cursor-position ,tracked-cursor))))))
+       (multiple-value-bind (,cx ,cy) (cursor-position ,tracked-cursor)
+         (setf (output-record-start-cursor-position ,record) (values ,cx ,cy))
+         (multiple-value-prog1 (progn ,@body)
+           (setf (output-record-end-cursor-position ,record)
+                 (cursor-position ,tracked-cursor))
+           (set-output-record-origin ,record ,cx ,cy))))))
 
 
 ;;; 16.2 Output Records: BASIC-OUTPUT-RECORD
