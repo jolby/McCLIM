@@ -281,10 +281,9 @@ in an equalp hash table")
              (setq record *current-updating-output*)
              (compute-new-output-records/invoke-displayer record stream)
              (add-to-map parent-cache record  unique-id id-test)))
-          (all-new
-           (compute-new-output-records/invoke-displayer record stream))
-          ((not (funcall cache-test cache-value
-                         (output-record-cache-value record)))
+          ((or all-new
+               (not (funcall cache-test cache-value
+                             (output-record-cache-value record))))
            (let ((*current-updating-output* record))
              (setf (output-record-displayer record) continuation)
              (setf (parent-cache record) parent-cache)
