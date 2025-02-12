@@ -1839,9 +1839,12 @@ the associated sheet can be determined."
 
 (defmethod output-record-offset ((record output-record))
   "Fall- fall back method :-)"
-  (with-bounding-rectangle* (:height height) record
-    (values 0 height nil)))
+  (values 0 0 nil))
 
+;;; Good idea? Not so much! While the origin may be a good place to match
+;;; baselines, it all goes awry when we move the record -- origin changes and
+;;; the baseline is lost - we have then the absolute offset. -- jd 2025-02-12
+#+ (or)
 (defmethod output-record-offset ((record basic-output-record))
   "Fall back method"
   (multiple-value-bind (x0 y0) (output-record-origin record)
