@@ -1807,10 +1807,11 @@ the associated sheet can be determined."
   (region-contains-position-p (graphics-state-clip record) x y))
 
 (defun fixup-clip-rectangle-edges* (self)
-  (setf (rectangle-edges* self)
-        (bounding-rectangle*
-         (region-intersection (bounding-rectangle (graphics-state-clip self))
-                              self))))
+  (let ((clip (graphics-state-clip self)))
+    (when (bounding-rectangle-p clip)
+      (setf (rectangle-edges* self)
+            (bounding-rectangle*
+             (region-intersection (bounding-rectangle clip) self))))))
 
 (defmethod recompute-extent-for-new-child :after
     ((self clipping-output-record) child)
