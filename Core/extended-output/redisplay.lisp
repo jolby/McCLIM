@@ -135,6 +135,9 @@
   (stream-add-dirty-region stream record)
   (when-let ((sub-record (sub-record record)))
     (delete-output-record sub-record record))
+  ;; We need to ensure that there is no open text line so that
+  ;; WITH-NEW-OUTPUT-RECORD won't add the line as a SUB-RECORD when the line.
+  (stream-close-text-output-record stream)
   (let ((cursor (stream-text-cursor stream)))
     (tracking-cursor (stream cursor record)
       (with-stream-draw-record (stream record)
