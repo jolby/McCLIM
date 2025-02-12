@@ -37,11 +37,11 @@
 
 (defmethod redisplay-frame-pane
     ((frame application-frame) (pane clim-stream-pane) &key force-p)
+  (reset-stream-cursor pane (stream-text-cursor pane))
   (let ((incremental-redisplay (pane-incremental-redisplay pane)))
     (cond ((not incremental-redisplay)
            (invoke-display-function frame pane))
-          ((or (null (updating-record pane))
-               force-p)
+          ((or (null (updating-record pane)) force-p)
            (setf (updating-record pane)
                  (updating-output (pane :unique-id 'top-level)
                    (invoke-display-function frame pane))))
