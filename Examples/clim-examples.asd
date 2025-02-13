@@ -69,6 +69,7 @@
                (:file "indirect-gestures")
                (:file "wrfg-test")
                (:file "unique-id-test")
+               (:file "animation-pulse")
                (:file "demodemo")
                (:module "images"
                 :components ((:static-file "glider.png")
