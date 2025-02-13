@@ -267,59 +267,65 @@ in an equalp hash table")
             (null unique-id))
     (setq unique-id (gensym "UNIQUE-ID")))
   (let ((record (get-from-map parent-cache unique-id id-test)))
+    (if (null record)
+        (with-new-output-record
+            (stream record-type *current-updating-output*
+                    :unique-id unique-id
+                    :id-test id-test
+                    :cache-value cache-value
+                    :cache-test cache-test
+                    :fixed-position fixed-position
+                    :displayer continuation
+                    :parent-cache parent-cache
+                    :stream stream
+                    :parent-updating-output *current-updating-output*)
+          (setq record *current-updating-output*)
+          (compute-new-output-records/invoke-displayer record stream)
+          (add-to-map parent-cache record  unique-id id-test))
+        (progn
+          ;; FIXME update ID-TEST and PARENT-UPDATING-OUTPUT? -- jd 2025-02-13
+          (setf (output-record-displayer record)  continuation
+                (parent-cache record)             parent-cache
+                (output-record-cache-test record) cache-test
+                (output-record-fixed-position record) fixed-position)
+          (update-output-record record stream cache-value all-new)))
+    record))
+
+(defun update-output-record (record stream cache-value all-new)
+  (let ((fixed-position (output-record-fixed-position record)))
     ;; INV since there is a sub-record the start position is bound.
-    (when (and fixed-position record (sub-record record))
+    (when (and fixed-position (sub-record record))
       (setf (stream-cursor-position stream)
             (output-record-start-cursor-position record)))
-    (cond ((null record)
-           (with-new-output-record
-               (stream record-type *current-updating-output*
-                       :unique-id unique-id
-                       :id-test id-test
-                       :cache-value cache-value
-                       :cache-test cache-test
-                       :fixed-position fixed-position
-                       :displayer continuation
-                       :parent-cache parent-cache
-                       :stream stream
-                       :parent-updating-output *current-updating-output*)
-             (setq record *current-updating-output*)
-             (compute-new-output-records/invoke-displayer record stream)
-             (add-to-map parent-cache record  unique-id id-test)))
-          ((or all-new
-               (not (funcall cache-test cache-value
-                             (output-record-cache-value record))))
-           (let ((*current-updating-output* record))
-             (setf (output-record-displayer record) continuation)
-             (setf (parent-cache record) parent-cache)
-             (setf (output-record-cache-value record) cache-value)
-             (compute-new-output-records/update-parent record stream)
-             (compute-new-output-records/invoke-displayer record stream)))
-          ;; It doesn't need to be updated, but it does go into the parent's
-          ;; sequence of records.
-          ((output-record-fixed-position record)
-           (setf (output-record-displayer record) continuation)
-           (setf (parent-cache record) parent-cache)
-           (setf (output-record-dirty record) :clean)
-           (compute-new-output-records/update-parent record stream))
-          ;; It doesn't need to be updated, but it does go into the parent's
-          ;; sequence of records. The record also needs to be moved.
-          (t
-           (nest
-            (multiple-value-bind (cx cy) (stream-cursor-position stream))
-            (multiple-value-bind (sx sy) (output-record-start-cursor-position record))
-            (let* ((dx (- cx sx))
-                   (dy (- cy sy))
-                   (cleanp (= dx dy 0)))
-              (setf (output-record-displayer record) continuation)
-              (setf (parent-cache record) parent-cache)
-              (setf (output-record-dirty record) (if cleanp :clean :moved))
-              (compute-new-output-records/update-parent record stream)
-              (when (not cleanp)
-                (set-output-record-origin* record cx cy))
-              (setf (stream-cursor-position stream)
-                    (output-record-end-cursor-position record))))))
-    record))
+    (cond
+      ((or all-new
+           (not (funcall (output-record-cache-test record)
+                         cache-value
+                         (output-record-cache-value record))))
+       (let ((*current-updating-output* record))
+         (setf (output-record-cache-value record) cache-value)
+         (compute-new-output-records/update-parent record stream)
+         (compute-new-output-records/invoke-displayer record stream)))
+      ;; It doesn't need to be updated, but it does go into the parent's
+      ;; sequence of records.
+      (fixed-position
+       (setf (output-record-dirty record) :clean)
+       (compute-new-output-records/update-parent record stream))
+      ;; It doesn't need to be updated, but it does go into the parent's
+      ;; sequence of records. The record also needs to be moved.
+      (t
+       (nest
+        (multiple-value-bind (cx cy) (stream-cursor-position stream))
+        (multiple-value-bind (sx sy) (output-record-start-cursor-position record))
+        (let* ((dx (- cx sx))
+               (dy (- cy sy))
+               (cleanp (= dx dy 0)))
+          (setf (output-record-dirty record) (if cleanp :clean :moved))
+          (compute-new-output-records/update-parent record stream)
+          (when (not cleanp)
+            (set-output-record-origin* record cx cy))
+          (setf (stream-cursor-position stream)
+                (output-record-end-cursor-position record))))))))
 
 ;;; The Franz user guide says that updating-output does &allow-other-keys, and
 ;;; some code I've encountered does mention other magical arguments, so we'll

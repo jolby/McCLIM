@@ -1994,11 +1994,11 @@ the associated sheet can be determined."
     :accessor output-record-cache-value
     :initarg :cache-value)
    (cache-test
-    :reader output-record-cache-test
+    :accessor output-record-cache-test
     :initarg :cache-test
     :initform #'eql)
    (fixed-position
-    :reader output-record-fixed-position
+    :accessor output-record-fixed-position
     :initarg :fixed-position :initform nil)
    (displayer
     :accessor output-record-displayer
