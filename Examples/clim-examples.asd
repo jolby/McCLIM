@@ -68,6 +68,7 @@
                (:file "nested-clipping")
                (:file "indirect-gestures")
                (:file "wrfg-test")
+               (:file "unique-id-test")
                (:file "demodemo")
                (:module "images"
                 :components ((:static-file "glider.png")
