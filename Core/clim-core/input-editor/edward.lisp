@@ -153,43 +153,41 @@
 
 (defun edward-buffer-extent (editor)
   "Computes the space requied to show all text in the buffer."
-  (with-sheet-medium (medium editor)
-    (let ((maximal-x 0)
-          (maximal-y 0)
-          (line-height (text-style-height (medium-text-style medium) medium)))
-      (flet ((account-for-line (line)
-               (incf maximal-y line-height)
-               (maxf maximal-x (text-size medium (line-string line)))))
-        (declare (dynamic-extent (function account-for-line)))
-        (map-over-lines #'account-for-line (input-editor-buffer editor))
-        (values maximal-x maximal-y)))))
+  (let ((maximal-x 0)
+        (maximal-y 0)
+        (line-height (text-style-height (medium-text-style editor) editor)))
+    (flet ((account-for-line (line)
+             (incf maximal-y line-height)
+             (maxf maximal-x (text-size editor (line-string line)))))
+      (declare (dynamic-extent (function account-for-line)))
+      (map-over-lines #'account-for-line (input-editor-buffer editor))
+      (values maximal-x maximal-y))))
 
 ;;; FIXME implement the soft line wrapping
 (defun edward-cursor-position-from-coordinates (editor rel-x rel-y)
   "Computes the cursor position based on the relative pointercoordinates."
-  (with-sheet-medium (medium editor)
-    (let* ((buffer (input-editor-buffer editor))
-           (lin-h (text-style-height (medium-text-style medium) medium))
-           (linum (truncate rel-y lin-h))
-           (licnt (cluffer:line-count buffer))
-           (line (cluffer:find-line buffer (clamp linum 0 (1- licnt)))))
-      (when (>= linum licnt)
-        (return-from edward-cursor-position-from-coordinates
-          (values line (cluffer:item-count line))))
-      (let* ((string (line-string line))
-             (breaks (line-breaks string (lambda (string start end)
-                                           (text-size editor string :start start :end end))
-                                  :break-strategy nil
-                                  ;; If the initial offset is 0, then the utility
-                                  ;; line-breaks breaks the line at least after
-                                  ;; the first character. To avoid that we add 1
-                                  ;; to both initial-offset and margin and in
-                                  ;; consequence "break" may occur at index 0).
-                                  :initial-offset 1
-                                  :margin (+ rel-x 1)
-                                  :count 1)))
-        (values line
-                (or (car breaks) (length string)))))))
+  (let* ((buffer (input-editor-buffer editor))
+         (lin-h (text-style-height (medium-text-style editor) editor))
+         (linum (truncate rel-y lin-h))
+         (licnt (cluffer:line-count buffer))
+         (line (cluffer:find-line buffer (clamp linum 0 (1- licnt)))))
+    (when (>= linum licnt)
+      (return-from edward-cursor-position-from-coordinates
+        (values line (cluffer:item-count line))))
+    (let* ((string (line-string line))
+           (breaks (line-breaks string (lambda (string start end)
+                                         (text-size editor string :start start :end end))
+                                :break-strategy nil
+                                ;; If the initial offset is 0, then the utility
+                                ;; line-breaks breaks the line at least after
+                                ;; the first character. To avoid that we add 1
+                                ;; to both initial-offset and margin and in
+                                ;; consequence "break" may occur at index 0).
+                                :initial-offset 1
+                                :margin (+ rel-x 1)
+                                :count 1)))
+      (values line
+              (or (car breaks) (length string))))))
 
 ;;; editor function prototype
 
