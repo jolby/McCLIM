@@ -70,6 +70,7 @@
                (:file "wrfg-test")
                (:file "unique-id-test")
                (:file "animation-pulse")
+               (:file "concurrent-draw")
                (:file "demodemo")
                (:module "images"
                 :components ((:static-file "glider.png")

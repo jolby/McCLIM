@@ -135,6 +135,7 @@ name."))
             (make-demo-button "Coordinate swizzling" 'clim-demo.coord-swizzling:coordinate-swizzling)
             (make-demo-button "Incremental Redisplay" 'clim-demo.unique-id-test:unique-id-test)
             (make-demo-button "Animations with pulse" 'clim-demo.animation-pulse:animation-pulse)
+            (make-demo-button "Concurrent Drawing" 'clim-demo.concurrent-draw:concurrent-draw)
             +fill+)))))))
 
 (defun demodemo (&rest args)
