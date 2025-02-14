@@ -136,6 +136,7 @@ name."))
             (make-demo-button "Incremental Redisplay" 'clim-demo.unique-id-test:unique-id-test)
             (make-demo-button "Animations with pulse" 'clim-demo.animation-pulse:animation-pulse)
             (make-demo-button "Concurrent Drawing" 'clim-demo.concurrent-draw:concurrent-draw)
+            (make-demo-button "Concurrent Writing" 'clim-demo.concurrent-text:concurrent-text)
             +fill+)))))))
 
 (defun demodemo (&rest args)

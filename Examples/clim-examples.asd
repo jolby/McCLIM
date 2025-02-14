@@ -71,6 +71,7 @@
                (:file "unique-id-test")
                (:file "animation-pulse")
                (:file "concurrent-draw")
+               (:file "concurrent-text")
                (:file "demodemo")
                (:module "images"
                 :components ((:static-file "glider.png")
