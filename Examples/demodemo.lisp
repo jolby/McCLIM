@@ -137,6 +137,7 @@ name."))
             (make-demo-button "Animations with pulse" 'clim-demo.animation-pulse:animation-pulse)
             (make-demo-button "Concurrent Drawing" 'clim-demo.concurrent-draw:concurrent-draw)
             (make-demo-button "Concurrent Writing" 'clim-demo.concurrent-text:concurrent-text)
+            (make-demo-button "Concurrent Griding" 'clim-demo.concurrent-grid:concurrent-grid)
             +fill+)))))))
 
 (defun demodemo (&rest args)

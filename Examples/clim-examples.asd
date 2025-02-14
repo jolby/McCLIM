@@ -72,6 +72,7 @@
                (:file "animation-pulse")
                (:file "concurrent-draw")
                (:file "concurrent-text")
+               (:file "concurrent-grid")
                (:file "demodemo")
                (:module "images"
                 :components ((:static-file "glider.png")
