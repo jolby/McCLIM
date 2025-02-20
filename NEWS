@@ -1,9 +1,44 @@
 * Changes in mcclim-0.9.9 relative to 0.9.8 Yule:
 
+** [2025-02-20 Thu] Introduce new demos in CLIM-EXAMPLES
+
+"Incremental Redisplay" shows how to use UPDATING-OUTPUT
+"Animation with pulse" shows how to make animations in the repaint loop
+"Concurrent drawing" stress tests stream written from multiple threads
+"Concurrent text" demonstrates that drawing options are thread-local
+"Concurrent grid" stress tests the output history performance with many records
+
+** [2025-02-20 Thu] Thread-safe writing to CLIM Streams
+
+Streams that feature output recording are thread-safe with regard to drawing and
+writing text to them as well as with drawing options. Medium is now thread-local
+and output history manipulation is protected with a read-write lock.
+
+Additional performance improvements are achieved thanks to batching repaint,
+scroll and resize requests until finish-output is called. Thread safety allows
+for concurrent drawing to a stream from multiple threads or using updating
+output records to modify existing objects.
+
+From now on the correct order of operation is to record output and then replay
+from the history. Directly drawing on the sheet without output recording is
+deprecated. Output recording options are managed by McCLIM control loop.
+
+** [2025-02-11 Tue] Introduce a new interpretation of the parameter MOVE-CURSOR
+
+In the macro SURROUNDING-OUTPUT-WITH-BORDER the macro :MOVE-CURSOR T means that
+the record is added to the current text line (so its position may change), while
+:MOVE-CURSOR NIL means that the record position is fixed.
+
+** [2025-02-11 Tue] Add gutters in formatting macro cells
+
+This ensures that graphics that do not intersect with the point [0,0] have the
+correct offset in cells and enforces minimal dimensions
+
+** [2025-01-31 Fri] Add specialization for CLIM-STREAM-PANES to COPY-AREA
+
 ** [2024-09-03 Tue] Rewrite POINTER-DOCUMENTATION to fix performance issues
 
 This involves better caching and more responsive handler when we wait for input.
-
 
 ** [2024-07-14 Sun] fix a memory leak in clx backend
 
