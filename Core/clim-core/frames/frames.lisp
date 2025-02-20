@@ -538,7 +538,7 @@
                 (redisplay-frame-panes frame)
                 (setq needs-redisplay nil))
               (when interactorp
-                (with-history-locked (frame-query-io)
+                (with-stream-history-locked (frame-query-io :query-cursor)
                   (setf (cursor-visibility (stream-text-cursor frame-query-io)) nil)
                   (when prompt
                     (with-text-style (frame-query-io +default-prompt-style+)
