@@ -180,7 +180,9 @@
                  :transform (parse-space stream min-height :vertical)))
   ((stream record)
    (with-output-to-output-record (stream nil nil :parent record)
-     (ensure-gutter stream 0 0 min-width min-height))
+     (ensure-gutter stream 0 0
+                    (cell-min-width record)
+                    (cell-min-height record)))
    (stream-add-output-record stream record)))
 
 
