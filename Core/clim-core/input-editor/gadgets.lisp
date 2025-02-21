@@ -117,7 +117,7 @@
   (loop with buffer = (input-editor-buffer sheet)
         with cursor = (edit-cursor sheet)
           initially
-             (ie-clear-input-buffer sheet buffer nil 1)
+             (smooth-clean-buffer buffer cursor)
         for ch across new-value do
           (smooth-insert-item cursor ch))
   (change-space-requirements sheet)
