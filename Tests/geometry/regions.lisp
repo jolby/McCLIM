@@ -113,6 +113,21 @@
     (is (member p1 regions :test #'region-equal))
     (is (member p2 regions :test #'region-equal))))
 
+;;; union of a standard region union and a standard-region-intersection
+(test regions.union.standard-region-intersection
+  (let* ((ell (make-ellipse* 0 0 5d0 5d0 4d0 5d0))
+         (rect1 (make-rectangle* -10 5 0 -5))
+         (crint (region-intersection ell rect1))
+         (eru (region-union ell rect1))
+         (iu (region-union crint eru)))
+    (finishes (region-union crint iu))
+    (is (equal (region-set-regions iu)
+               (region-set-regions (region-union crint iu))))
+
+    ;; Same geometrical union without EQ members shared
+    (finishes (region-union (region-intersection ell rect1)
+                            iu))))
+
 ;;; intersection of two different points
 (test regions.intersection
   (let* ((p1 (make-point 10 -10))
