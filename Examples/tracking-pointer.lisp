@@ -21,8 +21,6 @@
                        (1/2 (labelling (:label "Application Pane") app))
                        (1/2 (labelling (:label "Basic Pane") pane))))))
 
-(find-application-frame 'tracking-pointer-test)
-
 (defmethod display ((frame tracking-pointer-test) stream)
   (flet ((present (object stream)
            (present object (presentation-type-of object) :stream stream)))
