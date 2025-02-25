@@ -86,7 +86,7 @@
   (setf (pulse-running-p pane)
         (not (pulse-running-p pane)))
   (when (pulse-running-p pane)
-    (climi::schedule-pulse pane :boom 0.001)))
+    (clime:schedule-pulse-event pane :boom 0.001)))
 
 (defun handle-pulse (pane)
   (etypecase pane
@@ -97,7 +97,7 @@
     ((self common-mixin) (event climi::pulse-event))
   (if (pulse-running-p self)
       (handle-pulse self)
-      (climi::delete-pulse event)))
+      (clime:delete-pulse-event event)))
 
 (defmethod handle-event
     ((self common-mixin) (event pointer-button-press-event))

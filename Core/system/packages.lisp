@@ -1905,6 +1905,8 @@
    #:event-listen-or-wait
    #:schedule-event
    #:schedule-timer-event
+   #:schedule-pulse-event
+   #:delete-pulse-event
    #:timer-event-qualifier
    #:window-manager-focus-event
    #:pointer-scroll-event

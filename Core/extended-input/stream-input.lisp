@@ -325,6 +325,10 @@ keys read."))
     ((client standard-extended-input-stream) (event pointer-event))
   (stream-append-gesture client event))
 
+(defmethod handle-event :after
+    ((client standard-extended-input-stream) (event timer-event))
+  (stream-append-gesture client event))
+
 (defmethod stream-process-gesture
     ((stream standard-extended-input-stream) gesture type)
   (declare (ignore type))
@@ -335,6 +339,8 @@ keys read."))
        (values character 'character)
        (values gesture (type-of gesture))))
     (pointer-event
+     (values gesture (type-of gesture)))
+    (timer-event
      (values gesture (type-of gesture)))
     (character
      (values gesture 'character))))

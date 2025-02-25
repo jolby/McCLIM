@@ -67,6 +67,7 @@
                (:file "reinitialize-frame")
                (:file "nested-clipping")
                (:file "indirect-gestures")
+               (:file "timer-gestures")
                (:file "wrfg-test")
                (:file "unique-id-test")
                (:file "animation-pulse")

@@ -251,7 +251,8 @@
   (let ((event (make-instance 'timer-event
                               :sheet sheet
                               :qualifier qualifier)))
-    (schedule-event sheet event delay)))
+    (schedule-event sheet event delay)
+    event))
 
 (define-event-class pulse-event (timer-event)
   ((delay :initarg :delay :accessor pulse-event-delay)))
@@ -260,7 +261,7 @@
   (when-let ((delay (pulse-event-delay event)))
     (schedule-event sheet event delay)))
 
-(defun schedule-pulse (sheet qualifier delay)
+(defun schedule-pulse-event (sheet qualifier delay)
   (let ((event (make-instance 'pulse-event
                               :sheet sheet
                               :delay delay
@@ -268,7 +269,7 @@
     (schedule-event sheet event delay)
     event))
 
-(defun delete-pulse (event)
+(defun delete-pulse-event (event)
   (setf (pulse-event-delay event) nil))
 
 ;;; Constants dealing with events

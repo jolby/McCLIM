@@ -1,5 +1,10 @@
 * Changes in mcclim-0.9.9 relative to 0.9.8 Yule:
 
+** [2025-02-25 Tue] Flesh out timer gesture support with a demo
+
+Now it is possible to have a timer gesture as a keystroke value in the command
+table accelerators. This functionality is features in a demo Timer Gestures.
+
 ** [2025-02-20 Thu] Introduce new demos in CLIM-EXAMPLES
 
 "Incremental Redisplay" shows how to use UPDATING-OUTPUT
