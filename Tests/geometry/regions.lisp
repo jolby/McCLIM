@@ -113,6 +113,21 @@
     (is (member p1 regions :test #'region-equal))
     (is (member p2 regions :test #'region-equal))))
 
+;;; union of a standard region union and a standard-region-intersection
+(test regions.union.standard-region-intersection
+  (let* ((ell (make-ellipse* 0 0 5d0 5d0 4d0 5d0))
+         (rect1 (make-rectangle* -10 5 0 -5))
+         (crint (region-intersection ell rect1))
+         (eru (region-union ell rect1))
+         (iu (region-union crint eru)))
+    (finishes (region-union crint iu))
+    (is (equal (region-set-regions iu)
+               (region-set-regions (region-union crint iu))))
+
+    ;; Same geometrical union without EQ members shared
+    (finishes (region-union (region-intersection ell rect1)
+                            iu))))
+
 ;;; intersection of two different points
 (test regions.intersection
   (let* ((p1 (make-point 10 -10))
@@ -415,6 +430,21 @@
                              (region-union (make-test-polygon-1)
                                            (make-test-polygon-2)))))
       (finishes (region-intersection complex-region-1 complex-region-2)))))
+
+(test regions.ellipse.regressions.almost-point
+  ;; this line is nearly a point... good test here?
+  (let ((ellipse (make-ellipse* 100.0 100.0 100.0 0 0 100.0))
+        (line (make-line* 7.773160856352559d0
+                          20.425342560312544d0
+                          7.77316085635256d0
+                          20.425342560312536d0)))
+    (finishes (region-intersection line ellipse))
+    (is-true (region-intersection line ellipse))))
+
+(test regions.ellipse.regressions.nearly-coincident
+  (let ((e1 (make-ellipse* 910.78d0 -6.618558541806351d0 100.00000000000001d0 0 0 100.00000000000001d0))
+        (e2 (make-ellipse* 910.78d0 -6.618558541806323d0 100.00000000000001d0 0 0 100.00000000000001d0)))
+    (is-false (clim:region-contains-region-p e1 e2))))
 
 (test regions.elliptical-arc
   (is (subtypep 'elliptical-arc 'path))

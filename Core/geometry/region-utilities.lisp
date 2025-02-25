@@ -1317,7 +1317,7 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
              (cond ((= n 0) x)
                    ((multiple-value-bind (f p2) (horner-schema pn x)
                       (multiple-value-bind (f*) (horner-schema p2 x)
-                        (newton-ziel-gerade pn (- x (/ f f*)) (- n 1))))))))
+                        (newton-ziel-gerade pn (- x (if (zerop f*) f* (/ f f*))) (- n 1))))))))
     (multiple-value-bind (sol done?) (maybe-solve-polynom-trivially polynom)
       (when done? (return-from newton-iteration sol))
       (let ((x x-start)
