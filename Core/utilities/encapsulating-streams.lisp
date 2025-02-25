@@ -17,6 +17,21 @@
                                          fundamental-character-output-stream)
   ((stream :reader encapsulating-stream-stream :initarg :stream)))
 
+#+ (or)
+;;; This would save us all DEF-STREAM-METHOD nonsense in a forward-compatible
+;;; manner. It is a shame that it is a non-conforming code. -- jd 2025-02-25
+(defmethod no-applicable-method :around ((gf standard-generic-function) &rest args)
+  (loop with encapsulated-stream = nil
+        for arg in args
+        if (typep arg 'standard-encapsulating-stream)
+          collect (encapsulating-stream-stream arg) into new-args
+          and do (setf encapsulated-stream t)
+        else
+          collect arg into new-args
+        finally (if encapsulated-stream
+                    (return (apply gf new-args))
+                    (return (call-next-method)))))
+
 ;;; Macro used by methods for other stream classes that need to
 ;;; respect the possibility of an encapsulating stream when calling
 ;;; other methods on their stream argument.
