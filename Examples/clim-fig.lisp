@@ -88,7 +88,7 @@
                                (clime:make-polybezier*
                                 (list x y cp-x1 cp-y1 cp-x2 cp-y2 x1 y1)))))
                (draw-design pane design :ink current-color :line-style line-style))
-             (with-output-recording-options (pane :record nil :draw t)
+             (updating-output (pane :unique-id :helpers)
                (draw-line* pane x y cp-x1 cp-y1 :ink +red+)
                (draw-line* pane x1 y1 cp-x2 cp-y2 :ink +blue+)))))))))
 
@@ -146,6 +146,16 @@
                         (setf cp-x2 x cp-y2 y)))))))))
       (set-status-line " ")
       (when output-record
+        #+ (or)
+        ;; XXX DELETE-OUTPUT-RECORD does not remove the record from the cache to
+        ;; allow reparenting without loosing identity. See the commit:
+        ;; ebdde64bac5cfdbed2a834e4e39a91b889c8e155
+        (when-let ((helpers (updating-output (pane :unique-id :helpers))))
+          (delete-output-record helpers (output-record-parent helpers) nil)
+          (climi::delete-from-map (climi::parent-cache helpers) :helpers #'eql))
+        #- (or)
+        ;; Leave the updating output but make it empty.
+        (updating-output (pane :unique-id :helpers))
         (push output-record (undo-list frame))
         (setf (redo-list *application-frame*) nil)
         (disable-commands frame 'com-redo)
