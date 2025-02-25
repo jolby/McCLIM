@@ -95,7 +95,8 @@
 
 (defmethod handle-event
     ((self common-mixin) (event climi::pulse-event))
-  (if (pulse-running-p self)
+  (if (and (pulse-running-p self)
+           (sheet-grafted-p self))
       (handle-pulse self)
       (clime:delete-pulse-event event)))
 
