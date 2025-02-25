@@ -68,8 +68,16 @@
 (define-gesture-name :menu-enter :keyboard (#\return))
 (define-gesture-name :menu-enter :keyboard (#\space) :unique nil)
 
-(defun start-menu-bar (menu-bar active-button
-                       &aux (first-release t) (frame (pane-frame menu-bar)))
+(defun start-menu-bar (menu-bar active-button)
+  ;; We add this trampoline to escape the tracking-pointer context when the
+  ;; button is pressed. Only after that we invoke the callback.
+  (when-let ((window (catch 'button-pressed
+                       (%start-menu-bar menu-bar active-button))))
+    (with-slots (label client id) window
+      (value-changed-callback window client id label))))
+
+(defun %start-menu-bar (menu-bar active-button
+                        &aux (first-release t) (frame (pane-frame menu-bar)))
   (unwind-protect (tracking-pointer (menu-bar :multiple-window t)
                     (:pointer-button-press
                      (window)
@@ -81,16 +89,15 @@
                      (typecase window
                        (menu-button-leaf-pane
                         (when (gadget-armed-p window)
-                          (with-slots (label client id) window
-                            (value-changed-callback window client id label))))
+                          (throw 'button-pressed window)))
                        (menu-button-submenu-pane
                         (if (gadget-armed-p window)
                             (unless first-release
                               (when (eq frame (gadget-client window))
-                                (return-from start-menu-bar)))
+                                (return-from %start-menu-bar)))
                             (arm-gadget window)))
                        (otherwise
-                        (return-from start-menu-bar)))
+                        (return-from %start-menu-bar)))
                      (setf first-release nil)
                      (setf active-button window))
                     (:pointer-motion
@@ -160,7 +167,7 @@
                        (when (typep event 'key-press-event)
                          (gesture-case event
                            (:menu-exit
-                            (return-from start-menu-bar))
+                            (return-from %start-menu-bar))
                            (:menu-enter
                             (enter))
                            (:menu-left

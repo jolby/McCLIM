@@ -154,8 +154,9 @@
     (command-table stream partial-command start-position)
   (declare (ignore start-position))
   (let* ((name (command-name partial-command))
-         (cli (command-line-name-for-command name command-table :errorp nil))
-         (label (format nil "You are being prompted for arguments to ~S." cli))
+         (cli (or (command-line-name-for-command name command-table :errorp nil)
+                  "a command"))
+         (label (format nil "You are being prompted for arguments to ~a." cli))
          (label* (format nil "~a~%Please supply all arguments." label)))
     (flet ((loop-accepting-values (stream)
              (loop for title = label then label*

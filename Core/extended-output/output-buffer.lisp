@@ -24,9 +24,7 @@
     :bottom (:relative 0)))
 
 (defclass standard-page-layout ()
-  ((text-cursor :accessor stream-text-cursor)
-   (text-buffer :accessor stream-text-buffer)
-   ;; Margins are used to compute the page region.
+  (;; Margins are used to compute the page region.
    (margins :initarg :margins :reader stream-text-margins :type margin-spec)
    (last-viewport-region :initform +nowhere+ :accessor last-viewport-region)
    ;; The page is characterized its region, directions and overflow policy.
@@ -41,13 +39,6 @@
                      :page-direction :top-to-bottom
                      :end-of-line-action :wrap*
                      :end-of-page-action :scroll))
-
-(defmethod initialize-instance :after ((self standard-page-layout) &rest args)
-  (declare (ignore args))
-  (let ((buffer nil) ;; not yet
-        (cursor (make-instance 'standard-text-cursor :sheet self)))
-    (setf (stream-text-buffer self) buffer)
-    (setf (stream-text-cursor self) cursor)))
 
 (defmethod shared-initialize :after ((instance standard-page-layout)
                                      slot-names &key text-margins text-margin)
@@ -142,15 +133,18 @@
 
 (defgeneric invoke-with-pristine-viewport (sheet cont)
   (:method ((sheet standard-page-layout) cont)
+    (stream-close-text-output-record sheet)
     (let ((cursor (stream-text-cursor sheet)))
-      (letf (((stream-text-margins sheet) '(:left   (:absolute 0)
-                                            :top    (:absolute 0)
-                                            :right  (:relative 0)
-                                            :bottom (:relative 0)))
-             ((cursor-position cursor) (stream-cursor-initial-position sheet))
-             ((cursor-offset cursor) (values 0 0))
-             ((cursor-extent cursor) (values 0 0)))
-        (funcall cont sheet)))))
+      (with-cursor-off (cursor)
+        (letf (((stream-text-margins sheet) '(:left   (:absolute 0)
+                                              :top    (:absolute 0)
+                                              :right  (:relative 0)
+                                              :bottom (:relative 0)))
+               ((cursor-position cursor) (values 0 0))
+               ((cursor-offset cursor) (values 0 0))
+               ((cursor-extent cursor) (values 0 0)))
+          (multiple-value-prog1 (funcall cont sheet)
+            (stream-close-text-output-record sheet)))))))
 
 (defmacro with-pristine-viewport ((stream) &body body)
   (let ((cont (gensym)))
@@ -208,8 +202,17 @@
         (:top-to-bottom (- cy y1))
         (:bottom-to-top (- y2 cy))))))
 
+(defun stream-page-offset (sheet cursor)
+  (multiple-value-bind (cx cy) (cursor-position cursor)
+    (with-bounding-rectangle* (x1 y1 x2 y2) (stream-page-region sheet)
+      (ecase (stream-page-direction sheet)
+        (:left-to-right (- cx x1))
+        (:right-to-left (- x2 cx))
+        (:top-to-bottom (- cy y1))
+        (:bottom-to-top (- y2 cy))))))
+
 ;;; FIXME we probably should plug UAX-14 here.
-(defun stream-text-break (sheet cursor text start end)
+(defun stream-text-break (sheet cursor text-style text start end)
   (orf start 0)
   (orf end (length text))
   (when (>= start end)
@@ -220,7 +223,8 @@
         (end-of-line (stream-end-of-line-action sheet)))
     (labels ((size (text start end)
                (multiple-value-bind (sum-w sum-h)
-                   (text-metrics sheet text :start start :end end)
+                   (text-metrics sheet text :start start :end end
+                                            :text-style text-style)
                  (ecase direction
                    ((:left-to-right :right-to-left) sum-w)
                    ((:top-to-bottom :bottom-to-top) sum-h))))
@@ -283,22 +287,21 @@
   (declare (ignore sheet))
   ;; Here we may decide on padding in the future.
   (with-bounding-rectangle* (:x2 x2 :y2 y2 :width w :height h) item
-    (values w h x2 y2)))
+    (values w h x2 y2 x2 y2)))
 
 (defmethod text-metrics (sheet (record output-record) &key)
   (declare (ignore sheet))
   ;; Here we may decide on padding in the future.
   (with-bounding-rectangle* (:x2 x2 :y2 y2 :width w :height h) record
     (multiple-value-bind (x0 y0) (output-record-offset record)
-      (values w h (- x2 x0) (- y2 y0)))))
+      (let ((after (- x2 x0))
+            (below (- y2 y0)))
+       (values w h after below after below)))))
 
 (defmethod text-metrics (sheet (record string) &rest args)
-  (multiple-value-bind (xmin ymin xmax ymax)
+  (multiple-value-bind (xmin ymin xmax ymax dx dy)
       (apply #'text-bounding-rectangle* sheet record args)
-    (values (- xmax xmin)
-            (- ymax ymin)
-            xmax
-            ymax)))
+    (values (- xmax xmin) (- ymax ymin) xmax ymax dx dy)))
 
 ;;; The compound line size of multiple elements. This is tricky, because the
 ;;; embedded line may have a different direction from the parent. The page
@@ -306,7 +309,7 @@
 (defmethod text-metrics (sheet (object vector) &key start end line-direction)
   (orf start 0) (orf end (length object))
   (when (>= start end)
-    (return-from text-metrics (values 0 0 0 0)))
+    (return-from text-metrics (values 0 0 0 0 0 0)))
   (orf line-direction :left-to-right)
   (let ((sum-w 0) (sum-h 0)
         (max-l 0) (max-t 0)
@@ -345,7 +348,7 @@
         (:bottom-to-top
          (setf ln-above r1-above)
          (setf ln-below (- sum-h ln-above))))
-      (values sum-w sum-h ln-after ln-below))))
+      (values sum-w sum-h ln-after ln-below ln-after ln-below))))
 
 
 ;;; This function computes the cursor change after inserting the element while
@@ -371,17 +374,17 @@
    (multiple-value-bind (cx cy) (cursor-position cursor))
    (multiple-value-bind (bx by) (cursor-offset cursor))
    (multiple-value-bind (ex ey) (cursor-extent cursor))
-   (multiple-value-bind (w h r b) (apply #'text-metrics sheet record args))
+   (multiple-value-bind (w h r b dx dy) (apply #'text-metrics sheet record args))
    (let ((l (- w r))
          (a (- h b))
          (x0 cx) (y0 cy)
          (eol-p nil) (eop-p nil))
      ;; The line direction determines the cursor advancement.
      (ecase line-direction
-       (:left-to-right (setf x0 (+ cx l)) (incf cx w) (setf eol-p (> cx px2)))
-       (:right-to-left (setf x0 (- cx r)) (decf cx w) (setf eol-p (< cx px1)))
-       (:top-to-bottom (setf y0 (+ cy a)) (incf cy h) (setf eol-p (> cy py2)))
-       (:bottom-to-top (setf y0 (- cy b)) (decf cy h) (setf eol-p (< cy py1))))
+       (:left-to-right (setf x0 cx) (incf cx dx) (setf eol-p (> cx px2)))
+       (:right-to-left (setf x0 cx) (incf cx dx) (setf eol-p (< cx px1)))
+       (:top-to-bottom (setf y0 cy) (incf cy dy) (setf eol-p (> cy py2)))
+       (:bottom-to-top (setf y0 cy) (incf cy dy) (setf eol-p (< cy py1))))
      ;; The page direction determines the baseline alignment.
      (ecase page-direction
        (:top-to-bottom

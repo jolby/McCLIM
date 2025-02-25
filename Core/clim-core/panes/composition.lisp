@@ -140,45 +140,6 @@
                `(locally
                     ,@(walk body))))))
 
-;;;; Layout Utilities
-
-(defun layout-child (child align-x align-y x y width height)
-  "Allocates space to a child of a pane.
-   x, y, width, height designate the area of available space.
-   align-x, align-y name the desired child alignment.
-   If the child does not have enough strechability to cover all of the
-   given area, it is aligned within that area according to the given
-   options.
-
-   As a special option we allow align-x or align-y be :expand, which
-   means that the child wouldn't be aligned in that direction but its
-   size would be forced."
-  (let* ((sr           (compose-space child))
-         ;; The child's dimension is clamped within its min/max space requirement
-         (child-width  (if (eql :expand align-x)
-                           width
-                           (clamp width
-                                  (space-requirement-min-width sr)
-                                  (space-requirement-max-width sr))))
-         (child-height (if (eql :expand align-y)
-                           height
-                           (clamp height
-                                  (space-requirement-min-height sr)
-                                  (space-requirement-max-height sr))))
-         ;; Align the child within the available area
-         (child-x      (ecase align-x
-                         ((:left)   x)
-                         ((:center) (+ x (/ (- width child-width) 2)))
-                         ((:right)  (+ x (- width child-width)))
-                         ((:expand)  x) ))
-         (child-y      (ecase align-y
-                         ((:top)    y)
-                         ((:center) (+ y (/ (- height child-height) 2)))
-                         ((:bottom) (+ y (- height child-height)))
-                         ((:expand)  y) )))
-    ;; Actually layout the child
-    (move-and-resize-sheet child child-x child-y child-width child-height)))
-
 ;;;;
 ;;;; Composite Panes
 ;;;;
@@ -275,7 +236,7 @@
            (hs (clamp height
                       (space-requirement-min-height req)
                       (space-requirement-max-height req))))
-      (resize-sheet child ws hs))))
+      (%layout-sheet child ws hs))))
 
 (defmethod handle-event ((sheet top-level-sheet-pane)
                          (event window-configuration-event))
@@ -1552,19 +1513,22 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
     (with-bounding-rectangle* (tx1 ty1 tx2 ty2) thing
       (let ((nx (snap-viewport x1 x2 tx1 tx2))
             (ny (snap-viewport y1 y2 ty1 ty2)))
-        (scroll-extent pane nx ny)))))
+        (unless (and (= x1 nx) (= y1 ny))
+          (scroll-extent pane nx ny))))))
 
 (defun scroll-extent/page (pane thing)
   (with-bounding-rectangle* (x1 y1 nil y2) (sheet-visible-region pane)
     (with-bounding-rectangle* (nil ty1 nil ty2) thing
       (let ((ny (snap-viewport y1 y2 ty1 ty2)))
-        (scroll-extent pane x1 ny)))))
+        (unless (= ny y1)
+          (scroll-extent pane x1 ny))))))
 
 (defun scroll-extent/line (pane thing)
   (with-bounding-rectangle* (x1 y1 x2 nil) (sheet-visible-region pane)
     (with-bounding-rectangle* (tx1 nil tx2 nil) thing
       (let ((nx (snap-viewport x1 x2 tx1 tx2)))
-        (scroll-extent pane nx y1)))))
+        (unless (= nx x1)
+          (scroll-extent pane nx y1))))))
 
 
 ;;; LABEL PANE

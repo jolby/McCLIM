@@ -233,7 +233,8 @@ any presentation in tracking-pointer and check type as we go.")))
                  (:dragging +cyan+)))
 
              (draw-cursor (sheet x y)
-               (when damaged-sheet (handle-repaint damaged-sheet damaged-region))
+               (when damaged-sheet
+                 (dispatch-repaint damaged-sheet damaged-region))
                (let ((rect (make-rectangle* (- x 5) (- y 5) (+ x 5) (+ y 5))))
                  (if (output-recording-stream-p sheet)
                      (with-output-recording-options (sheet :record nil :draw t)

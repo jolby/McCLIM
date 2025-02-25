@@ -24,10 +24,6 @@
 ;;; - All types of widths, heights.
 ;;;   width, height too?
 ;;; - Item list formatting: what is :EQUALIZE-COLUMN-WIDTHS?!
-;;;
-;;; - We should think about inserting actual gutter into the output
-;;;   records so that the bounding box of a row or a cell it its
-;;;   logical dimension.
 
 ;;; - I would prefer if the INITIALIZE-INSTANCE would grok spacing and
 ;;;   all. Hmm, is that correct?
@@ -121,16 +117,19 @@
                   (alexandria:appendf remove-keyword-arguments (list keyword))))))
           args)
     `(progn
-       (defun ,invoke-name (stream continuation
+       (defun ,invoke-name (,stream-var continuation
                             &rest args
                             &key (record-type ',standard-output-record-class)
                                  ,@keyword-arguments/defaults
                             &allow-other-keys)
-         (with-keywords-removed (args (:record-type ,@remove-keyword-arguments))
-           (apply #'invoke-with-new-output-record stream
-                  (lambda (,stream-var ,record-var) ,@body)
-                  record-type ,@transformed-keyword-arguments
-                  args)))
+         ((lambda (,record-var) ,@body)
+          (with-keywords-removed (args (:record-type ,@remove-keyword-arguments))
+            (apply #'invoke-with-output-to-output-record ,stream-var
+                   (lambda (,stream-var ,record-var)
+                     (declare (ignore ,record-var))
+                     (funcall continuation ,stream-var))
+                   record-type ,@transformed-keyword-arguments
+                   args))))
 
        (defmacro ,name ((&optional (stream t)
                          &rest args
@@ -146,6 +145,19 @@
          (with-stream-designator (stream '*standard-output*)
            (gen-invoke-trampoline
             ',invoke-name (list stream) args body))))))
+
+(defun format-insert-record (record stream move-cursor)
+  (if (null move-cursor)
+      (cond
+        ((stream-recording-p stream)
+         (stream-add-output-record stream record))
+        ((stream-drawing-p stream)
+         ;; See #1423. --jd 2025-02-07
+         (with-identity-transformation (stream)
+           (replay-output-record record stream))))
+      (multiple-value-bind (cx cy) (output-record-offset record)
+        (set-output-record-origin record cx cy)
+        (stream-write-object stream record))))
 
 ;;; Cell formatting
 
@@ -167,9 +179,11 @@
      (min-height :default 0
                  :transform (parse-space stream min-height :vertical)))
   ((stream record)
-   (declare (ignore record))
-   (with-pristine-viewport (stream)
-     (funcall continuation stream))))
+   (with-output-to-output-record (stream nil nil :parent record)
+     (ensure-gutter stream 0 0
+                    (cell-min-width record)
+                    (cell-min-height record)))
+   (stream-add-output-record stream record)))
 
 
 ;;; Generic block formatting
@@ -220,8 +234,11 @@
 (define-formatting-macro (formatting-row standard-row-output-record)
     ()
   ((stream record)
-   (declare (ignore record))
-   (funcall continuation stream)))
+   #+ (or)
+   ;; FIXME cols/rows should format cells and table should format blocks.
+   (with-output-to-output-record (stream nil nil :parent record)
+     (ensure-gutter stream 0 0))
+   (stream-add-output-record stream record)))
 
 
 ;;; Column formatting
@@ -238,8 +255,11 @@
 (define-formatting-macro (formatting-column standard-column-output-record)
     ()
   ((stream record)
-   (declare (ignore record))
-   (funcall continuation stream)))
+   #+ (or)
+   ;; FIXME cols/rows should format cells and table should format blocks.
+   (with-output-to-output-record (stream nil nil :parent record)
+     (ensure-gutter stream 0 0))
+   (stream-add-output-record stream record)))
 
 
 ;;; Table formatting
@@ -286,34 +306,29 @@
                 (replay-output-record record stream region x-offset y-offset))
             (nreverse other-records)))))
 
+(defmethod format-output-record ((table standard-table-output-record) stream)
+  (adjust-table-cells table stream)
+  (when (slot-value table 'multiple-columns)
+    (adjust-multiple-columns table stream))
+  (tree-recompute-extent table))
+
 (define-formatting-macro (formatting-table standard-table-output-record)
     ((move-cursor :default t :passp nil)
      (x-spacing :transform (parse-space stream (or x-spacing #\Space) :horizontal))
      (y-spacing :transform (parse-space stream (or y-spacing
                                                    (stream-vertical-spacing stream))
                                         :vertical))
-     (multiple-columns :bindp t)
+     (multiple-columns)
      (multiple-columns-x-spacing :transform (if multiple-columns-x-spacing
                                                 (parse-space stream multiple-columns-x-spacing :horizontal)
                                                 x-spacing))
      (equalize-column-widths))
-  ((stream table)
-   (multiple-value-bind (cursor-old-x cursor-old-y)
-       (stream-cursor-position stream)
-     (with-output-recording-options (stream :record t :draw nil)
-       (funcall continuation stream)
-       (force-output stream))
-     (setf (stream-cursor-position stream)
-           (values cursor-old-x cursor-old-y))
-     (with-output-recording-options (stream :record nil :draw nil)
-       (adjust-table-cells table stream)
-       (when multiple-columns (adjust-multiple-columns table stream))
-       (tree-recompute-extent table))
-     (setf (stream-cursor-position stream)
-           (if move-cursor
-               (with-bounding-rectangle* (:x2 x2 :y2 y2) table
-                 (values x2 y2))
-               (values cursor-old-x cursor-old-y))))))
+  ((stream record)
+   (with-output-to-output-record (stream nil nil :parent record)
+     (ensure-gutter stream 0 0))
+   (format-output-record record stream)
+   (format-insert-record record stream move-cursor)
+   record))
 
 ;;; Think about rewriting this using a common superclass for row and
 ;;; column records.
@@ -390,26 +405,17 @@
      (max-height)
      (initial-spacing)
      (row-wise :default t))
-  ((stream item-list)
-   (multiple-value-bind (cursor-old-x cursor-old-y)
-       (stream-cursor-position stream)
-     (with-output-recording-options (stream :record t :draw nil)
-       (funcall continuation stream)
-       (adjust-item-list-cells item-list stream)
-       ;; KLUDGE parent may move the item list record to a specified position.
-       ;; The output record position is based on the its bounding rectangle. If
-       ;; we don't add a transparent pixel at the top-left corner, then margins
-       ;; and initial spacing will be ignored despite correct placement of items
-       ;; during the layout phase.
-       (draw-rectangle* stream 0 0 1 1 :ink +transparent-ink+))
-     (setf (output-record-position item-list)
-           (stream-cursor-position stream))
-     (setf (stream-cursor-position stream)
-           (if move-cursor
-               (with-bounding-rectangle* (:x2 x2 :y2 y2) item-list
-                 (values x2 y2)) 
-               (values cursor-old-x cursor-old-y)))
-     item-list)))
+    ((stream record)
+      (with-output-to-output-record (stream nil nil :parent record)
+        (ensure-gutter stream 0 0))
+      (format-output-record record stream)
+      (format-insert-record record stream move-cursor)
+      record))
+
+(defmethod format-output-record ((item-list standard-item-list-output-record) stream)
+  (ensure-gutter stream 0 0)
+  (adjust-item-list-cells item-list stream)
+  (tree-recompute-extent item-list))
 
 ;;; KLUDGE this function is later redefined to handle the argument
 ;;; PRESENTATION-TYPE.
@@ -520,10 +526,8 @@
                         ;; width:
                         (when cell
                           (with-bounding-rectangle* (:width width :height height) cell
-                            (maxf (aref widthen j)
-                                  (max width (cell-min-width cell)))
-                            (maxf (aref heights i)
-                                  (max height (cell-min-height cell)))
+                            (maxf (aref widthen j) width)
+                            (maxf (aref heights i) height)
                             (when (eq (cell-align-y cell) :baseline)
                               (multiple-value-bind (bx by) (output-record-offset cell)
                                 (declare (ignore bx))
@@ -543,17 +547,16 @@
 
         ;; Finally just put the cells where they belong.
 
-        (multiple-value-bind (cx cy) (stream-cursor-position stream)
-          (loop for row across rows
-                for y = cy then (+ y h y-spacing)
-                for h across heights
-                for ascent across ascents
-                do
-                   (loop for cell across row
-                         for x = cx then (+ x w x-spacing)
-                         for w across widthen do
-                           (when cell
-                             (adjust-cell* cell x y w h ascent)))))))))
+        (loop for row across rows
+              for y = 0 then (+ y h y-spacing)
+              for h across heights
+              for ascent across ascents
+              do
+                 (loop for cell across row
+                       for x = 0 then (+ x w x-spacing)
+                       for w across widthen do
+                         (when cell
+                           (adjust-cell* cell x y w h ascent))))))))
 
 (defmethod adjust-multiple-columns ((table standard-table-output-record) stream)
   (with-slots (widths heights rows

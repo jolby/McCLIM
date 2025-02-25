@@ -42,10 +42,12 @@
 (defun draw-handler-label (stream text x y align-x align-y &optional transformp)
   (if (null transformp)
       (surrounding-output-with-border
-          (stream :shape :rectangle :background +light-yellow+)
+          (stream :shape :rectangle :background +light-yellow+
+                  :move-cursor nil)
         (draw-text* stream text x y :align-x align-x :align-y align-y))
       (surrounding-output-with-border  ;; FIXME :shape :polygon
-          (stream :shape :rectangle :background +light-green+)
+          (stream :shape :rectangle :background +light-green+
+                  :move-cursor nil)
         (draw-text* stream text x y :align-x align-x :align-y align-y
                                     :transform-glyphs t :text-size :larger))))
 
@@ -181,7 +183,8 @@
            (when (eq ,feedback :highlight)
              ,@forms
              (window-clear ,stream)
-             (show-hierarchy ,frame ,stream)))
+             (show-hierarchy ,frame ,stream)
+             (finish-output ,stream)))
          (define-drag-and-drop-translator ,(alexandria:symbolicate name '-dnd)
              (,handler command blank-area sheet-geometry-table
                        :feedback ,name
@@ -276,19 +279,6 @@
     (declare (ignore x1 y1))
     (draw-arrow* pane 100 25 100 (- y2 25) :ink +red+ :line-thickness 3)
     (draw-arrow* pane 25 100 (- x2 25) 100 :ink +red+ :line-thickness 3)
-    ;; FIXME order of operations in WITH-DRAWING-OPTIONS should depend on the
-    ;; order in which they appear (i.e first clipping, then transformation).
-    ;;
-    ;; FIXME text "redisplay counter" is clipped on consecutive displays despite
-    ;; being draw outside of the clipping context.
-    #+ (or)
-    (with-drawing-options
-        (pane :clipping-region (make-rectangle* -175 -175 575 575)
-              :transformation *sheet->stream-transformation*)
-      (present (app* frame)))
-    ;;
-    ;; FIXME when we use a clipping region, the stream recomputes its size to be
-    ;; bigger neverless.
     (with-drawing-options (pane :clipping-region (sheet-region pane))
       (with-drawing-options
           (pane :transformation *sheet->stream-transformation*)

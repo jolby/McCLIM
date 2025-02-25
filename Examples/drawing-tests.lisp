@@ -13,8 +13,8 @@
 ;;; A collection of tests for various drawing functions with timing and across
 ;;; multiple backends.
 
-(defpackage #:clim-demo.drawing-tests
-  (:use #:clim-lisp #:clim)
+(defpackage "CLIM-DEMO.DRAWING-TESTS"
+  (:use "CLIM-LISP" "CLIM" "CLIM-EXTENSIONS")
   (:import-from #:alexandria
                 #:symbolicate
                 #:with-gensyms
@@ -24,6 +24,9 @@
    #:drawing-tests))
 
 (in-package #:clim-demo.drawing-tests)
+
+
+;;; Test database
 
 (defparameter *drawing-tests-categories* nil)
 (defparameter *drawing-tests* (make-hash-table))
@@ -58,24 +61,93 @@
   `(ensure-drawing-test (lambda (,frame ,stream ,@arglist) ,@body)
                         ,category ,name ,description))
 
+
+;;; Display
+
 (defclass drawing-app-pane (clim-stream-pane)
   ((draw-function :initarg :draw-function :reader draw-function))
   (:default-initargs :min-width *width* :width *width* :max-width *width*
                      :min-height *height* :height *height* :max-height *height*
-                     :display-time nil
+                     :display-function 'redisplay-sheet
+                     :display-time :command-loop
                      :end-of-line-action :allow
-                     :end-of-page-action :allow
-                     :draw-function '%draw-direct))
+                     :end-of-page-action :allow))
 
-(defun redraw-sheet (output)
-  (window-clear output)
-  (let ((frame (pane-frame output)))
-    (when-let ((item (slot-value frame 'current-selection)))
-      (%call-1-test (draw-function output) frame output item (options-recording-p frame)))))
+(defun redisplay-sheet (frame stream)
+  (when-let ((item (slot-value frame 'current-selection)))
+    (%call-1-test (draw-function stream) frame stream item)))
+
+(defun %call-1-test (cont frame output item)
+  (restart-bind ((skip (lambda () (return-from %call-1-test))
+                       :report-function (lambda (stream)
+                                          (format stream "skip ~a-~a"
+                                                  (drawing-test-category item)
+                                                  (drawing-test-name item)))))
+    (handler-bind ((serious-condition
+                     (lambda (condition)
+                       (let ((description (get-frame-pane frame 'description))
+                             (name (class-name (class-of output))))
+                         (with-drawing-options (description :ink +red+)
+                           (format description "~&~a [~a]:~%~a~%" name (class-name (class-of condition)) condition)))
+                       (when (options-intercept-p frame)
+                         (return-from %call-1-test))))
+                   (warning
+                     (lambda (condition)
+                       (let ((description (get-frame-pane frame 'description)))
+                         (with-drawing-options (description :ink +dark-violet+)
+                           (format description "~&~a~%" condition)
+                           (muffle-warning condition))))))
+      (funcall cont frame output item))))
+
+(defun %draw-1-test (frame output item)
+  (with-drawing-options (output :clipping-region *clip*)
+    (draw-design output *clip* :filled t :ink +grey90+)
+    (funcall (drawing-test-display-function item) frame output)))
+
+(defun %draw-direct (frame output item)
+  (%draw-1-test frame output item))
+
+(defun %draw-raster (frame output item)
+  (let ((pattern (clime:with-output-to-drawing-stream
+                     (stream :raster :pattern
+                             :width *width* :height *height*
+                             :end-of-line-action :allow
+                             :end-of-page-action :allow)
+                   (%draw-1-test frame stream item))))
+    (draw-design output pattern)))
+
+(defun %draw-output (frame directory item)
+  (let ((backend-symbol (gadget-value (find-pane-named frame 'backend-selector)))
+        (common-args (list :width *width* :height *height*
+                           :end-of-line-action :allow
+                           :end-of-page-action :allow)))
+    (labels ((path (ext)
+               (make-pathname :directory directory
+                              :name (format nil "~a-~a"
+                                            (drawing-test-category item)
+                                            (drawing-test-name item))
+                              :type ext))
+             (drawing-test-properties ()
+               (ecase backend-symbol
+                 (:ps  (values :ps     (path "eps") (list* :device-type :eps common-args)))
+                 (:pdf (values :pdf    (path "pdf") (list* common-args)))
+                 (:svg (values :svg    (path "svg") (list* common-args)))
+                 (:png (values :raster (path "png") (list* :format :png common-args))))))
+      (multiple-value-bind (backend destination options) (drawing-test-properties)
+        (with-application-frame (frame)
+          (apply #'clime:invoke-with-output-to-drawing-stream
+                 (lambda (stream)
+                   (with-slots (category name description) item
+                     (drawing-test-print-log "~&Writing ~A... " destination)
+                     (%draw-1-test frame stream item)
+                     (drawing-test-print-log "DONE.~%")))
+                 backend destination options))))))
+
+
+;;; Frame
 
 (define-application-frame drawing-tests ()
-  ((recording-p :initform t)
-   (intercept-p :initform t)
+  ((intercept-p :initform t)
    (current-selection :initform nil)
    (application-frame-backend :initform :clx-ttf)
    (frames :initform (make-hash-table)))
@@ -104,9 +176,6 @@
     (vertically ()
       (labelling (:label "Options")
         (vertically ()
-          (make-pane :toggle-button :label "Draw with the output recording"
-                                    :value t
-                                    :value-changed-callback '%update-recording-option)
           (make-pane :toggle-button :label "Intercept conditions and print a message"
                                     :value t
                                     :value-changed-callback '%update-condition-option)
@@ -130,8 +199,7 @@
                                           (declare (ignore x))
                                           (with-application-frame (frame)
                                             (loop for test being the hash-values of *drawing-tests*
-                                                  do (%call-1-test '%draw-output frame "tmp" test
-                                                                   (options-recording-p frame))))))))
+                                                  do (%call-1-test '%draw-output frame "tmp" test)))))))
       (labelling (:label "Run in a separate application frame")
         (horizontally (:name 'server-port-vbox)
           (make-pane 'option-pane
@@ -145,7 +213,8 @@
    (backend-pane
     (labelling (:label "Backend")
       (make-pane 'drawing-app-pane
-                 :name 'backend-output)))
+                 :name 'backend-output
+                 :draw-function '%draw-direct)))
    (render-pane
     (labelling (:label "Render")
       (make-pane 'drawing-app-pane
@@ -176,85 +245,11 @@
    (current-selection :initform nil :initarg :current-selection))
   (:pane (make-pane 'drawing-app-pane :name 'backend-output)))
 
-(defgeneric options-recording-p (frame)
-  (:method ((frame drawing-tests))
-    (slot-value frame 'recording-p))
-  (:method ((frame drawing-app-frame))
-    (options-recording-p (frame-parent frame))))
-
 (defgeneric options-intercept-p (frame)
   (:method ((frame drawing-tests))
     (slot-value frame 'intercept-p))
   (:method ((frame drawing-app-frame))
     (options-intercept-p (frame-parent frame))))
-
-(defun %call-1-test (cont frame output item recording-p)
-  (restart-bind ((skip (lambda () (return-from %call-1-test))
-                       :report-function (lambda (stream)
-                                          (format stream "skip ~a-~a"
-                                                  (drawing-test-category item)
-                                                  (drawing-test-name item)))))
-    (handler-bind ((serious-condition
-                     (lambda (condition)
-                       (let ((description (get-frame-pane frame 'description))
-                             (name (class-name (class-of output))))
-                         (with-drawing-options (description :ink +red+)
-                           (format description "~&~a [~a]:~%~a~%" name (class-name (class-of condition)) condition)))
-                       (when (options-intercept-p frame)
-                         (return-from %call-1-test))))
-                   (warning
-                     (lambda (condition)
-                       (let ((description (get-frame-pane frame 'description)))
-                         (with-drawing-options (description :ink +dark-violet+)
-                           (format description "~&~a~%" condition)
-                           (muffle-warning condition))))))
-      (funcall cont frame output item recording-p))))
-
-(defun %draw-1-test (frame output item)
-  (with-drawing-options (output :clipping-region *clip*)
-    (draw-design output *clip* :filled t :ink +grey90+)
-    (funcall (drawing-test-display-function item) frame output)))
-
-(defun %draw-direct (frame output item recording-p)
-  (with-output-recording-options (output :record recording-p)
-    (%draw-1-test frame output item)))
-
-(defun %draw-raster (frame output item recording-p)
-  (let ((pattern (clime:with-output-to-drawing-stream
-                     (stream :raster :pattern :recording-p recording-p
-                             :width *width* :height *height*
-                             :end-of-line-action :allow
-                             :end-of-page-action :allow)
-                   (%draw-1-test frame stream item))))
-    (draw-design output pattern)))
-
-(defun %draw-output (frame directory item recording-p)
-  (let ((backend-symbol (gadget-value (find-pane-named frame 'backend-selector)))
-        (common-args (list :recording-p recording-p
-                           :width *width* :height *height*
-                           :end-of-line-action :allow
-                           :end-of-page-action :allow)))
-    (labels ((path (ext)
-               (make-pathname :directory directory
-                              :name (format nil "~a-~a"
-                                            (drawing-test-category item)
-                                            (drawing-test-name item))
-                              :type ext))
-             (drawing-test-properties ()
-               (ecase backend-symbol
-                 (:ps  (values :ps     (path "eps") (list* :device-type :eps common-args)))
-                 (:pdf (values :pdf    (path "pdf") (list* common-args)))
-                 (:svg (values :svg    (path "svg") (list* common-args)))
-                 (:png (values :raster (path "png") (list* :format :png common-args))))))
-      (multiple-value-bind (backend destination options) (drawing-test-properties)
-        (with-application-frame (frame)
-          (apply #'clime:invoke-with-output-to-drawing-stream
-                 (lambda (stream)
-                   (with-slots (category name description) item
-                     (drawing-test-print-log "~&Writing ~A... " destination)
-                     (%draw-1-test frame stream item)
-                     (drawing-test-print-log "DONE.~%")))
-                 backend destination options))))))
 
 (defvar *list-pane-up-kludge-p* nil)
 
@@ -276,6 +271,13 @@
       (setf (gadget-value pane :invoke-callback t)
             (elt items (1+ pos))))))
 
+(define-drawing-tests-command com-update-selection ((item 't))
+  (with-application-frame (frame)
+    (with-slots (current-selection) frame
+      (setf current-selection item))
+    (let ((description (get-frame-pane frame 'description)))
+      (print-description description item))))
+
 (define-drawing-tests-command (com-drawing-tests-change-category-up :keystroke (:up :meta)) ()
   (list-pane-up 'category-selector))
 
@@ -291,17 +293,11 @@
   (unless (list-pane-down 'test-selector)
     (list-pane-down 'category-selector)))
 
-(defmethod handle-event ((pane drawing-app-pane) (event keyboard-event))
-  (case (keyboard-event-key-name event)
-    ((:|r| :| | :r)
-     (redraw-sheet pane))))
-
 (defun %run-in-backend (this-gadget)
   (declare (ignore this-gadget))
   (with-application-frame (frame)
     (when-let ((test (slot-value frame 'current-selection)))
-      (let ((recording-p (slot-value frame 'recording-p)))
-        (%call-1-test '%draw-output frame "tmp" test recording-p)))))
+      (%call-1-test '%draw-output frame "tmp" test))))
 
 (defun %run-in-separate-application-frame (this-gadget)
   (declare (ignore this-gadget))
@@ -351,11 +347,6 @@
           (when-let ((pane (find-pane-named *application-frame* 'server-port-pane)))
             (sheet-disown-child vbox pane))))))
 
-(defun %update-recording-option (this-gadget value)
-  (declare (ignore this-gadget))
-  (with-slots (recording-p) *application-frame*
-    (setf recording-p value)))
-
 (defun %update-condition-option (this-gadget value)
   (declare (ignore this-gadget))
   (with-slots (intercept-p) *application-frame*
@@ -376,16 +367,7 @@
 (defun %update-selection (pane item)
   (declare (ignore pane))
   (with-application-frame (frame)
-    (with-slots (current-selection) frame
-      (setf current-selection item))
-    (unless item
-      (return-from %update-selection))
-    (let ((description (get-frame-pane frame 'description))
-          (stream (get-frame-pane frame 'backend-output))
-          (render (get-frame-pane frame 'render-output)))
-      (print-description description item)
-      (redraw-sheet stream)
-      (redraw-sheet render))))
+    (execute-frame-command frame `(com-update-selection ,item))))
 
 (defun %update-category-selection (gadget value)
   (declare (ignore gadget))
@@ -409,8 +391,9 @@
       (apply #'format description fmt args)
       (finish-output description))))
 
+
 ;;;
-;;; utility functions
+;;; Utility functions
 ;;;
 
 (defun make-random-col ()
@@ -1315,15 +1298,13 @@ outside the clipping area should be grey.")
     (format stream "~&We all live in a yellow subroutine.~%")
     (format stream "~&We ")
     (surrounding-output-with-border (stream :shape :underline
-                                            :line-thickness 2
-                                            :move-cursor nil)
+                                            :line-thickness 2)
       (format stream "all live"))
     (format stream " in a yellow subroutine.~%")
     (format stream "~&We ")
     (surrounding-output-with-border (stream :shape :underline
                                             :ink +red+
-                                            :line-dashes t
-                                            :move-cursor nil)
+                                            :line-dashes t)
       (format stream "all live"))
     (format stream " in a yellow subroutine.~%")
     (format stream "~&We all live in a yellow subroutine.~%")
@@ -1336,15 +1317,13 @@ outside the clipping area should be grey.")
     (format stream "~&We all live in a yellow subroutine.~%")
     (format stream "~&We ")
     (surrounding-output-with-border (stream :shape :crossout
-                                            :line-thickness 2
-                                            :move-cursor nil)
+                                            :line-thickness 2)
       (format stream "all live"))
     (format stream " in a yellow subroutine.~%")
     (format stream "~&We ")
     (surrounding-output-with-border (stream :shape :crossout
                                             :ink +red+
-                                            :line-dashes t
-                                            :move-cursor nil)
+                                            :line-dashes t)
       (format stream "all live"))
     (format stream " in a yellow subroutine.~%")
     (format stream "~&We all live in a yellow subroutine.~%")
@@ -1480,12 +1459,12 @@ outside the clipping area should be grey.")
         (to-head t)
         (head-filled nil)
         (num-arrows 17))
-    (with-room-for-graphics (stream :first-quadrant nil)
+    (with-translation (stream 250 250)
       (with-scaling (stream scale scale)
         (loop for theta from 0.0 by (/ (* 2 pi) num-arrows)
               repeat num-arrows
-              do (let* ((x2 (* 250 (sin theta)))
-                        (y2 (* 250 (cos theta)))
+              do (let* ((x2 (* 200 (sin theta)))
+                        (y2 (* 200 (cos theta)))
                         (x1 (* 0.2 x2))
                         (y1 (* 0.2 y2)))
                    (draw-arrow* stream x1 y1 x2 y2
@@ -1506,9 +1485,9 @@ outside the clipping area should be grey.")
     "Draws 12 unfilled ovals in various orientations, including one that reduces to a single line and another that yields a circle."
   (declare (ignore frame))
   (let ((scale 0.8))
-    (with-room-for-graphics (stream :first-quadrant nil)
+    (with-room-for-graphics (stream :first-quadrant nil :move-cursor t)
       (with-scaling (stream scale scale)
-        (with-translation (stream  0 100)
+        (with-translation (stream 300 0)
           (loop for theta from 0.0 below (* 2 pi) by (/ (* 2 pi) 11)
                 do (let* ((x2 (* 250 (sin theta)))
                           (y2 (* 250 (cos theta)))
@@ -1531,9 +1510,9 @@ outside the clipping area should be grey.")
     "Draws 12 filled ovals in various orientations, including one that reduces to a single line and another that yields a circle. The ovals overlap so it is not possible to make out all 12 ovals."
   (declare (ignore frame))
   (let ((scale 0.8))
-    (with-room-for-graphics (stream :first-quadrant nil)
+    (with-room-for-graphics (stream :first-quadrant nil :move-cursor t)
       (with-scaling (stream scale scale)
-        (with-translation (stream  0 100)
+        (with-translation (stream 300 0)
           (loop for theta from 0.0 below (* 2 pi) by (/ (* 2 pi) 11)
                 do (let* ((x2 (* 250 (sin theta)))
                           (y2 (* 250 (cos theta)))
@@ -1730,19 +1709,19 @@ outside the clipping area should be grey.")
 (define-drawing-test "Bordered" "Empty Records 1" (frame stream)
     ""
   (declare (ignore frame))
-  (surrounding-output-with-border (stream :shape :rectangle)
+  (surrounding-output-with-border (stream :shape :rectangle :move-cursor nil)
     (draw-circle* stream 100 200 40)
     (with-new-output-record (stream)))
-  (surrounding-output-with-border (stream :shape :oval)
+  (surrounding-output-with-border (stream :shape :oval :move-cursor nil)
     (draw-circle* stream 300 200 40)
     (with-new-output-record (stream)))
-  (surrounding-output-with-border (stream :shape :rounded)
+  (surrounding-output-with-border (stream :shape :rounded :move-cursor nil)
     (draw-circle* stream 100 350 40)
     (with-new-output-record (stream)))
-  (surrounding-output-with-border (stream :shape :ellipse)
+  (surrounding-output-with-border (stream :shape :ellipse :move-cursor nil)
     (draw-circle* stream 300 350 40)
     (with-new-output-record (stream)))
-  (surrounding-output-with-border (stream :shape :drop-shadow)
+  (surrounding-output-with-border (stream :shape :drop-shadow :move-cursor nil)
     (draw-circle* stream 100 500 40)
     (with-new-output-record (stream))))
 
@@ -1756,13 +1735,14 @@ outside the clipping area should be grey.")
             with n = 12
             for i from 0 below n do
             (setf (stream-cursor-position stream)
-                  (values (* outer-radius (sin (* i 2 pi (/ n))))
-                          (* outer-radius (cos (* i 2 pi (/ n))))))
+                  (values (+ (* outer-radius (sin (* i 2 pi (/ n)))) 250)
+                          (+ (* outer-radius (cos (* i 2 pi (/ n)))) 250)))
             (surrounding-output-with-border (stream :shape :ellipse
                                                     :circle t
                                                     :min-radius inner-radius
                                                     :shadow +gray88+
                                                     :shadow-offset 7
+                                                    :move-cursor t
                                                     :filled t
                                                     :line-thickness 1
                                                     :background +gray50+
@@ -1800,8 +1780,7 @@ outside the clipping area should be grey.")
                  stream (bounding-rectangle* record)
                  :filled nil
                  :ink +red+ :line-thickness 0.01)
-               (stream-add-output-record stream record)
-               (replay record stream))))
+               (stream-add-output-record stream record))))
       (loop with dag = 2
             with da = (* pi (/ dag 180))
             for i from -10 to 10
@@ -2093,38 +2072,50 @@ outside the clipping area should be grey.")
 ;;; Pixmap
 ;;;
 
+;;; Pixmaps do not belong to the output recording. To test them use an internal
+;;; operator DRAW-PIXMAP* that constructs an output record that replays the
+;;; pixmap. -- jd 2025-01-31
+
 (define-drawing-test "Pixmap" "Pixmap 1" (frame stream)
-    "Pixmaps are not visible when output recording."
+    "Four Rosette drawings copied from pixmap with different clippings."
   (declare (ignore frame))
   (let ((pixmap (with-output-to-pixmap (m stream :width 200 :height 200)
                   (draw-rectangle* m 0 0 200 200 :ink +green+)
                   (draw-rosette2 m 100 100 80 18
                                 :ink +steel-blue+ :line-thickness 2))))
-    (copy-from-pixmap pixmap 0 0 200 200 stream 0 0)
-    (copy-from-pixmap pixmap 50 50 100 100 stream 250 50)
-    (with-drawing-options (stream :clipping-region (make-rectangle* 70 270 130 330))
-      (copy-from-pixmap pixmap 50 50 100 100 stream 50 250))
-    (with-drawing-options (stream)
-      (copy-from-pixmap pixmap 50 50 100 100 stream 250 250))
-    (with-translation (stream -50 0)
-      (copy-from-pixmap pixmap 50 50 100 100 stream 250 250))
-    (with-translation (stream 0 50)
-      (copy-from-pixmap pixmap 50 50 100 100 stream 250 250))))
+    (flet ((copy-from-pixmap (pixmap from-x from-y size-ws size-hs stream x y)
+             (draw-pixmap* stream pixmap x y
+                           :from-x from-x :from-y from-y
+                           :copy-ws size-ws :copy-hs size-hs)))
+      (copy-from-pixmap pixmap 0 0 200 200 stream 0 0)
+      (copy-from-pixmap pixmap 50 50 100 100 stream 250 50)
+      (with-drawing-options (stream :clipping-region (make-rectangle* 70 270 130 330))
+        (copy-from-pixmap pixmap 50 50 100 100 stream 50 250))
+      (with-drawing-options (stream)
+        (copy-from-pixmap pixmap 50 50 100 100 stream 250 250))
+      (with-translation (stream -50 0)
+        (copy-from-pixmap pixmap 50 50 100 100 stream 250 250))
+      (with-translation (stream 0 50)
+        (copy-from-pixmap pixmap 50 50 100 100 stream 250 250)))))
 
 
 (define-drawing-test "Pixmap" "Pixmap 2" (frame stream)
-    "Pixmaps are not visible when output recording."
+    "Pixmap slice in a green rectangle copied twice in a second row."
   (declare (ignore frame))
   (let ((pixmap (with-output-to-pixmap (m stream :width 200 :height 200)
                   (draw-rectangle* m 0 0 200 200 :ink +red+)
                   (picture01 m))))
-    (copy-from-pixmap pixmap 0 0 200 200 stream 0 0)
-    (draw-rectangle* stream 50 50 150 150 :ink +green+ :filled nil)
-    (copy-from-pixmap pixmap 50 50 100 100 stream 0 250)
-    (copy-from-pixmap pixmap 50 50 100 100 stream 150 250)))
+    (flet ((copy-from-pixmap (pixmap from-x from-y size-ws size-hs stream x y)
+             (draw-pixmap* stream pixmap x y
+                           :from-x from-x :from-y from-y
+                           :copy-ws size-ws :copy-hs size-hs)))
+      (copy-from-pixmap pixmap 0 0 200 200 stream 0 0)
+      (draw-rectangle* stream 50 50 150 150 :ink +green+ :filled nil)
+      (copy-from-pixmap pixmap 50 50 100 100 stream 0 250)
+      (copy-from-pixmap pixmap 50 50 100 100 stream 150 250))))
 
 (define-drawing-test "Pixmap" "Pixmap 3" (frame stream)
-    "Pixmaps are not visible when output recording."
+    "Fragment of the pixmap copied back to the center of the pixmap."
   (declare (ignore frame))
   (let ((pixmap (with-output-to-pixmap (m stream :width 200 :height 200)
                   (draw-rectangle* m 0 0 200 200 :ink +red+)
@@ -2133,14 +2124,15 @@ outside the clipping area should be grey.")
     (copy-to-pixmap stream 0 0 100 100 pixmap 100 100)
     (copy-from-pixmap pixmap 0 0 200 200 stream 0 200)
     (copy-to-pixmap stream 0 0 50 50 pixmap 100 100)
-    (copy-from-pixmap pixmap 0 0 200 200 stream 200 0)))
+    (copy-from-pixmap pixmap 0 0 200 200 stream 200 0)
+    (draw-pixmap* stream pixmap 0 0)))
 
 ;;;
 ;;; RGB design
 ;;;
 
 (define-drawing-test "RGB Design" "RGB Design" (frame stream)
-    ""
+                     ""
   (declare (ignore frame))
   (let ((pattern (clime:with-output-to-drawing-stream
                      (stream :raster :pattern :width 200 :height 200)
@@ -2163,21 +2155,49 @@ outside the clipping area should be grey.")
 ;;;
 
 (define-drawing-test "Bezier" "Area" (frame stream)
-    "Draws a single bezier-area. Currently this is quite slow and needs to be optimized. Also, the shape of the drawn bezier area is not particularly attractive."
+    "Draws a single bezier-area."
   (declare (ignore frame))
   (let ((r (clime:make-bezigon* '(120 160 35 200 220 280 220 40 180 160 160 180 120 160))))
     (draw-design stream r :ink +cyan2+)))
 
 (define-drawing-test "Bezier" "Curve" (frame stream)
-    "Draws a single bezier curve. This is currently broken as it should just draw the stroke of the bezier and instead renders the design as a bezier area."
+    "Draws a single bezier curve."
   (declare (ignore frame))
   (let ((r (clime::make-polybezier* '(20 150 20 80 90 110 90 170 90 220 140 210 140 140))))
     (draw-design stream r :line-thickness 12 :ink +orange+)))
 
 (define-drawing-test "Bezier" "Difference" (frame stream)
-    "Draws a single bezier difference"
+    "Draws a single bezier difference."
   (declare (ignore frame))
   (let* ((r1 (clime:make-bezigon* '(100 100 200 200 300 200 400 100 300 50 200 50 100 100)))
          (r2 (clime:make-bezigon* '(150 100 200 120 300 150 350 100 300 80 200 80 150 100)))
          (r3 (region-difference r1 r2)))
-    (draw-design stream r3)))
+    (draw-design stream r3 :ink (compose-in +black+ (make-opacity .7)))
+    (draw-design stream r1 :ink (compose-in +dark-blue+ (make-opacity .5))
+                           :filled nil :line-thickness 8)
+    (draw-design stream r2 :ink (compose-in +dark-red+ (make-opacity .5))
+                           :filled nil :line-thickness 8)))
+
+(define-drawing-test "Bezier" "Intersection" (frame stream)
+    "Draws a single bezier intersection."
+  (declare (ignore frame))
+  (let* ((r1 (clime:make-bezigon* '(100 100 200 200 300 200 400 100 300 50 200 50 100 100)))
+         (r2 (transform-region (make-translation-transformation 30 30) r1))
+         (r3 (region-intersection r1 r2)))
+    (draw-design stream r3 :ink (compose-in +black+ (make-opacity .7)))
+    (draw-design stream r1 :ink (compose-in +dark-blue+ (make-opacity .5))
+                           :filled nil :line-thickness 8)
+    (draw-design stream r2 :ink (compose-in +dark-red+ (make-opacity .5))
+                           :filled nil :line-thickness 8)))
+
+(define-drawing-test "Bezier" "Union" (frame stream)
+    "Draws a single bezier union."
+  (declare (ignore frame))
+  (let* ((r1 (clime:make-bezigon* '(100 100 200 200 300 200 400 100 300 50 200 50 100 100)))
+         (r2 (transform-region (make-translation-transformation 30 30) r1))
+         (r3 (region-union r1 r2)))
+    (draw-design stream r3 :ink (compose-in +black+ (make-opacity .7)))
+    (draw-design stream r1 :ink (compose-in +dark-blue+ (make-opacity .5))
+                           :filled nil :line-thickness 8)
+    (draw-design stream r2 :ink (compose-in +dark-red+ (make-opacity .5))
+                           :filled nil :line-thickness 8)))

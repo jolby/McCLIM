@@ -312,8 +312,8 @@
 
 (defmethod display-exit-boxes (frame stream (view textual-dialog-view))
   (declare (ignore frame))
+  (fresh-line stream)
   (updating-output (stream :unique-id 'buttons :cache-value t)
-    (fresh-line stream)
     (formatting-table (stream)
       (formatting-row (stream)
         (formatting-cell (stream)

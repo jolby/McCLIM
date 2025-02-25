@@ -47,9 +47,9 @@
 (defgeneric generate-graph-nodes (graph-output-record stream root-objects
                                   object-printer inferior-producer
                                   &key duplicate-key duplicate-test))
+
 (defgeneric layout-graph-nodes (graph-output-record stream arc-drawer arc-drawing-options))
 (defgeneric layout-graph-edges (graph-output-record stream arc-drawer arc-drawing-options))
-;;; NOTE: Which calls which? --GB 2002-08-13
 
 (defgeneric graph-node-parents (graph-node-record))
 (defgeneric (setf graph-node-parents) (new-value graph-node-record))
@@ -118,13 +118,11 @@
                                   graph-type maximize-generations (move-cursor t)
                                 &allow-other-keys)
   (declare (ignore generation-separation within-generation-separation center-nodes
-                   maximize-generations))
+                   maximize-generations arc-drawer arc-drawing-options))
   ;; don't destructively modify the &rest arg
-  (let ((graph-options (alexandria:remove-from-plist
-                        rest-args :stream :duplicate-key :duplicate-test
-                        :arc-drawer :arc-drawing-options
-                        :graph-type :move-cursor)))
-
+  (with-keywords-removed (rest-args (:stream :duplicate-key :duplicate-test
+                                             :graph-type :move-cursor)
+                          graph-options)
     ;; munge some of the arguments
     (check-type cutoff-depth (or null integer))
     (check-type root-objects sequence)
@@ -133,27 +131,21 @@
           graph-type (or graph-type (if merge-duplicates :digraph :tree))
           duplicate-key (or duplicate-key #'identity)
           duplicate-test (or duplicate-test #'eql) )
-
     (multiple-value-bind (cursor-old-x cursor-old-y)
         (stream-cursor-position stream)
       (let ((graph-output-record
               (labels ((cont (stream graph-output-record)
-                         (with-output-recording-options (stream :draw nil :record t)
-                           (generate-graph-nodes graph-output-record stream root-objects
-                                                 object-printer inferior-producer
-                                                 :duplicate-key duplicate-key
-                                                 :duplicate-test duplicate-test)
-                           (layout-graph-nodes graph-output-record stream arc-drawer arc-drawing-options)
-                           (layout-graph-edges graph-output-record stream arc-drawer arc-drawing-options))))
+                         (generate-graph-nodes graph-output-record stream root-objects
+                                               object-printer inferior-producer
+                                               :duplicate-key duplicate-key
+                                               :duplicate-test duplicate-test)
+                         (format-output-record graph-output-record stream)))
                 (apply #'invoke-with-new-output-record stream
                        #'cont
                        (find-graph-type graph-type)
                        graph-options))))
         (setf (output-record-position graph-output-record)
               (values cursor-old-x cursor-old-y))
-        (when (stream-drawing-p stream)
-          (with-output-recording-options (stream :draw t :record nil)
-            (replay graph-output-record stream)))
         (when move-cursor
           (setf (stream-cursor-position stream)
                 (values (bounding-rectangle-max-x graph-output-record)
@@ -179,12 +171,20 @@
    (maximize-generations
     :initarg :maximize-generations)
    (root-nodes
-    :accessor graph-root-nodes))
+    :accessor graph-root-nodes)
+   (arc-drawer
+    :initarg :arc-drawer
+    :reader graph-arc-drawer)
+   (arc-drawing-options
+    :initarg :arc-drawing-options
+    :reader graph-arc-drawing-options))
   (:default-initargs :orientation :horizontal
                      :center-nodes nil
                      :cutoff-depth nil
                      :merge-duplicates nil
-                     :maximize-generations nil))
+                     :maximize-generations nil
+                     :arc-drawer nil
+                     :arc-drawing-options nil))
 
 (defmethod initialize-instance :after ((record standard-graph-output-record)
                                        &key
@@ -201,6 +201,12 @@
           (ecase orientation
             (:horizontal '(1 :line))
             (:vertical '(2 :character))))))
+
+(defmethod format-output-record ((self standard-graph-output-record) stream)
+  (let ((arc-drawer (graph-arc-drawer self))
+        (arc-drawing-options (graph-arc-drawing-options self)))
+    (layout-graph-nodes self stream arc-drawer arc-drawing-options)
+    (layout-graph-edges self stream arc-drawer arc-drawing-options)))
 
 (defclass tree-graph-output-record (standard-graph-output-record)
   ())

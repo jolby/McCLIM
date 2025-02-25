@@ -170,6 +170,7 @@
 (declfun draw-bezigon* (sheet position-seq &rest drawing-args &key (filled t) (closed t) &allow-other-keys))
 (declfun draw-image (sheet pattern point &rest drawing-options))
 (declfun draw-image* (sheet pattern x y &rest drawing-options))
+(declfun draw-pixmap* (sheet pixmap x y &rest copy-from-options))
 
 ;;; 12.5.2 Compound Drawing Functions
 (declfun draw-arrow (medium point1 point2 &rest drawing-options &key (to-head t) from-head (head-length 10) (head-width 5) (head-filled nil) angle &allow-other-keys))

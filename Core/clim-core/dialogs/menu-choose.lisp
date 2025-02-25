@@ -149,7 +149,8 @@
                 :max-height max-height
                 :cell-align-x cell-align-x
                 :cell-align-y (or cell-align-y :top)
-                :row-wise row-wise))
+                :row-wise row-wise)
+  (finish-output stream))
 
 (defclass menu-pane (clim-stream-pane)
   ((menu-frame))
@@ -352,7 +353,11 @@ maximum size according to `frame')."
   "A list of gesture names that serve as additional abort gestures for
 `menu-choose-from-drawer'.")
 
-;; Spec function.
+;;; Spec function.
+;;;
+;;; FIXME we wrap the body in WITH-POINTER-GRABBED to ensure that another menu
+;;; is not opened until we exit this one. that effectively prevents highlight
+;;; for selected options in the popup menu. -- jd 2025-02-11
 (defmethod menu-choose-from-drawer
     (menu presentation-type drawer
      &key x-position y-position cache unique-id id-test cache-value cache-test

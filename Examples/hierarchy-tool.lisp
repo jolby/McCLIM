@@ -147,7 +147,7 @@ really draw a rectangle :-)."
   (declare (ignorable options))
   (surrounding-output-with-border (pane :foreground +black+
                                         :background background
-                                        ;:highlight-background +yellow+
+                                        :move-cursor nil
                                         :ink ink
                                         :shape :drop-shadow
                                         :shadow-offset 3

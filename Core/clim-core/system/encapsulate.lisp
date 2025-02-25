@@ -467,6 +467,9 @@
 (def-stream-method (setf stream-current-output-record)
     (record (stream standard-encapsulating-stream)))
 
+(def-stream-method stream-clear-output-history
+    ((stream standard-encapsulating-stream)))
+
 (def-stream-method stream-add-output-record
     ((stream standard-encapsulating-stream) record))
 

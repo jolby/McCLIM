@@ -11,8 +11,6 @@
 
 (in-package #:clim-internals)
 
-(defparameter *tab-string* "        ")
-
 ;;; Standard-Output-Stream class
 (defclass standard-output-stream (output-stream) ())
 
@@ -75,45 +73,10 @@
   (setf (cursor-offset cursor) (values 0 0)
         (cursor-extent cursor) (values 0 0)))
 
-(defmethod stream-force-output :after ((stream standard-extended-output-stream))
-  (when (stream-close-text-output-record stream)
-    (seos-finish-output stream))
-  (medium-force-output stream))
-
-(defmethod stream-finish-output :after ((stream standard-extended-output-stream))
-  (when (stream-close-text-output-record stream)
-    (seos-finish-output stream))
-  (medium-finish-output stream))
-
-(defmethod stream-terpri :after ((stream standard-extended-output-stream))
-  (stream-close-text-output-record stream))
-
 (defmethod note-sheet-grafted :after ((stream standard-extended-output-stream))
   (reset-stream-cursor stream (stream-text-cursor stream)))
 
-(defun seos-record-output (stream object &optional start end)
-  (etypecase object
-    (character
-     (let* ((record (stream-text-output-record stream nil))
-            (text-style (medium-text-style stream))
-            (height (text-style-height text-style stream))
-            (base-y (text-style-ascent text-style stream))
-            (width (stream-character-width stream object :text-style text-style)))
-       (add-character-output-to-text-record
-        record object text-style width height base-y)))
-    (string
-     (let* ((record (stream-text-output-record stream nil))
-            (text-style (medium-text-style stream))
-            (height (text-style-height text-style stream))
-            (base-y (text-style-ascent text-style stream))
-            (width (stream-string-width stream object :text-style text-style
-                                                      :start start :end end)))
-       (add-string-output-to-text-record
-        record object start end text-style width height base-y)))
-    (output-record
-     (let ((record (stream-text-output-record stream nil)))
-       (add-object-to-text-record record object)))))
-
+
 (defun seos-update-scroll (stream)
   (let ((lscroll (eq (stream-end-of-line-action stream) :scroll))
         (pscroll (eq (stream-end-of-page-action stream) :scroll))
@@ -123,141 +86,54 @@
       (lscroll               (scroll-extent/line stream cursor))
       (pscroll               (scroll-extent/page stream cursor)))))
 
-(defun seos-finish-output (stream)
-  (when (stream-drawing-p stream)
-    (change-space-requirements stream)
-    (seos-update-scroll stream)))
+(defgeneric seos-finish-output (stream)
+  (:method :around ((stream immediate-repainting-mixin))
+    (clim-sys:with-lock-held ((immediate-repainiting-mixin-lock stream) :finish)
+      (call-next-method)))
+  (:method ((stream standard-extended-output-stream))
+    (let (layout-p scroll-p region)
+      (with-stream-history-locked (stream :read)
+        (setf layout-p (needs-layout-p stream)
+              scroll-p (needs-scroll-p stream)
+              (needs-layout-p stream) nil
+              (needs-scroll-p stream) nil
+              region (stream-pop-dirty-region stream)))
+      (when layout-p
+        (change-space-requirements stream))
+      (when scroll-p
+        (seos-update-scroll stream))
+      (unless (region-equal region +nowhere+)
+        (dispatch-repaint stream region)))
+    (values)))
 
-(defun seos-write-newline (stream soft-newline-p)
-  (add-newline-output-to-text-record
-   (stream-text-output-record stream (medium-text-style stream)))
-  (nest
-   (let ((cursor (stream-text-cursor stream))
-         (hspace (stream-horizontal-spacing stream))
-         (vspace (stream-vertical-spacing stream))))
-   (multiple-value-bind (x0 y0) (stream-cursor-initial-position stream))
-   ;; (multiple-value-bind (xn yn) (stream-cursor-final-position stream))
-   (multiple-value-bind (cx cy) (cursor-position cursor))
-   (multiple-value-bind (hsize vsize) (cursor-size cursor))
-   (multiple-value-bind (updated-cx updated-cy)
-       (ecase (stream-page-direction stream)
-         (:top-to-bottom (values x0 (+ cy vsize vspace)))
-         (:bottom-to-top (values x0 (- cy vsize vspace)))
-         (:left-to-right (values (+ cx hsize hspace) y0))
-         (:right-to-left (values (- cx hsize hspace) y0)))
-     (unless nil                      ; soft-newline-p
-       ;; This will close the output record if the stream is recorded.
-       (empty-stream-cursor stream cursor)
-       (force-output stream))
-     (setf (cursor-position cursor) (values updated-cx updated-cy))))
-  (when-let ((after-line-break-fn (after-line-break stream)))
-    (funcall after-line-break-fn stream soft-newline-p)))
+(defmethod stream-force-output :after ((stream standard-extended-output-stream))
+  (stream-close-text-output-record stream)
+  (seos-finish-output stream)
+  (medium-force-output stream))
 
-(defun seos-write-object (stream object)
-  (nest
-   (with-identity-transformation (stream))
-   (let* ((cursor (stream-text-cursor stream))
-          (end-of-page-action (stream-end-of-page-action stream))
-          (end-of-line-action (stream-end-of-line-action stream))
-          (wrapl (member end-of-line-action '(:wrap :wrap*)))))
-   (tagbody
-      (go :start-line)
-    :break-page
-      (setf (stream-cursor-position stream)
-            (stream-cursor-initial-position stream))
-      (go :start-line)
-    :break-line
-      (seos-write-newline stream t)
-    :start-line
-      (multiple-value-bind (dx dy fx fy bx by ex ey eol-p eop-p)
-          (stream-cursor-motion stream cursor object)
-        (declare (ignore dx dy fx fy))
-        (when (and eop-p (member end-of-page-action '(:wrap :wrap*)))
-          (go :break-page))
-        (when (and eol-p wrapl (plusp (stream-text-offset stream cursor)))
-          (go :break-line))
-        (setf (cursor-offset cursor) (values bx by))
-        (setf (cursor-extent cursor) (values ex ey))
-        (seos-record-output stream object)))))
+(defmethod stream-finish-output :after ((stream standard-extended-output-stream))
+  (stream-close-text-output-record stream)
+  (seos-finish-output stream)
+  (medium-finish-output stream))
 
-;;; This function is responsible for managing the cursor and invoking drawing.
-;;; Text wrapping and sheet dimensions are updated as we go, while scrolling
-;;; (when applicable) is performed in the end (if needed).
-(defun seos-write-vector (stream vector start end)
-  (when (>= start end)
-    (return-from seos-write-vector))
-  (nest
-   (with-identity-transformation (stream))
-   (let* ((cursor (stream-text-cursor stream))
-          (end-of-page-action (stream-end-of-page-action stream))
-          (end-of-line-action (stream-end-of-line-action stream))
-          (text-style (medium-text-style stream))
-          (split end)
-          (wrapl (member end-of-line-action '(:wrap :wrap*)))))
-   (tagbody
-      (go :start-line)
-    :break-page
-      (setf (stream-cursor-position stream)
-            (stream-cursor-initial-position stream))
-      (go :start-line)
-    :break-line
-      (seos-write-newline stream t)
-      (setf start split
-            split end)
-    :start-line
-      (multiple-value-bind (dx dy fx fy bx by ex ey eol-p eop-p)
-          (stream-cursor-motion stream cursor vector :start start :end end
-                                                     :text-style text-style)
-        (declare (ignore dx dy fx fy))
-        (when (and eop-p (member end-of-page-action '(:wrap :wrap*)))
-          (go :break-page))
-        (when (and eol-p wrapl)
-          (setf split (stream-text-break stream cursor vector start end)))
-        (setf (cursor-offset cursor) (values bx by))
-        (setf (cursor-extent cursor) (values ex ey))
-        (seos-record-output stream vector start split)
-        (when (and split (/= split end))
-          (go :break-line))))))
-
-
 (defgeneric stream-write-object (stream object)
   (:method ((stream standard-extended-output-stream) object)
-    (seos-write-object stream object)
-    (seos-finish-output stream)))
+    (stream-add-record-output stream object)
+    object))
 
-;;; FIXME we can call STREAM-CURSOR-MOTION for the whole vector, but what about
-;;; drawing then? (in other words - implement line-aware REPLAY-OUTPUT-RECORD).
 (defgeneric stream-write-vector (stream vector start end)
   (:method ((stream standard-extended-output-stream) vector start end)
-    #+ (or) (seos-write-vector stream vector start end)
-    #- (or) (loop for index from start below end
-                  for object = (aref vector index)
-                  do (seos-write-object stream object))
-    (seos-finish-output stream)))
+    (loop for index from start below end do
+      (stream-add-record-output stream (aref vector index)))
+    vector))
 
 (defmethod stream-write-char ((stream standard-extended-output-stream) char)
-  (case char
-    (#\newline (seos-write-newline stream nil))
-    (#\tab     (seos-write-vector stream *tab-string* 0 (length *tab-string*)))
-    (otherwise (seos-write-vector stream (string char) 0 1)))
-  (seos-finish-output stream))
+  (stream-add-text-output stream (string char) 0 1)
+  char)
 
 (defmethod stream-write-string ((stream standard-extended-output-stream) string
                                 &optional (start 0) end)
-  (let ((seg-start start)
-        (end (or end (length string))))
-    (loop for i from start below end do
-      (case (char string i)
-        (#\newline
-         (seos-write-vector stream string seg-start i)
-         (seos-write-newline stream nil)
-         (setq seg-start (1+ i)))
-        (#\tab
-         (seos-write-vector stream string seg-start i)
-         (seos-write-vector stream *tab-string* 0 (length *tab-string*))
-         (setq seg-start (1+ i)))))
-    (seos-write-vector stream string seg-start end))
-  (seos-finish-output stream)
+  (stream-add-text-output stream string start end)
   string)
 
 
@@ -304,7 +180,10 @@
         (floor (/ line-width (stream-character-width stream #\M))))))
 
 (defmethod stream-start-line-p ((stream standard-extended-output-stream))
-  (zerop (stream-text-offset stream (stream-text-cursor stream))))
+  (and (zerop (stream-text-offset stream (stream-text-cursor stream)))
+       (let ((record (stream-current-text-output-record stream)))
+         (or (null record)
+             (emptyp (slot-value record 'records))))))
 
 (defmethod beep (&optional medium)
   (case medium

@@ -1934,6 +1934,7 @@
    #:lowered-pane #:lowering
    #:viewport-pane
    #:device-font-text-style-p
+   #:draw-pixmap*
    #:draw-image
    #:draw-image*
    #:image-pane

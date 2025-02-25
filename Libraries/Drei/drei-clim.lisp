@@ -544,8 +544,8 @@ record."))
     ;; We need to use :force-p t to remove any existing output from the pane.
     (redisplay-frame-pane (pane-frame *minibuffer*) *minibuffer* :force-p t))
   (let ((pane (editor-pane drei)))
-    (when pane
-      (dispatch-repaint pane +everywhere+))))
+    (when pane                          ;sigh
+      (ignore-errors (dispatch-repaint pane +everywhere+)))))
 
 ;;; Programmer interface stuff
 ;;;

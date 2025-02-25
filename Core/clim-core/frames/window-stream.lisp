@@ -82,7 +82,8 @@
           (redisplay-frame-panes frame :force-p t)
           (clim-sys:make-process (lambda ()
                                    (let ((*application-frame* frame))
-                                     (standalone-event-loop))))))
+                                     (standalone-event-loop)))
+                                 :name "Window Stream event loop")))
       (encapsulating-stream-stream frame))))
 
 (defun standalone-event-loop ()

@@ -126,22 +126,9 @@
   (:menu-bar nil)
   (:pointer-documentation t))
 
+;;; Don't draw anything as a feedback to avoid repainting the sheet.
 (defun region-feedback (frame presentation stream x0 y0 x y state)
-  (declare (ignore frame presentation))
-  (with-identity-transformation (stream)
-    (ecase state
-      (:highlight
-       (with-output-recording-options (stream :record nil)
-         (draw-rectangle* stream x0 y0 x y :filled nil
-                                           :line-thickness 3
-                                           :line-dashes t)))
-      (:unhighlight
-       (let ((region (make-rectangle* (- (min x0 x) 2) (- (min y0 y) 2)
-                                      (+ (max x0 x) 2) (+ (max y0 y) 2))))
-         (with-output-recording-options (stream :record nil)
-           (with-bounding-rectangle* (x0 y0 x y) region
-             (draw-rectangle* stream x0 y0 x y :ink (pane-background stream))))
-         (dispatch-repaint stream region))))))
+  (declare (ignore frame presentation stream x0 y0 x y state)))
 
 (defun paste-tester (object &key &allow-other-keys)
   (member (pane-name (event-sheet object)) '(app1 app2 pix1 pix2)))
@@ -158,7 +145,6 @@
         (y2 (pointer-event-y destination-object)))
     (when (> x1 x2) (rotatef x1 x2))
     (when (> y1 y2) (rotatef y1 y2))
-    (region-feedback nil nil sheet1 x1 y1 x2 y2 :highlight)
     (let* ((frame *application-frame*)
            (app1 (find-pane-named frame 'app1))
            (app2 (find-pane-named frame 'app2))
@@ -178,7 +164,6 @@
            (dest-sheet (event-sheet dest))
            (dest-x (pointer-event-x dest))
            (dest-y (pointer-event-y dest)))
-      (region-feedback nil nil sheet1 x1 y1 x2 y2 :unhighlight)
       `(com-copy ,(pane-name sheet1)
                  ,(pane-name dest-sheet)
                  ,x1 ,y1 ,(- x2 x1) ,(- y2 y1)
@@ -205,11 +190,9 @@
          (pane1 (find-pane-named frame arg1))
          (pane2 (find-pane-named frame arg2))
          (medium1 (if (typep pane1 'pixmap-sheet)
-                      (sheet-pixmap pane1)
-                      (sheet-medium pane1)))
+                      (sheet-pixmap pane1) pane1))
          (medium2 (if (typep pane2 'pixmap-sheet)
-                      (sheet-pixmap pane2)
-                      (sheet-medium pane2))))
+                      (sheet-pixmap pane2) pane2)))
     (medium-copy-area medium1 from-x from-y width height medium2 to-x to-y)
     (mapc (lambda (p)
             (when (typep p 'pixmap-sheet)

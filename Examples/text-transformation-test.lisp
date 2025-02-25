@@ -183,7 +183,7 @@
 (defun draw-string (frame stream string x0 y0 x1 y1)
   (with-drawing-options (stream :line-direction (line-direction frame)
                                 :page-direction (page-direction frame))
-    (surrounding-output-with-border (stream :filled nil :padding 0)
+    (surrounding-output-with-border (stream :filled nil :padding 0 :move-cursor nil)
       (draw-text* stream string x0 y0 :toward-x x1 :toward-y y1
                                       :align-x (align-x frame)
                                       :align-y (align-y frame)
@@ -337,7 +337,7 @@
   (multiple-value-bind (x0 y0) (stream-cursor-initial-position stream)
     (declare (ignore x0))
     (setf (stream-cursor-position stream) (values 660 y0))
-    (updating-output (stream :cache-value t :cache-test (constantly t))
+    (updating-output (stream :unique-id :text :cache-test (constantly t))
       (with-output-as-gadget (stream)
         (declare (ignorable stream))
         (labelling (:label "Text" :background +white+)

@@ -48,7 +48,8 @@
                             :outline-ink +dark-blue+
                             :shadow +gray+
                             :line-thickness 2
-                            :line-dashes t)
+                            :line-dashes t
+                            :move-cursor nil)
             (eql row (active-row1 frame))
           (formatting-row (pane)
             (dotimes (cell 5)
@@ -57,7 +58,8 @@
                                   :outline-ink +red+
                                   :shadow +gray+
                                   :line-thickness 2
-                                  :line-dashes t)
+                                  :line-dashes t
+                                  :move-cursor nil)
                   (and (eql row (active-row1 frame))
                        (eql cell (active-cell1 frame)))
                (formatting-cell (pane)
@@ -76,7 +78,8 @@
                             :outline-ink +dark-blue+
                             :shadow +gray+
                             :line-thickness 2
-                            :line-dashes t)
+                            :line-dashes t
+                            :move-cursor nil)
             (eql column (active-col2 frame))
           (formatting-column (pane)
             (dotimes (cell 5)
@@ -85,7 +88,8 @@
                                   :outline-ink +red+
                                   :shadow +gray+
                                   :line-thickness 2
-                                  :line-dashes t)
+                                  :line-dashes t
+                                  :move-cursor nil)
                   (and (eql column (active-col2 frame))
                        (eql cell (active-cell2 frame)))
                 (formatting-cell (pane)

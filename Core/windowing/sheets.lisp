@@ -652,6 +652,9 @@
     :initform nil
     :initarg :port
     :accessor port)
+   (lock
+    :initform (make-recursive-lock "Mirror Lock")
+    :reader mirrored-sheet-lock)
    (mirror
     :initform nil
     :accessor sheet-direct-mirror)
@@ -664,6 +667,15 @@ this might be different from the sheet's native region and transformation.")))
 
 (defmethod sheet-mirrored-ancestor ((sheet mirrored-sheet-mixin))
   sheet)
+
+(defmacro with-mirror-locked ((sheet state) &body body)
+  `(with-recursive-lock-held
+       ((mirrored-sheet-lock (sheet-mirrored-ancestor ,sheet)) ,state)
+     ,@body))
+
+(defmethod repaint-sheet :around ((self mirrored-sheet-mixin) region)
+  (with-mirror-locked (self :repaint)
+    (call-next-method)))
 
 (defmethod sheet-mirror ((sheet mirrored-sheet-mixin))
   (sheet-direct-mirror sheet))

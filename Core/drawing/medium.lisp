@@ -552,14 +552,15 @@
                  ((:bottom-to-top :left-to-right)
                   (decf current-dy (- ymax ymin))))))
            (handle-last (idx0)
-             (multiple-value-bind (xmin ymin xmax ymax)
+             (multiple-value-bind (xmin ymin xmax ymax cursor-dx cursor-dy)
                  (call-next-method medium string :text-style text-style
                                                  :start idx0 :end end)
                (minf total-xmin (+ current-dx xmin))
                (minf total-ymin (+ current-dy ymin))
                (maxf total-xmax (+ current-dx xmax))
                (maxf total-ymax (+ current-dy ymax))
-               (values total-xmin total-ymin total-xmax total-ymax))))
+               (values total-xmin total-ymin total-xmax total-ymax
+                       cursor-dx cursor-dy))))
       (loop for idx0 = start then (1+ idx1)
             for idx1 = (position #\newline string :start idx0 :end end)
             until (null idx1)

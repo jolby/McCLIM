@@ -15,21 +15,22 @@
 ;;; This path may be used by clime:port-all-font-familes by the
 ;;; port-specific implementation to list "system" fonts.
 (defparameter *truetype-font-path*
-  (find-if #'probe-file
-           '(#p"/usr/share/fonts/truetype/ttf-dejavu/"
-             #p"/usr/share/fonts/truetype/dejavu/"
-             #p"/usr/share/fonts/dejavu/"
-             #p"/usr/share/fonts/truetype/"
-             #p"/usr/share/fonts/TTF/"
-             #p"/usr/share/fonts/"
-             #p"/usr/local/share/fonts/dejavu/"
-             #p"/usr/X11R6/lib/X11/fonts/TTF/"
-             #p"/usr/X11R7/lib/X11/fonts/TTF/"
-             #p"/opt/X11/share/fonts/TTF/"
-             #p"/opt/X11/share/fonts/"
-             #p"~/.guix-profile/share/fonts/truetype/"
-             #p"/Library/Fonts/"
-             #p"C:/Windows/Fonts/")))
+  (or (find-if #'probe-file
+               '(#p"/usr/share/fonts/truetype/ttf-dejavu/"
+                 #p"/usr/share/fonts/truetype/dejavu/"
+                 #p"/usr/share/fonts/dejavu/"
+                 #p"/usr/share/fonts/truetype/"
+                 #p"/usr/share/fonts/TTF/"
+                 #p"/usr/share/fonts/"
+                 #p"/usr/local/share/fonts/dejavu/"
+                 #p"/usr/X11R6/lib/X11/fonts/TTF/"
+                 #p"/usr/X11R7/lib/X11/fonts/TTF/"
+                 #p"/opt/X11/share/fonts/TTF/"
+                 #p"/opt/X11/share/fonts/"
+                 #p"~/.guix-profile/share/fonts/truetype/"
+                 #p"/Library/Fonts/"
+                 #p"C:/Windows/Fonts/"))
+      ""))
 
 (defvar *families/faces* nil)
 

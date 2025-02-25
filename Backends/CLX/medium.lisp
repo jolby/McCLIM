@@ -61,10 +61,13 @@
     ;; MEDIUM-FINISH-OUTPUT may behave differently when buffering output.
     (if (alexandria:xor buffered-p buffering-output-p)
         (progn
+          ;; XXX this code is prone to concurrent access races if we flip
+          ;; BUFFERED-P to different values. See commit message for details.
           (medium-finish-output medium)
-          (climi::letf (((medium-buffering-output-p medium) buffered-p))
-            (multiple-value-prog1 (funcall continuation)
-              (medium-finish-output medium))))
+          (setf (medium-buffering-output-p medium) buffered-p)
+          (unwind-protect (multiple-value-prog1 (funcall continuation)
+                            (medium-finish-output medium))
+            (setf (medium-buffering-output-p medium) buffering-output-p)))
         (funcall continuation))))
 
 ;;; Other Medium-specific Output Functions

@@ -119,7 +119,9 @@
 ;;;
 ;;; Class IMMEDIATE-REPAINTING-MIXIN.
 
-(defclass immediate-repainting-mixin () ())
+(defclass immediate-repainting-mixin ()
+  ((lock :initform (clim-sys:make-lock "IMMEDIATE-REPAINITING-MIXIN-LOCK")
+         :reader immediate-repainiting-mixin-lock)))
 
 ;;; Backward compatibility.
 (defmethod queue-repaint

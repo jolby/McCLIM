@@ -143,4 +143,5 @@
         (handler-case
             (draw-text* stream str x1 ybase :text-style style)
           (error (c)
-            (princ c)))))))
+            (princ c))))))
+  (finish-output stream))
