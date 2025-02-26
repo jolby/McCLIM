@@ -284,6 +284,28 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
         (/ (- px x0) dx)
         (/ (- py y0) dy))))
 
+(defun collinear-segment-intersection* (x1 y1 x2 y2 u1 v1 u2 v2)
+  ;; Return a segment or +nowhere+ following CLIM dimensionality rules.
+  ;; Non-collinear segment inputs are not handled.
+  (if (or (and (= x1 x2) (= y1 y2))
+          (and (= u1 u2) (= v1 v2)))    ; one is a point
+      +nowhere+
+      ;; intersect with parametric line definitions
+      (let ((k1 (position->line-fktn x1 y1 x2 y2 u1 v1))
+            (k2 (position->line-fktn x1 y1 x2 y2 u2 v2)))
+        (when (> k1 k2)
+          (rotatef k1 k2))
+        (if (or (> k1 1) (< k2 0))
+            +nowhere+
+            (let ((k1 (max 0 k1))
+                  (k2 (min 1 k2))
+                  (dx (- x2 x1))
+                  (dy (- y2 y1)))
+              (make-line* (+ x1 (* k1 dx))
+                          (+ y1 (* k1 dy))
+                          (+ x1 (* k2 dx))
+                          (+ y1 (* k2 dy))))))))
+
 ;;; Polygon: Set operations on polygons
 
 (defstruct (pg-edge (:constructor make-pg-edge* (x1 y1 x2 y2 extra)))
