@@ -446,6 +446,24 @@
         (e2 (make-ellipse* 910.78d0 -6.618558541806323d0 100.00000000000001d0 0 0 100.00000000000001d0)))
     (is-false (clim:region-contains-region-p e1 e2))))
 
+(test regions.ellipse.regressions.line-segment-intersection
+  (let ((ellipse (make-ellipse* 100.0 100.0 100.0 0 0 100.0))
+        (s-outside (make-line* -50d0 100d0 -10d0 100d0))
+        (tx1-10 (make-scaling-transformation* 10 10 -50d0 100d0))
+        (s-in-bb (make-line* 0.1d0 0.1d0 19d0 19d0))
+        (tx2-10 (make-scaling-transformation* 10 10 0.1d0 0.1d0)))
+    ;; Lines should be treated as segments for intersections
+    (is-false (region-intersects-region-p s-outside ellipse))
+    (is (region-equal +nowhere+ (region-intersection s-outside ellipse)))
+    (is (linep (region-intersection (transform-region tx1-10 s-outside)
+                                    ellipse)))
+
+    ;; Segments within the ellipse bounding box but not intersecting the ellipse
+    (is-false (region-intersects-region-p s-in-bb ellipse))
+    (is (region-equal +nowhere+ (region-intersection s-in-bb ellipse)))
+    (is (linep (region-intersection (transform-region tx2-10 s-in-bb)
+                                    ellipse)))))
+
 (test regions.elliptical-arc
   (is (subtypep 'elliptical-arc 'path))
   (is (subtypep 'standard-elliptical-arc 'elliptical-arc))
