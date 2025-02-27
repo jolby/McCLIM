@@ -553,15 +553,9 @@ is called. Used to determine if any editing has been done by user")))
                        ;; react to the growth of their children. This should
                        ;; be straightforward unless there is some involvement
                        ;; of incremental redisplay.
-                       ;;
-                       ;; KLUDGE: Arbitrary min-width.
                        (setq editing-stream
                              (make-instance 'standard-input-editing-stream
-                                            :stream stream
-                                            :cursor-visibility nil
-                                            :min-width (- (bounding-rectangle-max-x stream)
-                                                          (stream-cursor-position stream)
-                                                          100)))))
+                                            :stream stream))))
                    (when default-supplied-p
                      (input-editing-rescan-loop ;XXX probably not needed
                       editing-stream
@@ -633,20 +627,15 @@ is called. Used to determine if any editing has been done by user")))
         (ptype (ptype query))
         (view (view query)))
     (declare (ignore ptype view))	;for now
-    (with-accessors ((stream-input-buffer stream-input-buffer))
-        estream
-      (setf (cursor-visibility estream) t)
-      (setf (snapshot record) (copy-seq stream-input-buffer))
-      (av-do-accept query record t))))
+    (setf (snapshot record) (copy-seq (stream-input-buffer estream)))
+    (av-do-accept query record t)))
 
 ;;; If the query has not been changed (i.e., ACCEPT didn't return) and there is
 ;;; no error, act as if the user activated the query.
 (defmethod deselect-query (stream query (record av-text-record))
   (declare (ignore stream))
-  (let ((estream (editing-stream record)))
-    (setf (cursor-visibility estream) nil)
-    (when (not (or (changedp query) (accept-condition query)))
-      (finalize-query-record query record))))
+  (when (not (or (changedp query) (accept-condition query)))
+    (finalize-query-record query record)))
 
 ;; Do any cleanup on a query before the accepting-values body is run for the
 ;; last time.
