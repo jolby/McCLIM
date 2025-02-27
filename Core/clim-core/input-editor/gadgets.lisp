@@ -94,17 +94,16 @@
            (beep sheet)))))
 
 (defun fix-cursors (gadget)
-  (with-sheet-medium (medium gadget)
-    (let* ((ts (medium-text-style medium))
-           (as (text-style-ascent ts medium))
-           (ds (text-style-descent ts medium))
-           (editable (editable-p gadget)))
-      (do-cursors (cursor gadget)
-        (when (typep cursor 'standard-text-cursor)
-          (setf (cursor-sheet cursor) gadget)
-          (setf (cursor-offset cursor) (values 0 as))
-          (setf (cursor-extent cursor) (values 2 ds))
-          (setf (cursor-visibility cursor) editable))))))
+  (let* ((ts (medium-text-style gadget))
+         (as (text-style-ascent ts gadget))
+         (ds (text-style-descent ts gadget))
+         (editable (editable-p gadget)))
+    (do-cursors (cursor gadget)
+      (when (typep cursor 'standard-text-cursor)
+        (setf (cursor-sheet cursor) gadget)
+        (setf (cursor-offset cursor) (values 0 as))
+        (setf (cursor-extent cursor) (values 2 ds))
+        (setf (cursor-visibility cursor) editable)))))
 
 (defmethod note-sheet-grafted :after ((gadget text-editing-gadget))
   (fix-cursors gadget))
@@ -170,53 +169,52 @@
 
 (defmethod handle-repaint ((sheet text-editing-gadget) region)
   (declare (ignore region))
-  (with-sheet-medium (medium sheet)
-    (let* ((edit-cursor (edit-cursor sheet))
-           (text-style (medium-text-style medium))
-           (line-height (text-style-height text-style medium))
-           (current-x 0)
-           (current-y 0)
-           current-text)
-      (labels ((fix-cursor (line text cursor)
-                 ;; Update the cursor.
-                 (when (and (eq line (cluffer:line cursor))
-                            (cursor-active cursor))
-                   (let ((pos (cluffer:cursor-position cursor)))
-                     (setf (cursor-position cursor)
-                           (values (nth-value 2 (text-size medium text :end pos))
-                                   current-y))
-                     pos)))
-               (draw-line (line start end slides)
-                 (when (zerop start)
-                   (setf current-x 0
-                         current-text (line-string line))
-                   ;; FIXME treat the cursor as a slide in butcher-line.
-                   ;; Update cursors.
-                   (fix-cursor line current-text edit-cursor))
-                 (multiple-value-bind (mx my dx dy)
-                     (text-size medium current-text :start start :end end)
-                   (declare (ignorable mx my dx dy))
-                   #+ (or)
-                   (format *debug-io*
-                           "[~3d ~3d ~3d] ~3d~%"
-                           (cluffer:line-number line)
-                           start end dx)
-                   (when (remove-if-not #'mark-visible-p slides)
-                     (draw-rectangle* sheet
-                                      current-x current-y
-                                      (+ current-x dx) (+ current-y line-height)
-                                      :ink +light-blue+))
-                   (draw-text* sheet current-text current-x current-y
-                               :align-x :left :align-y :top
-                               :start start :end end)
-                   (if (= end (length current-text))
-                       (setf current-y (+ current-y line-height))
-                       (setf current-x (+ current-x dx))))))
-        (declare (dynamic-extent (function draw-line)))
-        (map-over-lines-with-slides #'draw-line
-                                    (input-editor-buffer sheet)
-                                    (alexandria:hash-table-values (slides sheet)))
-        (draw-design sheet edit-cursor)))))
+  (let* ((edit-cursor (edit-cursor sheet))
+         (text-style (medium-text-style sheet))
+         (line-height (text-style-height text-style sheet))
+         (current-x 0)
+         (current-y 0)
+         current-text)
+    (labels ((fix-cursor (line text cursor)
+               ;; Update the cursor.
+               (when (and (eq line (cluffer:line cursor))
+                          (cursor-active cursor))
+                 (let ((pos (cluffer:cursor-position cursor)))
+                   (setf (cursor-position cursor)
+                         (values (nth-value 2 (text-size sheet text :end pos))
+                                 current-y))
+                   pos)))
+             (draw-line (line start end slides)
+               (when (zerop start)
+                 (setf current-x 0
+                       current-text (line-string line))
+                 ;; FIXME treat the cursor as a slide in butcher-line.
+                 ;; Update cursors.
+                 (fix-cursor line current-text edit-cursor))
+               (multiple-value-bind (mx my dx dy)
+                   (text-size sheet current-text :start start :end end)
+                 (declare (ignorable mx my dx dy))
+                 #+ (or)
+                 (format *debug-io*
+                         "[~3d ~3d ~3d] ~3d~%"
+                         (cluffer:line-number line)
+                         start end dx)
+                 (when (remove-if-not #'mark-visible-p slides)
+                   (draw-rectangle* sheet
+                                    current-x current-y
+                                    (+ current-x dx) (+ current-y line-height)
+                                    :ink +light-blue+))
+                 (draw-text* sheet current-text current-x current-y
+                             :align-x :left :align-y :top
+                             :start start :end end)
+                 (if (= end (length current-text))
+                     (setf current-y (+ current-y line-height))
+                     (setf current-x (+ current-x dx))))))
+      (declare (dynamic-extent (function draw-line)))
+      (map-over-lines-with-slides #'draw-line
+                                  (input-editor-buffer sheet)
+                                  (alexandria:hash-table-values (slides sheet)))
+      (draw-design sheet edit-cursor))))
 
 (defmethod compose-space ((sheet text-editing-gadget) &key width height)
   (declare (ignore width height))
@@ -225,17 +223,16 @@
     (let ((text-cursor (edit-cursor sheet)))
       (when (cursor-state text-cursor)
         (incf buffer-w (cursor-width text-cursor))))
-    (with-sheet-medium (medium sheet)
-      (let* ((text-style (medium-text-style medium))
-             (ts-w (text-style-width text-style medium))
-             (ts-h (text-style-height text-style medium))
-             (min-w (* ts-w (text-editor-ncolumns sheet)))
-	     (min-h (* ts-h (text-editor-nlines sheet)))
-             (result-w (max min-w buffer-w))
-             (result-h (max min-h buffer-h)))
-        (make-space-requirement
-         :width  result-w :min-width  min-w :max-width  +fill+
-         :height result-h :min-height min-h :max-height +fill+)))))
+    (let* ((text-style (medium-text-style sheet))
+           (ts-w (text-style-width text-style sheet))
+           (ts-h (text-style-height text-style sheet))
+           (min-w (* ts-w (text-editor-ncolumns sheet)))
+	   (min-h (* ts-h (text-editor-nlines sheet)))
+           (result-w (max min-w buffer-w))
+           (result-h (max min-h buffer-h)))
+      (make-space-requirement
+       :width  result-w :min-width  min-w :max-width  +fill+
+       :height result-h :min-height min-h :max-height +fill+))))
 
 (defclass text-field-pane (text-editing-gadget)
   ()

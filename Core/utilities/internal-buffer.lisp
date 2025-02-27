@@ -348,7 +348,7 @@
 
 (defun smooth-kill-line (cursor)
   (prog1 (if (cluffer:end-of-line-p cursor)
-             (list #\newline)
+             (vector #\newline)
              (copy-seq (cluffer:items cursor :start (cluffer:cursor-position cursor))))
     (smooth-delete-line cursor)))
 

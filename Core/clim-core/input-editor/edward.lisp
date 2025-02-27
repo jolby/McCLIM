@@ -307,6 +307,11 @@
 
 ;;; Killing commands
 
+(defun make-vector (intitial-contents)
+  (let ((size (length intitial-contents)))
+    (make-array size  :adjustable t :fill-pointer t
+                      :initial-contents intitial-contents)))
+
 (defmethod ie-erase-word
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
   (declare (ignore event))
@@ -318,7 +323,9 @@
                  until (or (cluffer:beginning-of-line-p cursor)
                            (cluffer:beginning-of-buffer-p cursor)
                            (char= (cluffer:item-before-cursor cursor) #\space))
-                 finally (edward-kill-object sheet (nreverse result) :front))))
+                 finally (edward-kill-object sheet
+                                             (make-vector (nreverse result))
+                                             :front))))
 
 (defmethod ie-delete-word
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
@@ -331,7 +338,9 @@
                  until (or (cluffer:end-of-line-p cursor)
                            (cluffer:end-of-buffer-p cursor)
                            (char= (cluffer:item-after-cursor cursor) #\space))
-                 finally (edward-kill-object sheet result :back))))
+                 finally (edward-kill-object sheet
+                                             (make-vector result)
+                                             :back))))
 
 (defmethod ie-kill-line
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
