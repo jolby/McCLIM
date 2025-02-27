@@ -38,13 +38,13 @@ behavior for input-editing streams."))
 (defmethod typeout-record :around ((stream standard-input-editing-mixin))
   ;; Can't do this in an initform, since we need to proper position...
   (or (call-next-method)
-      (let ((record
-              (make-instance 'standard-sequence-output-record
-                             :x-position 0
-                             :y-position (bounding-rectangle-min-y
-                                          (input-editing-stream-output-record stream)))))
-        (stream-add-output-record (encapsulating-stream-stream stream)
-                                  record)
+      (let* ((edited (encapsulating-stream-stream stream))
+             (record
+               (multiple-value-bind (cx cy) (stream-cursor-position edited)
+                 (make-instance 'standard-sequence-output-record
+                                :x-position cx
+                                :y-position cy))))
+        (stream-add-output-record edited record)
         (setf (typeout-record stream) record))))
 
 (defmacro with-input-editor-typeout ((&optional (stream t) &rest args
@@ -190,19 +190,6 @@ buffer using `presentation-replace-input'."
               (return-from input-editing-rescan-loop
                 (funcall continuation editing-stream)))))))
 
-(defgeneric finalize (editing-stream input-sensitizer)
-  (:documentation "Do any cleanup on an editing stream that is no
-longer supposed to be used for editing, like turning off the
-cursor, etc."))
-
-(defmethod finalize ((stream t) input-sensitizer)
-  (declare (ignore stream input-sensitizer))
-  nil)
-
-(defmethod finalize ((stream input-editing-stream) input-sensitizer)
-  (declare (ignore input-sensitizer))
-  (clear-typeout stream)
-  (redraw-input-buffer stream))
 
 (defgeneric invoke-with-input-editing
     (stream continuation input-sensitizer initial-contents class)
@@ -211,13 +198,19 @@ the class of the input-editing stream to create, if necessary."))
 
 (defmethod invoke-with-input-editing
     (stream continuation input-sensitizer initial-contents class)
-  (declare (ignore input-sensitizer initial-contents class))
-  (funcall continuation stream))
+  (if (interactive-stream-p stream)
+      (let ((editing-stream (make-instance class :stream stream)))
+        (with-input-editing (editing-stream
+                             :input-sensitizer input-sensitizer
+                             :initial-contents initial-contents
+                             :class class)
+          (input-editing-rescan-loop editing-stream continuation)))
+      (funcall continuation stream)))
 
 (defmethod invoke-with-input-editing ((stream input-editing-stream)
                                       continuation input-sensitizer
                                       initial-contents class)
-  (declare (ignore continuation input-sensitizer class))
+  (declare (ignore input-sensitizer class))
   (unless (stream-rescanning-p stream)
     (if (stringp initial-contents)
         (replace-input stream initial-contents)
@@ -225,7 +218,7 @@ the class of the input-editing stream to create, if necessary."))
                                     (first initial-contents)
                                     (second initial-contents)
                                     (stream-default-view stream))))
-  (call-next-method))
+  (input-editing-rescan-loop stream continuation))
 
 (defmethod invoke-with-input-editing :around ((stream extended-output-stream)
                                               continuation
@@ -241,12 +234,6 @@ the class of the input-editing stream to create, if necessary."))
   (declare (ignore stream continuation input-sensitizer initial-contents class))
   (with-activation-gestures (*standard-activation-gestures*)
     (call-next-method)))
-
-(defgeneric input-editing-stream-output-record (stream)
-  (:documentation "Return the output record showing the display of the
-input-editing stream `stream' values. This function does not
-appear in the spec but is used by the command processing code for
-layout and to implement a general with-input-editor-typeout."))
 
 (defmethod input-editor-format ((stream t) format-string &rest format-args)
   (unless (and (typep stream 'string-stream)
@@ -284,8 +271,7 @@ layout and to implement a general with-input-editor-typeout."))
        (declare (dynamic-extent #',input-cont #',handler-cont))
        (invoke-handle-empty-input ,stream #',input-cont #',handler-cont))))
 
-;;; The code that signalled the error might have consumed the gesture, or
-;;; not.
+;;; The code that signalled the error might have consumed the gesture, or not.
 ;;; XXX Actually, it would be a violation of the `accept' protocol to consume
 ;;; the gesture, but who knows what random accept methods are doing.
 (defun empty-input-p
@@ -648,6 +634,13 @@ protocol retrieving gestures from a provided string."))
         (values object (or object-type type))))))
 
 (defmethod stream-accept ((stream standard-extended-input-stream) type
+                          &rest args
+                          &key (view (stream-default-view stream))
+                          &allow-other-keys)
+  (apply #'prompt-for-accept stream type view args)
+  (apply #'accept-1 stream type args))
+
+(defmethod stream-accept ((stream standard-input-editing-mixin) type
                           &rest args
                           &key (view (stream-default-view stream))
                           &allow-other-keys)

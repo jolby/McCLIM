@@ -53,8 +53,7 @@ activated with GESTURE"))
 (defmethod activate-stream ((stream standard-input-editing-stream) gesture)
   (setf (drei::activation-gesture stream) gesture))
 
-(defmethod finalize ((stream drei:drei-input-editing-mixin) input-sensitizer)
-  (call-next-method)
+(defun finalize-drei-input-editing-stream (stream input-sensitizer)
   (setf (cursor-visibility stream) nil)
   (let ((real-stream (encapsulating-stream-stream stream))
         (record (drei:drei-instance stream)))
@@ -73,22 +72,14 @@ activated with GESTURE"))
           (values (stream-cursor-initial-position real-stream)
                   (bounding-rectangle-max-y record)))))
 
-;; XXX: We are supposed to implement input editing for all
-;; "interactive streams", but that's not really reasonable. We only
-;; care about `clim-stream-pane's, at least for Drei, currently. --
-;; internally screams (jd)
-(defmethod invoke-with-input-editing ((stream clim-stream-pane)
-                                      continuation
-                                      input-sensitizer
-                                      initial-contents
-                                      class)
-  (let ((editing-stream (make-instance class :stream stream)))
-    (unwind-protect (with-input-editing (editing-stream
-                                         :input-sensitizer input-sensitizer
-                                         :initial-contents initial-contents
-                                         :class class)
-                      (input-editing-rescan-loop editing-stream continuation))
-      (finalize editing-stream input-sensitizer))))
+(defmethod invoke-with-input-editing :around ((stream standard-input-editing-stream)
+                                              continuation
+                                              input-sensitizer
+                                              initial-contents
+                                              class)
+  (declare (ignore continuation initial-contents class))
+  (unwind-protect (call-next-method)
+    (finalize-drei-input-editing-stream stream input-sensitizer)))
 
 (defmethod immediate-rescan ((stream standard-input-editing-stream))
   (unless (stream-rescanning-p stream)
@@ -104,9 +95,6 @@ activated with GESTURE"))
   (when (rescan-queued stream)
     (setf (rescan-queued stream) nil)
     (immediate-rescan stream)))
-
-(defmethod input-editing-stream-output-record ((stream standard-input-editing-stream))
-  (drei:drei-instance stream))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;
