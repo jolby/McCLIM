@@ -35,6 +35,12 @@ behavior for input-editing streams."))
 (defmethod interactive-stream-p ((stream standard-input-editing-mixin))
   t)
 
+(defmethod stream-fill-pointer ((self input-editing-stream))
+  (fill-pointer (stream-input-buffer self)))
+
+(defmethod (setf stream-fill-pointer) (value (self input-editing-stream))
+  (setf (fill-pointer (stream-input-buffer self)) value))
+
 (defmethod typeout-record :around ((stream standard-input-editing-mixin))
   ;; Can't do this in an initform, since we need to proper position...
   (or (call-next-method)
@@ -277,7 +283,7 @@ the class of the input-editing stream to create, if necessary."))
 (defun empty-input-p
     (stream begin-scan-pointer activation-gestures delimiter-gestures)
   (let ((scan-pointer (stream-scan-pointer stream))
-        (fill-pointer (fill-pointer (stream-input-buffer stream))))
+        (fill-pointer (stream-fill-pointer stream)))
     ;; activated?
     (cond ((and (eql begin-scan-pointer scan-pointer)
                 (eql scan-pointer fill-pointer))
