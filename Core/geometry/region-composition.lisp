@@ -186,7 +186,8 @@
                              (intersection-line/ellipse ellipse-var p1x p1y p2x p2y)))
                     (if (some #'complexp (list x1 y1 x2 y2))
                         +nowhere+
-                        (make-line* x1 y1 x2 y2)))))
+                        (collinear-segment-intersection* x1 y1 x2 y2
+                                                         p1x p1y p2x p2y)))))
             (start-angle (ellipse-start-angle ellipse-var))
             (end-angle (ellipse-end-angle ellipse-var)))
         (when (or (null start-angle) (region-equal region +nowhere+))
