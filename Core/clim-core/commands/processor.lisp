@@ -165,8 +165,10 @@
                              stream title partial-command))
                    while (partial-command-p partial-command)
                    finally (return partial-command))))
-      (with-input-editor-typeout (stream)
-        (loop-accepting-values stream)))))
+      ;; FIXME we should use the typeout here, but it is currently broken (!).
+      (if (encapsulating-stream-p stream)
+          (loop-accepting-values (encapsulating-stream-stream stream))
+          (loop-accepting-values stream)))))
 
 ;;; Presentation translators (also for menu-item) will throw the command
 ;;; presentation in the command input context so we need only to ensure that
