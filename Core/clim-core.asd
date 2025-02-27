@@ -161,7 +161,8 @@
                  (:file "completion")
                  (:file "editor")
                  (:file "edward")
-                 (:file "gadgets")))
+                 (:file "gadgets")
+                 (:file "editing-stream")))
    (:file "standard-presentations"
     :pathname "presentations/standard-presentations"
     :depends-on ("input-editor" "presentations"))

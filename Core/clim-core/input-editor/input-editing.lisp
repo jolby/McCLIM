@@ -185,13 +185,13 @@ buffer using `presentation-replace-input'."
                                   ,@args))))
 
 (defun input-editing-rescan-loop (editing-stream continuation)
-  (let ((start-scan-pointer (stream-scan-pointer editing-stream)))
-    (loop (block rescan
+  (let ((sp (stream-scan-pointer editing-stream)))
+    (loop (redraw-input-buffer editing-stream sp)
+          (block rescan
             (handler-bind ((rescan-condition
                              #'(lambda (c)
                                  (declare (ignore c))
-                                 (reset-scan-pointer editing-stream start-scan-pointer)
-                                 ;; Input-editing contexts above may be interested...
+                                 (reset-scan-pointer editing-stream sp)
                                  (return-from rescan nil))))
               (return-from input-editing-rescan-loop
                 (funcall continuation editing-stream)))))))
@@ -218,12 +218,14 @@ the class of the input-editing stream to create, if necessary."))
                                       initial-contents class)
   (declare (ignore input-sensitizer class))
   (unless (stream-rescanning-p stream)
-    (if (stringp initial-contents)
-        (replace-input stream initial-contents)
-        (presentation-replace-input stream
-                                    (first initial-contents)
-                                    (second initial-contents)
-                                    (stream-default-view stream))))
+    (let ((sp (stream-scan-pointer stream)))
+      (if (stringp initial-contents)
+          (replace-input stream initial-contents :buffer-start sp :rescan t)
+          (presentation-replace-input stream
+                                      (first initial-contents)
+                                      (second initial-contents)
+                                      (stream-default-view stream)
+                                      :buffer-start sp :rescan t))))
   (input-editing-rescan-loop stream continuation))
 
 (defmethod invoke-with-input-editing :around ((stream extended-output-stream)

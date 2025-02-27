@@ -13,11 +13,11 @@
 
 (in-package #:clim-internals)
 
-(defclass standard-input-editing-stream (drei:drei-input-editing-mixin
-                                         drei:single-line-mixin
-                                         standard-input-editing-mixin
-                                         input-editing-stream
-                                         standard-encapsulating-stream)
+(defclass drei-input-editing-stream (drei:drei-input-editing-mixin
+                                     drei:single-line-mixin
+                                     standard-input-editing-mixin
+                                     input-editing-stream
+                                     standard-encapsulating-stream)
   ((scan-pointer :accessor stream-scan-pointer :initform 0)
    (rescan-queued :accessor rescan-queued :initform nil))
   (:documentation "The instantiable class that implements CLIM's
@@ -26,7 +26,7 @@ calling `with-input-editing'.
 
 Members of this class are mutable."))
 
-(defmethod stream-accept ((stream standard-input-editing-stream) type
+(defmethod stream-accept ((stream drei-input-editing-stream) type
                           &rest args
                           &key (view (stream-default-view stream))
                           &allow-other-keys)
@@ -50,7 +50,7 @@ Members of this class are mutable."))
   (:documentation "Cause the input editing stream STREAM to be
 activated with GESTURE"))
 
-(defmethod activate-stream ((stream standard-input-editing-stream) gesture)
+(defmethod activate-stream ((stream drei-input-editing-stream) gesture)
   (setf (drei::activation-gesture stream) gesture))
 
 (defun finalize-drei-input-editing-stream (stream input-sensitizer)
@@ -72,7 +72,7 @@ activated with GESTURE"))
           (values (stream-cursor-initial-position real-stream)
                   (bounding-rectangle-max-y record)))))
 
-(defmethod invoke-with-input-editing :around ((stream standard-input-editing-stream)
+(defmethod invoke-with-input-editing :around ((stream drei-input-editing-stream)
                                               continuation
                                               input-sensitizer
                                               initial-contents
@@ -81,14 +81,14 @@ activated with GESTURE"))
   (unwind-protect (call-next-method)
     (finalize-drei-input-editing-stream stream input-sensitizer)))
 
-(defmethod immediate-rescan ((stream standard-input-editing-stream))
+(defmethod immediate-rescan ((stream drei-input-editing-stream))
   (unless (stream-rescanning-p stream)
     (signal 'rescan-condition)))
 
-(defmethod queue-rescan ((stream standard-input-editing-stream))
+(defmethod queue-rescan ((stream drei-input-editing-stream))
   (setf (rescan-queued stream) t))
 
-(defmethod rescan-if-necessary ((stream standard-input-editing-stream)
+(defmethod rescan-if-necessary ((stream drei-input-editing-stream)
                                 &optional inhibit-activation)
   ;; FIXME:
   (declare (ignore inhibit-activation))
