@@ -95,8 +95,12 @@
            (:method :after ((stream input-editing-stream) buffer event num-arg)
              (declare (ignorable stream buffer event num-arg))
              ,@(ecase rescan
-                 (:immediate `((immediate-rescan stream)))
-                 ((t)        `((queue-rescan stream)))
+                 (:immediate `((when (< (stream-insertion-pointer stream)
+                                        (stream-scan-pointer stream))
+                                (immediate-rescan stream))))
+                 ((t)        `((when (< (stream-insertion-pointer stream)
+                                        (stream-scan-pointer stream))
+                                 (queue-rescan stream))))
                  ((nil)      `()))))
          (delete-gesture-name ,gesture-name)
          ,@(loop for (type . gesture-spec) in gestures
