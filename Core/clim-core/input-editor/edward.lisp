@@ -230,7 +230,7 @@
         do (loop do (smooth-forward-item cursor)
                  until (or (cluffer:end-of-line-p cursor)
                            (cluffer:end-of-buffer-p cursor)
-                           (char= (cluffer:item-after-cursor cursor) #\space)))))
+                           (eql (cluffer:item-after-cursor cursor) #\space)))))
 
 (defmethod ie-backward-object
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
@@ -247,7 +247,7 @@
         do (loop do (smooth-backward-item cursor)
                  until (or (cluffer:beginning-of-line-p cursor)
                            (cluffer:beginning-of-buffer-p cursor)
-                           (char= (cluffer:item-before-cursor cursor) #\space)))))
+                           (eql (cluffer:item-before-cursor cursor) #\space)))))
 
 (defmethod ie-beginning-of-line
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
@@ -322,7 +322,7 @@
                    collect item into result
                  until (or (cluffer:beginning-of-line-p cursor)
                            (cluffer:beginning-of-buffer-p cursor)
-                           (char= (cluffer:item-before-cursor cursor) #\space))
+                           (eql (cluffer:item-before-cursor cursor) #\space))
                  finally (edward-kill-object sheet
                                              (make-vector (nreverse result))
                                              :front))))
@@ -337,7 +337,7 @@
                    collect item into result
                  until (or (cluffer:end-of-line-p cursor)
                            (cluffer:end-of-buffer-p cursor)
-                           (char= (cluffer:item-after-cursor cursor) #\space))
+                           (eql (cluffer:item-after-cursor cursor) #\space))
                  finally (edward-kill-object sheet
                                              (make-vector result)
                                              :back))))

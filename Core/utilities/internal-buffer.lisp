@@ -290,7 +290,9 @@
     (null
      #+ (or) (break "Null destination: ~a ~a." cursor destionation)))
   (when position
-    (setf (cluffer:cursor-position cursor) position)))
+    (handler-case (setf (cluffer:cursor-position cursor) position)
+      (cluffer:end-of-line ()
+        (cluffer:end-of-line cursor)))))
 
 (defun smooth-clean-buffer (buffer cursor)
   (smooth-beg-of-buffer buffer cursor)
