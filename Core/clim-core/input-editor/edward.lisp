@@ -230,6 +230,7 @@
         do (loop do (smooth-forward-item cursor)
                  until (or (cluffer:end-of-line-p cursor)
                            (cluffer:end-of-buffer-p cursor)
+                           (not (characterp (cluffer:item-after-cursor cursor)))
                            (eql (cluffer:item-after-cursor cursor) #\space)))))
 
 (defmethod ie-backward-object
@@ -247,6 +248,7 @@
         do (loop do (smooth-backward-item cursor)
                  until (or (cluffer:beginning-of-line-p cursor)
                            (cluffer:beginning-of-buffer-p cursor)
+                           (not (characterp (cluffer:item-before-cursor cursor)))
                            (eql (cluffer:item-before-cursor cursor) #\space)))))
 
 (defmethod ie-beginning-of-line
@@ -322,6 +324,7 @@
                    collect item into result
                  until (or (cluffer:beginning-of-line-p cursor)
                            (cluffer:beginning-of-buffer-p cursor)
+                           (not (characterp (cluffer:item-before-cursor cursor)))
                            (eql (cluffer:item-before-cursor cursor) #\space))
                  finally (edward-kill-object sheet
                                              (make-vector (nreverse result))
@@ -337,6 +340,7 @@
                    collect item into result
                  until (or (cluffer:end-of-line-p cursor)
                            (cluffer:end-of-buffer-p cursor)
+                           (not (characterp (cluffer:item-after-cursor cursor)))
                            (eql (cluffer:item-after-cursor cursor) #\space))
                  finally (edward-kill-object sheet
                                              (make-vector result)
