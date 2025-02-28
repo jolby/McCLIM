@@ -324,6 +324,7 @@
     (cluffer:detach-cursor cursor)
     (handler-case (cluffer:attach-cursor cursor next cpos)
       (cluffer:end-of-line ()
+        (cluffer:attach-cursor cursor next)
         (cluffer:end-of-line cursor)))))
 
 (defun smooth-warp-line (buffer cursor offset)
@@ -334,6 +335,7 @@
     (cluffer:detach-cursor cursor)
     (handler-case (cluffer:attach-cursor cursor next cpos)
       (cluffer:end-of-line ()
+        (cluffer:attach-cursor cursor next)
         (cluffer:end-of-line cursor)))))
 
 (defun smooth-jump-line (buffer cursor lnum)
