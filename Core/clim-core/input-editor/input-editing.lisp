@@ -186,8 +186,8 @@ buffer using `presentation-replace-input'."
 
 (defun input-editing-rescan-loop (editing-stream continuation)
   (let ((sp (stream-scan-pointer editing-stream)))
-    (loop (redraw-input-buffer editing-stream sp)
-          (block rescan
+    (redraw-input-buffer editing-stream sp)
+    (loop (block rescan
             (handler-bind ((rescan-condition
                              #'(lambda (c)
                                  (declare (ignore c))

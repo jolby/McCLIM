@@ -89,23 +89,52 @@
 (defmethod redraw-input-buffer
     ((stream standard-input-editing-stream) &optional (start-position 0))
   (declare (ignore start-position))
-  (let* ((buffer (input-editor-buffer stream))
-         (string (internal-buffer-string buffer))
-         (insert (stream-insertion-pointer stream)))
+  (let* ((sp (stream-scan-pointer stream))
+         (scan (find-cursor stream :scan 0))
+         (edit (find-cursor stream :edit))
+         (ts (medium-text-style stream))
+         ;; KLUDGE when we use full dimensions, then prompt exceeds line size(?)
+         (above (- (text-style-ascent ts stream) 2))
+         (below (+ (- (text-style-descent ts stream)) 2)))
     ;; KLUDGE we don't wrap lines because we can't position the cursor against a
     ;; wrapped line yet.
     (with-end-of-line-action (stream :allow)
       ;; FIXME what about removing the record?
       (updating-output (stream :unique-id stream :fixed-position t)
-        (surrounding-output-with-border (stream :filled t
+        (surrounding-output-with-border (stream :filled t :padding 0
                                                 :ink +light-pink+
                                                 :outline-ink +black+)
-          (write-string string stream :start 0 :end insert)
-          (let* ((x0 (nth-value 4 (text-metrics stream string :end insert)))
-                 (y1 (nth-value 1 (stream-cursor-position stream)))
-                 (y2 (+ y1 (text-style-height (medium-text-style stream) stream))))
-            (draw-line* stream x0 y1 x0 y2 :line-thickness 2))
-          (write-string string stream :start insert))))))
+          (tagbody
+           :next
+             (when (cursor= scan edit)
+               ;; FIXME? We draw "before" the line to avoid moving the cursor.
+               (with-room-for-graphics (stream)
+                 (draw-line* stream -1 below -1 above
+                             :line-thickness 2
+                             :ink (compose-in +red+ (make-opacity .8)))))
+             (unless (cluffer:end-of-buffer-p scan)
+               (let ((item (smooth-forward-item scan)))
+                 (typecase item
+                   (character
+                    (stream-write-char stream item))
+                   (noise-string
+                    (surrounding-output-with-border (stream :filled t :padding 0
+                                                            :ink (compose-in +light-green+ (make-opacity .5)))
+                      (apply #'format stream
+                             (noise-string-format-string item)
+                             (noise-string-format-args item))))
+                   (accept-result
+                    (surrounding-output-with-border (stream :filled t :padding 0
+                                                            :ink (compose-in +light-blue+ (make-opacity .8)))
+                      (present (accept-result-object item)
+                               (accept-result-type item)
+                               :view (accept-result-view item)
+                               :for-context-type (accept-result-for-context-type item)
+                               :stream stream)))
+                   (otherwise
+                    (stream-write-string stream (present-to-string item)))))
+               (go :next))))))
+    (smooth-set-position scan sp)))
 
 (defmethod stream-process-gesture
     ((stream standard-input-editing-stream) gesture type)
@@ -114,7 +143,8 @@
      (signal 'accelerator-gesture :event gesture))
     ((noise-gesture-p gesture)
      nil)
-    ((handle-input-editor-event stream gesture))))
+    ((handle-input-editor-event stream gesture)
+     (redraw-input-buffer stream))))
 
 (defmethod stream-read-gesture
     ((stream standard-input-editing-stream) &rest args &key peek-p &allow-other-keys)
@@ -126,34 +156,72 @@
                    (progn
                      (setf (%stream-rescanning-p stream) nil)
                      (apply #'call-next-method stream :peek-p nil args))
-                   (return-from stream-read-gesture
-                     (if peek-p
-                         (smooth-peek-item scan-cursor)
-                         (smooth-forward-item scan-cursor))))
+                   (let* ((gesture (smooth-peek-item scan-cursor))
+                          (noise-p (noise-gesture-p gesture)))
+                     (when (or noise-p (not peek-p))
+                       (smooth-forward-item scan-cursor))
+                     (if noise-p
+                         (values gesture (type-of gesture))
+                         (return-from stream-read-gesture
+                           (values gesture (type-of gesture))))))
              (when (null gesture)
                (return-from stream-read-gesture (values gesture gesture-type)))
-             (stream-process-gesture stream gesture t))))
-
-(defmethod stream-read-gesture :around
-    ((stream standard-input-editing-stream) &rest args)
-  (multiple-value-bind (ges typ) (call-next-method)
-    (values ges typ)))
-
-(defmethod stream-process-gesture :after
-    ((stream standard-input-editing-stream) gesture type)
-  (declare (ignore gesture type))
-  (redraw-input-buffer stream))
+             (stream-process-gesture stream gesture gesture-type))))
 
 (defmethod stream-unread-gesture
     ((stream standard-input-editing-stream) gesture)
   (smooth-backward-item (find-cursor stream :scan)))
 
 
+;;; The input editor may hold objects that are not characters. Most notably it
+;;; is possible to insert there noise strings (ignored by stream-read-gesture)
+;;; and accept results that may be arbitrary objects with a presentation type.
+
+(defun input-editor-insert (stream object)
+  (smooth-insert-item (find-cursor stream :edit) object)
+  (redraw-input-buffer stream))
+
+(defclass accept-result ()
+  ((object :initarg :object :reader accept-result-object)
+   (type :initarg :type :reader accept-result-type)
+   (view :initarg :view :reader accept-result-view)
+   (for-context-type :initarg :for-context-type :reader accept-result-for-context-type)
+   (query-identifier :initarg :query-identifier :reader accept-result-query-identifier)))
+
+(defun input-editor-present (object stream &key (type (presentation-type-of object))
+                                                (view (stream-default-view stream))
+                                                (for-context-type type)
+                                                (query-identifier nil))
+  (unless (stream-rescanning-p stream)
+    (let ((object (make-instance 'accept-result :object object :type type :view view
+                                                :for-context-type for-context-type
+                                                :query-identifier query-identifier)))
+      (input-editor-insert stream object))))
+
+;;; FIXME it would be nice if this could be an arbitrary record.
+#+ (or)
+(defclass noise-record (standard-sequence-output-record) ())
+
+(defclass noise-string ()
+  ((format-string :initarg :format-string :reader noise-string-format-string)
+   (format-args :initarg :format-args :reader noise-string-format-args)))
+
+(defun noise-gesture-p (gesture)
+  (typep gesture 'noise-string))
+
+(defmethod input-editor-format ((stream standard-input-editing-stream)
+                                format-string &rest format-args)
+  (unless (stream-rescanning-p stream)
+    (let ((object (make-instance 'noise-string :format-string format-string
+                                               :format-args format-args)))
+      (input-editor-insert stream object))))
+
+
 ;;; 24.4 Reading and Writing of Tokens
 
 (defmethod replace-input ((stream standard-input-editing-stream) new-input
                           &key (start 0) (end (length new-input))
-                            buffer-start rescan)
+                               buffer-start rescan)
   (let* ((scan-cursor (find-cursor stream :scan))
          (replace-slide (find-slide stream :replace)))
     (move-buffer-slide replace-slide buffer-start scan-cursor)
@@ -162,3 +230,18 @@
         (queue-rescan stream)
         (smooth-set-position scan-cursor (rcursor replace-slide)))
     (stream-scan-pointer stream)))
+
+(defmethod presentation-replace-input
+    ((stream standard-input-editing-stream) object type view
+     &key (buffer-start nil buffer-start-supplied-p)
+          (rescan nil rescan-supplied-p)
+          query-identifier
+          (for-context-type type))
+  (let ((result (make-instance 'accept-result
+                               :object object :type type
+                               :view view
+                               :for-context-type for-context-type
+                               :query-identifier query-identifier)))
+    (apply #'replace-input stream (vector result)
+           `(,@(and buffer-start-supplied-p `(:buffer-start ,buffer-start))
+             ,@(and rescan-supplied-p `(:rescan ,rescan))))))
