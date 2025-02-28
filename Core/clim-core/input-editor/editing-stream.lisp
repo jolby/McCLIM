@@ -143,8 +143,7 @@
      (signal 'accelerator-gesture :event gesture))
     ((noise-gesture-p gesture)
      nil)
-    ((handle-input-editor-event stream gesture)
-     (redraw-input-buffer stream))))
+    ((handle-input-editor-event stream gesture))))
 
 (defmethod stream-read-gesture
     ((stream standard-input-editing-stream) &rest args &key peek-p &allow-other-keys)
@@ -155,6 +154,7 @@
                (if (cluffer:end-of-buffer-p scan-cursor)
                    (progn
                      (setf (%stream-rescanning-p stream) nil)
+                     (redraw-input-buffer stream)
                      (apply #'call-next-method stream :peek-p nil args))
                    (let* ((gesture (smooth-peek-item scan-cursor))
                           (noise-p (noise-gesture-p gesture)))
