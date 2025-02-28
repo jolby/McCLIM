@@ -563,3 +563,6 @@
 ;;; Selections
 (def-stream-method publish-selection ((stream standard-encapsulating-stream)
                                       selection object presentation-type))
+
+(def-stream-method request-selection ((stream standard-encapsulating-stream)
+                                      selection presentation-type))
