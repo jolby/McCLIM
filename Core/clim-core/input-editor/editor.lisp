@@ -94,13 +94,14 @@
              (,name (encapsulating-stream-stream stream) buffer event num-arg))
            (:method :after ((stream input-editing-stream) buffer event num-arg)
              (declare (ignorable stream buffer event num-arg))
+             ;; FIXME optimization opportunity: when we modify the input after
+             ;; the scan pointer then ti is not necessary to queue the rescan
+             ;; (i.e inserting a character at the end of the buffer). This logic
+             ;; breaks though when we erase the last element -- both SP and IP
+             ;; relation does not change because both are DECF. -- jd 2025-03-01
              ,@(ecase rescan
-                 (:immediate `((when (< (stream-insertion-pointer stream)
-                                        (stream-scan-pointer stream))
-                                (immediate-rescan stream))))
-                 ((t)        `((when (< (stream-insertion-pointer stream)
-                                        (stream-scan-pointer stream))
-                                 (queue-rescan stream))))
+                 (:immediate `((immediate-rescan stream)))
+                 ((t)        `((queue-rescan stream)))
                  ((nil)      `()))))
          (delete-gesture-name ,gesture-name)
          ,@(loop for (type . gesture-spec) in gestures
@@ -301,5 +302,5 @@
     (setf (numeric-argument stream) value)))
 
 ;;; Inserts an object in the buffer.
-(define-input-editor-command (ie-insert-object :rescan t :type :edit)
+(define-input-editor-command (ie-insert-object :type :edit)
     ((:keyboard t)))
