@@ -2072,6 +2072,15 @@ the associated sheet can be determined."
     (child (record standard-updating-output-record))
   (assert (null (sub-record record))))
 
+;;; Prevent deleted output records from coming back from the dead.
+(defmethod delete-output-record :after
+    ((child standard-updating-output-record) record &optional errorp)
+  (declare (ignore record errorp))
+  (let ((pcache (parent-cache child)))
+    (delete-from-map pcache
+                     (output-record-unique-id child)
+                     (output-record-id-test child))))
+
 (defmethod clear-output-record :after ((obj standard-updating-output-record))
   (clear-map obj))
 
