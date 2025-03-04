@@ -142,7 +142,7 @@
 
 (defmethod note-input-editor-command-executed ((sheet text-editing-gadget) type)
   (case type
-    ((:edit :kill :yank)
+    ((:edit :kill :yank :push)
      (value-changed-callback sheet
                              (gadget-client sheet)
                              (gadget-id sheet)

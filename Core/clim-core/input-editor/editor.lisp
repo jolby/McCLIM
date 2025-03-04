@@ -76,8 +76,17 @@
     (declare (ignore editor type))))
 
 (defmacro define-input-editor-command (name-and-options gestures)
-  (destructuring-bind (name &key (rescan t) type) (ensure-list name-and-options)
-    (let ((gesture-name (make-keyword name)))
+  (destructuring-bind (name &key type) (ensure-list name-and-options)
+    (let ((gesture-name (make-keyword name))
+          (rescan (ecase type
+                    ((:motion nil) nil)
+                    ((:edit :kill :yank :abort) t)
+                    ;; When we push after the scan pointer, then there is no
+                    ;; need to trigger the rescan because we've not reached yet
+                    ;; the new output. This is most useful when the insertion
+                    ;; pointer is at the end of the buffer. -- jd -2025-03-04
+                    ((:push) :extend)
+                    #+ (or) ((:???) :immediate))))
       `(progn
          (defgeneric ,name (sheet buffer event numeric-argument)
            (:method (sheet buffer event numeric-argument)
@@ -96,13 +105,11 @@
              (,name (encapsulating-stream-stream stream) buffer event num-arg))
            (:method :after ((stream input-editing-stream) buffer event num-arg)
              (declare (ignorable stream buffer event num-arg))
-             ;; FIXME optimization opportunity: when we modify the input after
-             ;; the scan pointer then ti is not necessary to queue the rescan
-             ;; (i.e inserting a character at the end of the buffer). This logic
-             ;; breaks though when we erase the last element -- both SP and IP
-             ;; relation does not change because both are DECF. -- jd 2025-03-01
              ,@(ecase rescan
                  (:immediate `((immediate-rescan stream)))
+                 (:extend    `((when (< (stream-insertion-pointer stream)
+                                        (stream-scan-pointer stream))
+                                 (queue-rescan stream))))
                  ((t)        `((queue-rescan stream)))
                  ((nil)      `()))))
          (delete-gesture-name ,gesture-name)
@@ -120,77 +127,77 @@
 ;;; Commands proposed in the spec.
 
 ;;; Motion
-(define-input-editor-command (ie-forward-object :rescan nil :type :motion)
+(define-input-editor-command (ie-forward-object :type :motion)
     ((:keyboard #\f :control)
      (:keyboard :right)))
 
-(define-input-editor-command (ie-forward-word :rescan nil :type :motion)
+(define-input-editor-command (ie-forward-word :type :motion)
     ((:keyboard #\f :meta)
      (:keyboard :right :control)))
 
-(define-input-editor-command (ie-backward-object :rescan nil :type :motion)
+(define-input-editor-command (ie-backward-object :type :motion)
     ((:keyboard #\b :control)
      (:keyboard :left)))
 
-(define-input-editor-command (ie-backward-word :rescan nil :type :motion)
+(define-input-editor-command (ie-backward-word :type :motion)
     ((:keyboard #\b :meta)
      (:keyboard :left :control)))
 
-(define-input-editor-command (ie-beginning-of-line :rescan nil :type :motion)
+(define-input-editor-command (ie-beginning-of-line :type :motion)
     ((:keyboard #\a :control)
      (:keyboard :home)))
 
-(define-input-editor-command (ie-end-of-line :rescan nil :type :motion)
+(define-input-editor-command (ie-end-of-line :type :motion)
     ((:keyboard #\e :control)
      (:keyboard :end)))
 
-(define-input-editor-command (ie-next-line :rescan nil :type :motion)
+(define-input-editor-command (ie-next-line :type :motion)
     ((:pointer-scroll :wheel-down)
      (:keyboard #\n :control)
      (:keyboard :down)))
 
-(define-input-editor-command (ie-previous-line :rescan nil :type :motion)
+(define-input-editor-command (ie-previous-line :type :motion)
     ((:pointer-scroll :wheel-up)
      (:keyboard #\p :control)
      (:keyboard :up)))
 
-(define-input-editor-command (ie-beginning-of-buffer :rescan nil :type :motion)
+(define-input-editor-command (ie-beginning-of-buffer :type :motion)
     ((:keyboard #\< :meta)
      (:keyboard :home :control)))
 
-(define-input-editor-command (ie-end-of-buffer :rescan nil :type :motion)
+(define-input-editor-command (ie-end-of-buffer :type :motion)
     ((:keyboard #\> :meta)
      (:keyboard :end :control)))
 
 ;;; I'd like to have a different _default_ numeric argument for each gesture:
 ;;; for the keyboard gesture and C-wheel_down it would be one page, and for
 ;;; :wheel-down it would be four lines.
-(define-input-editor-command (ie-scroll-forward :rescan nil :type :motion)
+(define-input-editor-command (ie-scroll-forward :type :motion)
     ((:pointer-scroll :wheel-down :control)
      ;; (:keyboard #\v :control)
      (:keyboard :page-down)
      (:keyboard :next)))
 
-(define-input-editor-command (ie-scroll-backward :rescan nil :type :motion)
+(define-input-editor-command (ie-scroll-backward :type :motion)
     ((:pointer-scroll :wheel-up :control)
      ;; (:keyboard #\v :meta)
      (:keyboard :page-up)
      (:keyboard :prior)))
 
-(define-input-editor-command (ie-select-object :rescan nil :type :motion)
+(define-input-editor-command (ie-select-object :type :motion)
     (;; :select ; <- support named gesturs to copy their specs?
      (:pointer-button-press :left t)
      (:keyboard #\space :control)))
 
-(define-input-editor-command (ie-release-object :rescan nil :type :motion)
+(define-input-editor-command (ie-release-object :type :motion)
     ((:pointer-button-release :left t)))
 
 ;;; The dragged object may be either a selected region or the edit cursor
 ;;; modifying the selected region.
-(define-input-editor-command (ie-select-region :rescan nil :type :motion)
+(define-input-editor-command (ie-select-region :type :motion)
     ((:pointer-motion :left t)))
 
-(define-input-editor-command (ie-context-menu :rescan nil :type :motion)
+(define-input-editor-command (ie-context-menu :type :motion)
     ((:pointer-button-press :right)))
 
 ;;; Deletion commands
@@ -284,7 +291,7 @@
 
 ;;; FIXME this does not accept the integer - good enough for testing.
 ;;; FIXME do we really want to handle universal arguments as commands?
-(define-input-editor-command (ie-numeric-argument :rescan nil :type nil)
+(define-input-editor-command (ie-numeric-argument :type nil)
     ((:keyboard #\u :control)))
 
 ;;; TODO predicate gesture qualifiers (digit-char-p)
@@ -293,16 +300,16 @@
 #+ (or)
 (progn ;; mind that both arglists are incorrect and mutually exclusive (!).
 
-  (define-input-editor-command (ie-numeric-argument :rescan nil :type nil)
+  (define-input-editor-command (ie-numeric-argument :type nil)
       ((:keyboard #'digit-char-p :control))
     (stream buffer event numeric-argument)
     (setf (numeric-argument stream) (parse-integer event)))
 
-  (define-input-editor-command (ie-read-numeric-argument :rescan nil :type nil)
+  (define-input-editor-command (ie-read-numeric-argument :type nil)
       ((:keyboard #\u :control))
       ((value 'integer :default 4))
     (setf (numeric-argument stream) value)))
 
 ;;; Inserts an object in the buffer.
-(define-input-editor-command (ie-insert-object :type :edit)
+(define-input-editor-command (ie-insert-object :type :push)
     ((:keyboard t)))
