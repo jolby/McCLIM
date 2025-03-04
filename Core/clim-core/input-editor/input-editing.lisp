@@ -56,22 +56,12 @@ behavior for input-editing streams."))
 (defmacro with-input-editor-typeout ((&optional (stream t) &rest args
                                       &key erase)
                                      &body body)
-  "Clear space above the input-editing stream `stream' and
-evaluate `body', capturing output done to `stream'. Place will be
-obtained above the input-editing area and the output put
-there. Nothing will be displayed until `body' finishes. `Stream'
-is not evaluated and must be a symbol. If T (the default),
-`*standard-input*' will be used. `Stream' will be bound to an
-`extended-output-stream' while `body' is being evaluated."
   (declare (ignore erase)
            #+sbcl (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
   (check-type stream symbol)
-  (let ((stream (if (eq stream t) '*standard-output* stream)))
+  (with-stream-designator (stream '*standard-input*)
     `(invoke-with-input-editor-typeout
-      ,stream
-      #'(lambda (,stream)
-          ,@body)
-      ,@args)))
+      ,stream #'(lambda (,stream) ,@body) ,@args)))
 
 (defgeneric invoke-with-input-editor-typeout (stream continuation &key erase)
   (:documentation "Call `continuation' with a single argument, a
