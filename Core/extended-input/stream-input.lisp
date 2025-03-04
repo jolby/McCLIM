@@ -274,30 +274,30 @@ keys read."))
        (pointer-button-press-handler
         *pointer-button-press-handler*))
   (with-slots (state last-deadie-gesture last-state) stream
-    (handler-case
-        (loop with start-time = (get-internal-real-time)
-              with end-time = start-time
-              do (multiple-value-bind (gesture reason)
-                     (call-next-method stream
-                                       :timeout (when timeout
-                                                  (- timeout (/ (- end-time start-time)
-                                                                internal-time-units-per-second)))
-                                       :peek-p peek-p
-                                       :input-wait-test input-wait-test
-                                       :input-wait-handler input-wait-handler
-                                       :pointer-button-press-handler
-                                       pointer-button-press-handler)
-                   (when (null gesture)
-                     (return (values nil reason)))
-                   (setf end-time (get-internal-real-time)
-                         last-deadie-gesture gesture
-                         last-state state)
-                   (merging-dead-keys (gesture state)
-                     (return gesture))))
-      ;; Policy decision: an abort cancels the current composition.
-      (abort-gesture (c)
-        (setf state *dead-key-table*)
-        (signal c)))))
+    (handler-bind
+        ;; Policy decision: an abort cancels the current composition.
+        ((abort-gesture (lambda (c)
+                          (declare (ignore c))
+                          (setf state *dead-key-table*))))
+      (loop with start-time = (get-internal-real-time)
+            with end-time = start-time
+            do (multiple-value-bind (gesture reason)
+                   (call-next-method stream
+                                     :timeout (when timeout
+                                                (- timeout (/ (- end-time start-time)
+                                                              internal-time-units-per-second)))
+                                     :peek-p peek-p
+                                     :input-wait-test input-wait-test
+                                     :input-wait-handler input-wait-handler
+                                     :pointer-button-press-handler
+                                     pointer-button-press-handler)
+                 (when (null gesture)
+                   (return (values nil reason)))
+                 (setf end-time (get-internal-real-time)
+                       last-deadie-gesture gesture
+                       last-state state)
+                 (merging-dead-keys (gesture state)
+                   (return gesture)))))))
 
 (defmethod stream-unread-gesture :around ((stream dead-key-merging-mixin) gesture)
   (if (typep gesture '(or keyboard-event character))
@@ -347,26 +347,24 @@ keys read."))
 
 (defmethod stream-read-gesture ((stream standard-extended-input-stream)
                                 &key &allow-other-keys)
-  (loop
-    (multiple-value-bind (gesture unavailable-reason)
-        (call-next-method)
-      (if (null gesture)
-          (return-from stream-read-gesture
-            (values nil unavailable-reason))
-          (flet ((abort-gesture-p (gesture)
-                   (loop for gesture-name in *abort-gestures*
-                           thereis (event-matches-gesture-name-p gesture gesture-name)))
-                 (accelerator-gesture-p (gesture)
-                   (loop for gesture-name in *accelerator-gestures*
-                           thereis (event-matches-gesture-name-p gesture gesture-name))))
-            (cond
-              ((abort-gesture-p gesture)
-               (signal 'abort-gesture :event gesture))
-              ((accelerator-gesture-p gesture)
-               (signal 'accelerator-gesture :event gesture
-                                            :numeric-argument (numeric-argument stream)))
-              (t
-               (return-from stream-read-gesture gesture))))))))
+  (multiple-value-bind (gesture unavailable-reason)
+      (call-next-method)
+    (if (null gesture)
+        (return-from stream-read-gesture
+          (values nil unavailable-reason))
+        (flet ((abort-gesture-p (gesture)
+                 (loop for gesture-name in *abort-gestures*
+                         thereis (event-matches-gesture-name-p gesture gesture-name)))
+               (accelerator-gesture-p (gesture)
+                 (loop for gesture-name in *accelerator-gestures*
+                         thereis (event-matches-gesture-name-p gesture gesture-name))))
+          (cond
+            ((abort-gesture-p gesture)
+             (signal 'abort-gesture :event gesture))
+            ((accelerator-gesture-p gesture)
+             (signal 'accelerator-gesture :event gesture
+                                          :numeric-argument (numeric-argument stream))))
+          (return-from stream-read-gesture gesture)))))
 
 (defmethod stream-pointer-position ((stream standard-extended-input-stream)
                                     &key (pointer (port-pointer (port stream))))

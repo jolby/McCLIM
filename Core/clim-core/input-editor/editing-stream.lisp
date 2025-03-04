@@ -169,8 +169,9 @@
                          gesture
                          (return-from stream-read-gesture
                            gesture))))
-             (when (null gesture)
-               (return-from stream-read-gesture (values nil unavailable-reason)))
+             (when (or (null gesture)
+                       (abort-gesture-p gesture))
+               (return-from stream-read-gesture (values gesture unavailable-reason)))
              (stream-process-gesture stream gesture (type-of gesture)))))
 
 (defmethod stream-unread-gesture
