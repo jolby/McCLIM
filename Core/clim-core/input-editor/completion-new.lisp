@@ -12,14 +12,23 @@
 
 ;;; Potentially (!) relevant gestures. Purposes are partially a guesswork:
 ;;;
-;;; *COMPLETION-GESTURES*    -- :COMPLETE-MAXIMAL
+;;; *COMPLETION-GESTURES*         -- :COMPLETE-MAXIMAL without activation
+;;; *PARTIAL-COMPLETION-GESTURES* -- :COMPLETE-LIMITED without activation
 ;;; *HELP-GESTURES* -- provide a contextual help and sometimes :POSSIBILITIES
 ;;; *POSSIBILITIES-GESTURES* -- provides a contextual help and :POSSIBILITIES
-;;; *DELIMITER-GESTURES*     -- :COMPLETE and next (when allowed)
-;;; *ACTIVATION-GESTURES*    -- :COMPLETE and done (when allowed)
-;;; *ABORT-GESTURES*         -- abort the input reading
-;;; *ACCELERATOR-GESTURES*   -- advance to the next token (when allowed)
-;;; PARTIAL-COMPLETERS       -- :COMPLETE-LIMITED
+;;; *DELIMITER-GESTURES*     -- :COMPLETE and advance token (when allowed)
+;;; *ACTIVATION-GESTURES*    -- :COMPLETE and finish editing (when allowed)
+;;; *ABORT-GESTURES*         -- abort the completion context
+;;; *ACCELERATOR-GESTURES*   -- advance to the next token (when allowed) (?)
+;;;
+;;; It is not clear whether arguments PARTIAL-COMPLETERS and DELIMITERS mean the
+;;; same thing. For now we take a conservative approach and treat them as the
+;;; same (similar to the old implementation). I think that this is wrong.
+;;;
+;;; The biggest nuisance is the handling ambiguity between delimiter and partial
+;;; completer gestures. Consider that we have commands "Zig" and "Zig Zag" where
+;;; the space is both a partial completer and a delimiter. What happens when we
+;;; press space after "Zig"? CLIM2 says that partial completer takes a priority.
 
 #+ (or)
 (defun complete-input (stream function &key partial-completers
@@ -132,7 +141,7 @@
            (funcall finish)
          (if-let ((ndx (position-if #'partial-completion-gesture-p string
                                     :start (length so-far))))
-           (values (subseq string 0 ndx) nil object nmatches nil)
+           (values (subseq string 0 (1+ ndx)) nil object nmatches nil)
            (values string success object nmatches nil)))))))
 
 ;;; The maximal completer has a nice property of ignoring mismatch between
