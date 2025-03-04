@@ -30,33 +30,59 @@
 ;;; the space is both a partial completer and a delimiter. What happens when we
 ;;; press space after "Zig"? CLIM2 says that partial completer takes a priority.
 
-#+ (or)
+;;; TODO POSSIBILITY-PRINTER and ALLOW-ANY-INPUT.
 (defun complete-input (stream function &key partial-completers
                                             allow-any-input
                                             possibility-printer
                                             (help-displays-possibilities t))
   ;; Implementation is allowed to also support other interactive streams.
-  (check-type stream input-editing-stream)
-  (with-input-editing (stream)
-    (let ((gesture (read-gesture :stream stream)))
-      (cond
-        ((and help-displays-possibilities (help-gesture-p gesture))
-         (funcall function so-far :possibilities))
-        ((possibilities-gesture-p gesture)
-         (funcall function so-far :possibilities))
-        ((completion-gesture-p gesture)
-         (funcall function so-far :complete-maximal))
-        ((gesture-match gesture partial-completers)
-         (funcall function so-far :complete-limited))
-        ((delimiter-gesture-p gesture)
-         (funcall function so-far :complete))
-        ((activation-gesture-p gesture)
-         (funcall function so-far :complete))
-        ((abort-gesture-p gesture)
-         (signal 'abort-gesture :event gesture))
-        ((accelerator-gesture-p gesture)
-         (signal 'accelerator-gesture :event gesture))
-        (t)))))
+  (with-partial-completion-gestures (partial-completers :override t)
+    (with-input-editing (stream)
+      (let ((sp (stream-scan-pointer stream))
+            (so-far (make-array 1 :element-type 'character
+                                  :adjustable t :fill-pointer 0)))
+        (handler-bind ((abort-gesture
+                         (lambda (c)
+                           (signal c)
+                           (return-from complete-input (values nil nil nil)))))
+          (loop
+            (multiple-value-bind (gesture unavailable-reason)
+                (read-gesture :stream stream)
+              (declare (ignorable unavailable-reason))
+              (multiple-value-bind (string successp object nmatches possibilities)
+                  (cond
+                    ((and help-displays-possibilities (help-gesture-p gesture))
+                     (funcall function so-far :possibilities))
+                    ((possibilities-gesture-p gesture)
+                     (funcall function so-far :possibilities))
+                    ((completion-gesture-p gesture)
+                     (funcall function so-far :complete-maximal))
+                    ((partial-completion-gesture-p gesture)
+                     (funcall function so-far :complete-limited))
+                    ((delimiter-gesture-p gesture)
+                     (funcall function so-far :complete))
+                    ((activation-gesture-p gesture)
+                     (funcall function so-far :complete))
+                    ((characterp gesture)
+                     (vector-push-extend gesture so-far)
+                     (values so-far nil nil 0 nil))
+                    ((typep gesture 'accept-result)
+                     (values so-far t gesture 1 nil))
+                    (t
+                     (values so-far nil nil 0 nil)))
+                (when (and string (not (eql string so-far)))
+                  (setf (fill-pointer so-far) 0)
+                  (with-output-to-string (v so-far)
+                    (princ string v))
+                  (when (and (delimiter-gesture-p gesture) successp)
+                    (stream-unread-gesture stream gesture))
+                  (replace-input stream string :buffer-start sp)
+                  (redraw-input-buffer stream sp))
+                (when successp
+                  (return-from complete-input
+                    (values object successp string)))
+                (when possibilities
+                  (format *debug-io* "~d possibilities:~%~{ ~a~%~}" nmatches possibilities))))))))))
 
 ;;; Here we can decide whether we the character case matters.
 (defparameter *match-test* #'char-equal)
