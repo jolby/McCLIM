@@ -198,10 +198,29 @@
 
 (defclass accept-result ()
   ((object :initarg :object :reader accept-result-object)
+   (string :initarg :string :reader accept-result-string)
    (type :initarg :type :reader accept-result-type)
    (view :initarg :view :reader accept-result-view)
    (for-context-type :initarg :for-context-type :reader accept-result-for-context-type)
-   (query-identifier :initarg :query-identifier :reader accept-result-query-identifier)))
+   (query-identifier :initarg :query-identifier :reader accept-result-query-identifier))
+  (:default-initargs :string nil))
+
+(defun try-present-acceptably (object type view)
+  (handler-case (values (present-to-string object type :view view :acceptably t) t)
+    (error ()
+      (values (present-to-string object type :view view :acceptably nil) nil))))
+
+;;; ACCEPT-RESULT should contain both the object and its printed representation
+;;; (if applicable), so that when we rescan, we can interpret it differently.
+;;; Clicking on the other hand should always lead to the object, if it is
+;;; sensitized. Requires further testing with what feels the most intuitive.
+;;;
+;;; XXX Something like this I guess? -- jd 2025-03-05
+(defun present-accept-result-to-string (object)
+  (or (accept-result-string object)
+      (try-present-acceptably (accept-result-object object)
+                              (accept-result-type object)
+                              (accept-result-view object))))
 
 (defun input-editor-present (object stream &key (type (presentation-type-of object))
                                                 (view (stream-default-view stream))
@@ -253,8 +272,7 @@
           query-identifier
           (for-context-type type))
   (let ((result (make-instance 'accept-result
-                               :object object :type type
-                               :view view
+                               :object object :type type :view view
                                :for-context-type for-context-type
                                :query-identifier query-identifier)))
     (apply #'replace-input stream (vector result)

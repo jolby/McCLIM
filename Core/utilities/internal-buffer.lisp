@@ -547,11 +547,16 @@
 (defun string-from-items (items &key start end)
   (with-output-to-string (str)
     (loop for index from (or start 0) below (or end (length items))
-          for item = (aref items index)
-          if (characterp item)
-            do (princ item str)
-          else
-            do (format str "@~a" item))))
+          for item = (aref items index) do
+            (typecase item
+              (character
+               (princ item str))
+              (accept-result
+               (princ (present-accept-result-to-string item) str))
+              (noise-string
+               nil)
+              (otherwise
+               (format str "#<??? ~s>" item))))))
 
 (defun line-string (line &rest args &key start end)
   (declare (ignore start end))

@@ -188,19 +188,30 @@ buffer using `presentation-replace-input'."
   (let ((sp (stream-scan-pointer editing-stream)))
     (redraw-input-buffer editing-stream)
     (loop (block rescan
-            (handler-bind ((rescan-condition
-                             #'(lambda (c)
-                                 (declare (ignore c))
-                                 (reset-scan-pointer editing-stream sp)
-                                 (return-from rescan nil))))
+            (handler-bind
+                ((rescan-condition
+                   (lambda (c)
+                     (declare (ignore c))
+                     (reset-scan-pointer editing-stream sp)
+                     (return-from rescan nil)))
+                 (abort-gesture
+                   (lambda (c)
+                     (signal c)
+                     (return-from input-editing-rescan-loop)))
+                 #+ (or)
+                 (accelerator-gesture
+                   (lambda (c)
+                     (let ((gesture (accelerator-gesture-event c)))
+                       (when (activation-gesture-p gesture)
+                         (return-from input-editing-rescan-loop
+                           (subseq (stream-input-buffer editing-stream) sp)))))))
               (return-from input-editing-rescan-loop
                 (funcall continuation editing-stream)))))))
 
-
 (defgeneric invoke-with-input-editing
     (stream continuation input-sensitizer initial-contents class)
-  (:documentation "Implements `with-input-editing'. `Class' is
-the class of the input-editing stream to create, if necessary."))
+  (:documentation "Implements WITH-INPUT-EDITING.
+CLASS is the class of the input-editing stream to create, if necessary."))
 
 (defmethod invoke-with-input-editing
     (stream continuation input-sensitizer initial-contents class)
