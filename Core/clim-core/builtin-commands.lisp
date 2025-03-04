@@ -23,7 +23,7 @@
              :default 'commands
              :display-default nil))
   (if (eq kind 'keyboard)
-      (format *query-io* "Input editor commands are like Emacs.~%")
+      (format *query-io* "~&Input editor commands are like Emacs.~%")
       (let ((command-table (frame-command-table *application-frame*))
             (command-names nil))
         (map-over-command-table-names #'(lambda (name command)
@@ -38,6 +38,7 @@
                  (present (cdr command)
                           `(command-name :command-table ,command-table)
                           :stream stream)))
+          (fresh-line *query-io*)
           (format-textual-list command-names #'show :stream *query-io*)
           (princ "." *query-io*)
           nil))))

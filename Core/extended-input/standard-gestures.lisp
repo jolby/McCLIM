@@ -102,7 +102,9 @@
   ;; 24.5
   (define-standard-gesture completion-gesture    (:complete))
   (define-standard-gesture help-gesture          (:help))
-  (define-standard-gesture possibilities-gesture (:possibilities)))
+  (define-standard-gesture possibilities-gesture (:possibilities))
+  ;; 24.5e (McCLIM extension)
+  (define-standard-gesture partial-completion-gesture ()))
 
 (define-condition abort-gesture (condition)
   ((event :reader abort-gesture-event :initarg :event)))
@@ -130,6 +132,10 @@
 
 (defmacro with-delimiter-gestures ((gestures &key override) &body body)
   `(with-dynamic-gestures (*delimiter-gestures* ,gestures :override ,override)
+     ,@body))
+
+(defmacro with-partial-completion-gestures ((gestures &key override) &body body)
+  `(with-dynamic-gestures (*partial-completion-gestures* ,gestures :override ,override)
      ,@body))
 
 ;;; These helper functions take the arguments of ACCEPT so that they can be used

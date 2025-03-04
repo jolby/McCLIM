@@ -74,8 +74,8 @@
                  for split = (position-if predicate string :start start)
                  collect (subseq string start split)
                  while split)))
-   (let ((source-chunks (split-sequence user-input #'delimiter-gesture-p))
-         (target-chunks (split-sequence possibility #'delimiter-gesture-p)))
+   (let ((source-chunks (split-sequence user-input #'partial-completion-gesture-p))
+         (target-chunks (split-sequence possibility #'partial-completion-gesture-p)))
      (loop for src-chunk = (pop source-chunks)
            for dst-chunk = (pop target-chunks)
            while (or src-chunk dst-chunk)
@@ -130,7 +130,7 @@
      (lambda ()
        (multiple-value-bind (string success object nmatches)
            (funcall finish)
-         (if-let ((ndx (position-if #'delimiter-gesture-p string
+         (if-let ((ndx (position-if #'partial-completion-gesture-p string
                                     :start (length so-far))))
            (values (subseq string 0 ndx) nil object nmatches nil)
            (values string success object nmatches nil)))))))
@@ -167,7 +167,7 @@
          (0 (values so-far nil nil 0 nil))
          (1 (values best-string t best-object match-count nil))
          (otherwise
-          (let* ((del (find-if #'characterp *delimiter-gestures*))
+          (let* ((del (find-if #'characterp *partial-completion-gestures*))
                  (fmt (substitute del #\- "~{~a~^-~}"))
                  (str (format nil fmt merge-chunk)))
             (values str nil nil match-count nil))))))))
@@ -195,7 +195,7 @@
 (defun complete-from-generator (so-far generator delimiters
                                 &key (action :complete)
                                      (predicate (constantly t)))
-  (with-delimiter-gestures (delimiters :override t)
+  (with-partial-completion-gestures (delimiters :override t)
     (flet ((process-completer (completer match-fun)
              (multiple-value-bind (adder finalizer)
                  (funcall completer so-far)
@@ -259,5 +259,5 @@
                                   (funcall ,suggester completion object)))
                            ,@body)))
                   (complete-from-generator so-far #'generator
-                                           *delimiter-gestures* :action action))))
+                                           *partial-completion-gestures* :action action))))
          (complete-input ,stream (function ,completer) ,@args)))))
