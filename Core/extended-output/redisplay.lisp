@@ -248,6 +248,62 @@ in an equalp hash table")
 
 (defvar *no-unique-id* (cons nil nil))
 
+;;; FIXME these are implemented without puting much thought into it. Sorry!
+(progn
+  (defmethod find-child-output-record
+      ((cache updating-output-map-mixin) use-old-elements record-type
+       &key unique-id unique-id-test)
+    (declare (ignore use-old-elements record-type))
+    (get-from-map cache unique-id unique-id-test))
+
+  (defmethod find-cached-output-record
+      ((cache updating-output-map-mixin) use-old-elements record-type
+       &key unique-id unique-id-test &allow-other-keys)
+    (declare (ignore use-old-elements record-type))
+    (get-from-map cache unique-id unique-id-test))
+
+  (defmethod output-record-contents-ok ((record updating-output-record))
+    ;; This is the test we actually use in INVOKE-UPDATING-OUTPUT. Note that we
+    ;; refer CACHE-VALUE that is not passed to this function.
+    #+ (or)
+    (funcall (output-record-cache-test record)
+             cache-value
+             (output-record-cache-value record))
+    ;; Technically the cache test may do something useful even when the cache
+    ;; value does not change... I guess?
+    #+ (or)
+    (funcall (output-record-cache-test record)
+             (output-record-cache-value record)
+             (output-record-cache-value record))
+    ;; Alternatively this may be a slot that is assigned when the cache value
+    ;; changes but we skip the redisplay.. Why though? Let's stub it for now:
+    t)
+
+  ;; ditto
+  (defmethod recompute-contents-ok ((record updating-output-record))
+    (output-record-contents-ok record))
+
+  ;; KLUDGE ADD-TO-MAP lazily initializes the test.
+  (defmethod cache-output-record ((cache updating-output-map-mixin)
+                                  (child updating-output-record)
+                                  unique-id)
+    (add-to-map cache child unique-id (tester-function cache)))
+
+  ;; USE-OLD-ELEMENTS?
+  (defmethod decache-output-record ((cache updating-output-map-mixin)
+                                    (child updating-output-record)
+                                    use-old-elements)
+    (declare (ignore use-old-elements))
+    (delete-from-map cache
+                     (output-record-unique-id child)
+                     (tester-function cache)))
+
+  (defmethod decache-output-record ((cache updating-output-map-mixin)
+                                    unique-id ;dwim
+                                    use-old-elements)
+    (declare (ignore use-old-elements))
+    (delete-from-map cache unique-id (tester-function cache))))
+
 (defmethod invoke-updating-output :around
     ((stream updating-output-stream-mixin) continuation record-type
      unique-id id-test cache-value cache-test &key &allow-other-keys)

@@ -332,15 +332,18 @@ corresponding to a table cell within the column."))
 
 (defgeneric match-output-records (record &rest args))
 
-;;; The following operators are not implemented. -- jd 2021-12-08
+;;; The following operators are stubs and need work. -- jd 2025-03-04
+
 (defgeneric find-child-output-record
-    (record use-old-elements record-type &key unique-id unique-id-test))
+    (record use-old-elements record-type
+     &key unique-id unique-id-test))
 (defgeneric output-record-contents-ok (record))
 (defgeneric recompute-contents-ok (record))
 (defgeneric cache-output-record (record child unique-id))
 (defgeneric decache-output-record (record child use-old-elements))
-(defgeneric find-cached-output-record (record use-old-elements record-type
-                                       &key unique-id unique-id-test &allow-other-keys ))
+(defgeneric find-cached-output-record
+    (record use-old-elements record-type
+     &key unique-id unique-id-test &allow-other-keys ))
 
 ;;; 21.4 Incremental Redisplay Stream Protocol
 (defgeneric redisplayable-stream-p (stream)
