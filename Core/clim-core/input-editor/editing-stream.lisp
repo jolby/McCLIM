@@ -169,6 +169,12 @@
                ((or (null gesture)
                     (abort-gesture-p gesture))
                 (return-from stream-read-gesture (values gesture unavailable-reason)))
+               ;; Don't process the activation gesture. An example is the return
+               ;; character -- normally it inserts a newline but when it is the
+               ;; activation gesture, then we confirm the current input instead.
+               ((activation-gesture-p gesture)
+                (signal 'accelerator-gesture :event gesture)
+                (return-from stream-read-gesture gesture))
                ;; Always return gestures declined by the input editor.
                ;; Otherwise gestures that are not input editor commands
                ;; would be lost (like :POSSIBILITIES). -- jd 2025-03-04
