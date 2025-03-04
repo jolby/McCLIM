@@ -147,26 +147,31 @@
 
 (defmethod stream-read-gesture
     ((stream standard-input-editing-stream) &rest args &key peek-p &allow-other-keys)
+  (when peek-p
+    ;; Peeking, like with SEIS, does not advance the underlying buffer data
+    ;; source. -- jd 2025-03-04
+    (let ((scan-cursor (find-cursor stream :scan)))
+      (return-from stream-read-gesture
+        (if (cluffer:end-of-buffer-p scan-cursor)
+            (values nil :end-of-buffer)
+            (smooth-peek-item scan-cursor)))))
   (loop with scan-cursor = (find-cursor stream :scan)
         with edit-cursor = (find-cursor stream :edit)
         do (rescan-if-necessary stream) ;escapes
-           (multiple-value-bind (gesture gesture-type)
+           (multiple-value-bind (gesture unavailable-reason)
                (if (cluffer:end-of-buffer-p scan-cursor)
                    (progn
                      (setf (%stream-rescanning-p stream) nil)
                      (redraw-input-buffer stream)
                      (apply #'call-next-method stream :peek-p nil args))
-                   (let* ((gesture (smooth-peek-item scan-cursor))
-                          (noise-p (noise-gesture-p gesture)))
-                     (when (or noise-p (not peek-p))
-                       (smooth-forward-item scan-cursor))
-                     (if noise-p
-                         (values gesture (type-of gesture))
+                   (let ((gesture (smooth-forward-item scan-cursor)))
+                     (if (noise-gesture-p gesture)
+                         gesture
                          (return-from stream-read-gesture
-                           (values gesture (type-of gesture))))))
+                           gesture))))
              (when (null gesture)
-               (return-from stream-read-gesture (values gesture gesture-type)))
-             (stream-process-gesture stream gesture gesture-type))))
+               (return-from stream-read-gesture (values nil unavailable-reason)))
+             (stream-process-gesture stream gesture (type-of gesture)))))
 
 (defmethod stream-unread-gesture
     ((stream standard-input-editing-stream) gesture)
