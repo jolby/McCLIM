@@ -138,12 +138,7 @@
 
 (defmethod stream-process-gesture
     ((stream standard-input-editing-stream) gesture type)
-  (cond
-    ((activation-gesture-p gesture)
-     (signal 'accelerator-gesture :event gesture))
-    ((noise-gesture-p gesture)
-     nil)
-    ((handle-input-editor-event stream gesture))))
+  (handle-input-editor-event stream gesture))
 
 (defmethod stream-read-gesture
     ((stream standard-input-editing-stream) &rest args &key peek-p &allow-other-keys)
@@ -162,17 +157,25 @@
                (if (cluffer:end-of-buffer-p scan-cursor)
                    (progn
                      (setf (%stream-rescanning-p stream) nil)
-                     (redraw-input-buffer stream)
                      (apply #'call-next-method stream :peek-p nil args))
                    (let ((gesture (smooth-forward-item scan-cursor)))
                      (if (noise-gesture-p gesture)
                          gesture
                          (return-from stream-read-gesture
                            gesture))))
-             (when (or (null gesture)
-                       (abort-gesture-p gesture))
-               (return-from stream-read-gesture (values gesture unavailable-reason)))
-             (stream-process-gesture stream gesture (type-of gesture)))))
+             (cond
+               ((noise-gesture-p gesture)
+                nil)
+               ((or (null gesture)
+                    (abort-gesture-p gesture))
+                (return-from stream-read-gesture (values gesture unavailable-reason)))
+               ;; Always return gestures declined by the input editor.
+               ;; Otherwise gestures that are not input editor commands
+               ;; would be lost (like :POSSIBILITIES). -- jd 2025-03-04
+               ((not (stream-process-gesture stream gesture (type-of gesture)))
+                (return-from stream-read-gesture (values gesture unavailable-reason)))
+               (t
+                (redraw-input-buffer stream))))))
 
 (defmethod stream-unread-gesture
     ((stream standard-input-editing-stream) gesture)
