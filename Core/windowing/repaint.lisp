@@ -158,13 +158,12 @@
 ;; never repaint the background (only for speed)
 (defclass never-repaint-background-mixin () ())
 
+;;; Don't even think about using MEDIUM-CLEAR-AREA. -- jd 2025-03-05
 (defmethod handle-repaint :before ((sheet always-repaint-background-mixin) region)
   (when (typep sheet 'never-repaint-background-mixin)
     (return-from handle-repaint))
-  (with-sheet-medium (medium sheet)
-    (with-bounding-rectangle* (x1 y1 x2 y2)
-        (region-intersection region (sheet-visible-region sheet))
-      (medium-clear-area medium x1 y1 x2 y2))))
+  (draw-design sheet (region-intersection region (sheet-visible-region sheet))
+               :ink (compose-over (medium-background sheet) +black+)))
 
 ;;; Integration with region and transformation changes
 (defparameter *skip-repaint-p* nil)
