@@ -82,7 +82,9 @@
                   (return-from complete-input
                     (values object successp string)))
                 (when possibilities
-                  (format *debug-io* "~d possibilities:~%~{ ~a~%~}" nmatches possibilities))))))))))
+                  (with-input-editor-typeout (stream :erase t)
+                    (format stream "~d possibilities:~%~{ ~a~^~%~}"
+                            nmatches possibilities)))))))))))
 
 ;;; Here we can decide whether we the character case matters.
 (defparameter *match-test* #'char-equal)
