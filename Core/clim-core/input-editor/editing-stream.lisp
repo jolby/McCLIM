@@ -136,6 +136,8 @@
                (go :next))))))
     (smooth-set-position scan sp)))
 
+;;; FIXME scrolling the pointer repositions the cursor (sometimes no-op), and
+;;; that triggers rescrollign to the current editing input context.
 (defmethod stream-process-gesture
     ((stream standard-input-editing-stream) gesture type)
   (handle-input-editor-event stream gesture))

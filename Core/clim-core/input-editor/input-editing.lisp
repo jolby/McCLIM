@@ -22,6 +22,13 @@
     (:method (stream)
       (cl:interactive-stream-p stream))))
 
+(defgeneric invoke-with-input-editor-typeout
+    (stream continuation &key erase))
+
+(defgeneric invoke-with-input-editing
+    (stream continuation input-sensitizer initial-contents class))
+
+
 (defclass standard-input-editing-mixin ()
   ((%typeout-record :accessor typeout-record
                     :initform nil
@@ -51,8 +58,6 @@ behavior for input-editing streams."))
     `(invoke-with-input-editor-typeout
       ,stream #'(lambda (,stream) ,@body) ,@args)))
 
-(defgeneric invoke-with-input-editor-typeout (stream continuation &key erase))
-
 (defmethod invoke-with-input-editor-typeout ((self standard-input-editing-mixin)
                                              continuation &key erase)
   (unless (stream-rescanning-p self)
@@ -80,32 +85,6 @@ behavior for input-editing streams."))
                                &key input-sensitizer (initial-contents "")
                                  (class ''standard-input-editing-stream))
                               &body body)
-  "Establishes a context in which the user can edit the input
-typed in on the interactive stream `stream'. `Body' is then
-executed in this context, and the values returned by `body' are
-returned as the values of `with-input-editing'. `Body' may have
-zero or more declarations as its first forms.
-
-The stream argument is not evaluated, and must be a symbol that
-is bound to an input stream. If stream is T (the default),
-`*standard-input*' is used. If stream is a stream that is not an
-interactive stream, then `with-input-editing' is equivalent to
-progn.
-
-`input-sensitizer', if supplied, is a function of two arguments,
-a stream and a continuation function; the function has dynamic
-extent. The continuation, supplied by CLIM, is responsible for
-displaying output corresponding to the user's input on the
-stream. The input-sensitizer function will typically call
-`with-output-as-presentation' in order to make the output
-produced by the continuation sensitive.
-
-If `initial-contents' is supplied, it must be either a string or
-a list of two elements, an object and a presentation type. If it
-is a string, the string will be inserted into the input buffer
-using `replace-input'. If it is a list, the printed
-representation of the object will be inserted into the input
-buffer using `presentation-replace-input'."
   #+sbcl (declare (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
   (with-stream-designator (stream '*standard-input*)
     (with-keywords-removed (args (:input-sensitizer :initial-contents :class))
@@ -138,11 +117,6 @@ buffer using `presentation-replace-input'."
                            (subseq (stream-input-buffer editing-stream) sp)))))))
               (return-from input-editing-rescan-loop
                 (funcall continuation editing-stream)))))))
-
-(defgeneric invoke-with-input-editing
-    (stream continuation input-sensitizer initial-contents class)
-  (:documentation "Implements WITH-INPUT-EDITING.
-CLASS is the class of the input-editing stream to create, if necessary."))
 
 (defmethod invoke-with-input-editing
     (stream continuation input-sensitizer initial-contents class)
