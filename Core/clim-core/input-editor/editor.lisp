@@ -152,13 +152,11 @@
      (:keyboard :end)))
 
 (define-input-editor-command (ie-next-line :type :motion)
-    ((:pointer-scroll :wheel-down)
-     (:keyboard #\n :control)
+    ((:keyboard #\n :control)
      (:keyboard :down)))
 
 (define-input-editor-command (ie-previous-line :type :motion)
-    ((:pointer-scroll :wheel-up)
-     (:keyboard #\p :control)
+    ((:keyboard #\p :control)
      (:keyboard :up)))
 
 (define-input-editor-command (ie-beginning-of-buffer :type :motion)
