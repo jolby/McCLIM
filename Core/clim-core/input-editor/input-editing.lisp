@@ -41,18 +41,6 @@ behavior for input-editing streams."))
 (defmethod (setf stream-fill-pointer) (value (self input-editing-stream))
   (setf (fill-pointer (stream-input-buffer self)) value))
 
-(defmethod typeout-record :around ((stream standard-input-editing-mixin))
-  ;; Can't do this in an initform, since we need to proper position...
-  (or (call-next-method)
-      (let* ((edited (encapsulating-stream-stream stream))
-             (record
-               (multiple-value-bind (cx cy) (stream-cursor-position edited)
-                 (make-instance 'standard-sequence-output-record
-                                :x-position cx
-                                :y-position cy))))
-        (stream-add-output-record edited record)
-        (setf (typeout-record stream) record))))
-
 (defmacro with-input-editor-typeout ((&optional (stream t) &rest args
                                       &key erase)
                                      &body body)
@@ -63,76 +51,29 @@ behavior for input-editing streams."))
     `(invoke-with-input-editor-typeout
       ,stream #'(lambda (,stream) ,@body) ,@args)))
 
-(defgeneric invoke-with-input-editor-typeout (stream continuation &key erase)
-  (:documentation "Call `continuation' with a single argument, a
-stream to do input-editor-typeout on."))
+(defgeneric invoke-with-input-editor-typeout (stream continuation &key erase))
 
-(defun sheet-move-output-vertically (sheet y delta-y)
-  "Move the output records of `sheet', starting at vertical
-device unit offset `y' or below, down by `delta-y' device units,
-then repaint `sheet'."
-  (unless (zerop delta-y)
-    (with-bounding-rectangle* (:x2 sheet-x2 :y2 sheet-y2) sheet
-      (map-over-output-records-overlapping-region
-       #'(lambda (record)
-           (multiple-value-bind (record-x record-y) (output-record-position record)
-             (when (> (+ record-y (bounding-rectangle-height record)) y)
-               (setf (output-record-position record)
-                     (values record-x (+ record-y delta-y))))))
-       (stream-output-history sheet)
-       (make-bounding-rectangle 0 y sheet-x2 sheet-y2))
-      ;; Only repaint within the visible region...
-      (with-bounding-rectangle* (viewport-x1 nil viewport-x2 viewport-y2)
-          (sheet-visible-region sheet)
-        (dispatch-repaint sheet (make-bounding-rectangle viewport-x1 (- y (abs delta-y))
-                                                         viewport-x2 viewport-y2))))))
-
-(defmethod invoke-with-input-editor-typeout ((editing-stream standard-input-editing-mixin)
-                                             (continuation function) &key erase)
-  (with-accessors ((stream-typeout-record typeout-record)) editing-stream
-    ;; Can't do this in an initform, as we need to set the proper
-    ;; output record position.
-    (let* ((encapsulated-stream (encapsulating-stream-stream editing-stream))
-           (old-min-y (bounding-rectangle-min-y stream-typeout-record))
-           (old-height (bounding-rectangle-height stream-typeout-record))
-           (new-typeout-record (with-output-to-output-record (encapsulated-stream
-                                                              'standard-sequence-output-record
-                                                              record)
-                                 (unless erase
-                                   ;; Steal the children of the old typeout record.
-                                   (map nil #'(lambda (child)
-                                                (setf (output-record-parent child) nil
-                                                      (output-record-position child) (values 0 0))
-                                                (add-output-record child record))
-                                        (output-record-children stream-typeout-record))
-                                   ;; Make sure new output is done
-                                   ;; after the stolen children.
-                                   (stream-increment-cursor-position
-                                    encapsulated-stream 0 old-height))
-                                 (funcall continuation encapsulated-stream))))
-      (when (alexandria:emptyp (output-record-children new-typeout-record))
-        (clear-output-record stream-typeout-record)
-        (return-from invoke-with-input-editor-typeout))
-      (setf (output-record-position new-typeout-record) (values 0 old-min-y))
-      ;; Calculate the height difference between the old typeout and the new.
-      (let ((delta-y (- (bounding-rectangle-height new-typeout-record) old-height)))
-        (multiple-value-bind (typeout-x typeout-y)
-            (output-record-position new-typeout-record)
-          (declare (ignore typeout-x))
-          ;; Clear the old typeout...
-          (clear-output-record stream-typeout-record)
-          ;; Move stuff for the new typeout record...
-          (sheet-move-output-vertically encapsulated-stream typeout-y delta-y)
-          ;; Reuse the old stream-typeout-record...
-          (add-output-record new-typeout-record stream-typeout-record)
-          ;; Now, let there be light!
-          (dispatch-repaint encapsulated-stream stream-typeout-record))))))
+(defmethod invoke-with-input-editor-typeout ((self standard-input-editing-mixin)
+                                             continuation &key erase)
+  (unless (stream-rescanning-p self)
+    (when erase
+      (clear-typeout self))
+    (let ((stream (encapsulating-stream-stream self)))
+      (if-let ((record (typeout-record self)))
+        (append-output-record record stream continuation)
+        (with-cursor-off ((stream-text-cursor stream))
+          (fresh-line self)
+          (setf (typeout-record self)
+                (updating-output (stream :fixed-position t)
+                  (funcall continuation stream)))
+          (fresh-line stream)))
+      (finish-output stream))))
 
 (defun clear-typeout (&optional (stream t))
-  "Blank out the input-editor typeout displayed on `stream',
-defaulting to T for `*standard-output*'."
-  (with-input-editor-typeout (stream :erase t)
-    (declare (ignore stream))))
+  (let ((stream (if (eq stream t) *standard-input* stream)))
+    (when-let ((record (typeout-record stream)))
+      (setf (typeout-record stream) nil)
+      (erase-output-record record stream))))
 
 (defmacro with-input-editing ((&optional (stream t)
                                &rest args
@@ -207,11 +148,13 @@ CLASS is the class of the input-editing stream to create, if necessary."))
     (stream continuation input-sensitizer initial-contents class)
   (if (interactive-stream-p stream)
       (let ((editing-stream (make-instance class :stream stream)))
-        (with-input-editing (editing-stream
-                             :input-sensitizer input-sensitizer
-                             :initial-contents initial-contents
-                             :class class)
-          (input-editing-rescan-loop editing-stream continuation)))
+        (unwind-protect
+             (with-input-editing (editing-stream
+                                  :input-sensitizer input-sensitizer
+                                  :initial-contents initial-contents
+                                  :class class)
+               (input-editing-rescan-loop editing-stream continuation))
+          (clear-typeout editing-stream)))
       (funcall continuation stream)))
 
 (defmethod invoke-with-input-editing ((stream input-editing-stream)

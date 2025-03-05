@@ -353,6 +353,18 @@ in an equalp hash table")
           (update-output-record record stream cache-value all-new)))
     record))
 
+;;; EXPERIMENTAL this function updates the output record by appending the new
+;;; displayer after an old one.
+(defun append-output-record (record stream continuation)
+  (setf (output-record-displayer record)
+        (let ((old (output-record-displayer record)))
+          (lambda (stream)
+            (funcall old stream)
+            (funcall continuation stream))))
+  (with-stream-page-layout (stream :cursor (record-text-cursor record))
+    (update-output-record record stream (output-record-cache-value record) t))
+  record)
+
 (defun update-output-record (record stream cache-value all-new)
   (let ((fixed-position (output-record-fixed-position record)))
     ;; INV since there is a sub-record the start position is bound.
