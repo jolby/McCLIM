@@ -202,7 +202,7 @@ stream. Output will be done to its typeout."
                                    :input-so-far so-far))))))
               ((null gesture)    ; e.g. end-of-input if STREAM is a string stream
                (return-from complete-input (values nil nil so-far)))
-              (t
+              ((characterp gesture)
                (vector-push-extend gesture so-far)))))))))
 
 ;;; helper function

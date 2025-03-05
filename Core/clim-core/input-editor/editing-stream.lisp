@@ -179,7 +179,8 @@
                ;; Otherwise gestures that are not input editor commands
                ;; would be lost (like :POSSIBILITIES). -- jd 2025-03-04
                ((not (stream-process-gesture stream gesture (type-of gesture)))
-                (return-from stream-read-gesture (values gesture unavailable-reason)))
+                (unless (typep gesture 'pointer-event) ;for now(?)
+                  (return-from stream-read-gesture (values gesture unavailable-reason))))
                (t
                 (redraw-input-buffer stream))))))
 
