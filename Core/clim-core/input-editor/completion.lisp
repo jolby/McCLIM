@@ -139,15 +139,13 @@ stream. Output will be done to its typeout."
                ;; XXX: Relies on non-specified behavior of :rescan.
                (replace-input stream input :rescan nil :buffer-start input-position))
              (read-possibility (stream possibilities)
-               (unwind-protect
-                    (handler-case
-                        (with-input-context
-                            (`(completion ,possibilities) :override nil)
-                            (object type event)
-                            (prog1 nil (read-gesture :stream stream :peek-p t))
-                          (t object))
-                      (abort-gesture () nil))
-                 (clear-typeout stream))))
+               (handler-case
+                   (with-input-context
+                       (`(completion ,possibilities) :override nil)
+                       (object type event)
+                       (prog1 nil (read-gesture :stream stream :peek-p t))
+                     (t object))
+                 (abort-gesture () nil))))
         (multiple-value-bind (object success input)
             (complete-input-rescan stream func partial-completers
                                    so-far allow-any-input)

@@ -30,14 +30,7 @@
 
 
 (defclass standard-input-editing-mixin ()
-  ((%typeout-record :accessor typeout-record
-                    :initform nil
-                    :documentation "The output record (if any)
-that is the typeout information for this
-input-editing-stream. `With-input-editor-typeout' manages this
-output record."))
-  (:documentation "A mixin implementing some useful standard
-behavior for input-editing streams."))
+  ((typeout-drawer :accessor typeout-drawer :initform nil)))
 
 (defmethod interactive-stream-p ((stream standard-input-editing-mixin))
   t)
@@ -61,24 +54,14 @@ behavior for input-editing streams."))
 (defmethod invoke-with-input-editor-typeout ((self standard-input-editing-mixin)
                                              continuation &key erase)
   (unless (stream-rescanning-p self)
-    (when erase
-      (clear-typeout self))
-    (let ((stream (encapsulating-stream-stream self)))
-      (if-let ((record (typeout-record self)))
-        (append-output-record record stream continuation)
-        (with-cursor-off ((stream-text-cursor stream))
-          (fresh-line self)
-          (setf (typeout-record self)
-                (updating-output (stream :fixed-position t)
-                  (funcall continuation stream)))
-          (fresh-line stream)))
-      (finish-output stream))))
-
-(defun clear-typeout (&optional (stream t))
-  (let ((stream (if (eq stream t) *standard-input* stream)))
-    (when-let ((record (typeout-record stream)))
-      (setf (typeout-record stream) nil)
-      (erase-output-record record stream))))
+    (if erase
+        (setf (typeout-drawer self) continuation)
+        (setf (typeout-drawer self)
+              (if-let ((old (typeout-drawer self)))
+                (lambda (stream)
+                  (funcall old stream)
+                  (funcall continuation stream))
+                continuation)))))
 
 (defmacro with-input-editing ((&optional (stream t)
                                &rest args
@@ -128,7 +111,7 @@ behavior for input-editing streams."))
                                   :initial-contents initial-contents
                                   :class class)
                (input-editing-rescan-loop editing-stream continuation))
-          (clear-typeout editing-stream)))
+          (erase-typeout editing-stream)))
       (funcall continuation stream)))
 
 (defmethod invoke-with-input-editing ((stream input-editing-stream)
