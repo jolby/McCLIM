@@ -402,12 +402,11 @@ translated, so they begin at different position than [0,0])."))
     ;; must cover the whole region. It is especially important when we
     ;; draw arcs (ellipses without filling) which are not drawn if any
     ;; part is outside the clipped area. -- jd 2019-06-17
-    (let ((clip-x (floor min-x))
-          (clip-y (floor min-y)))
-      (values clip-x
-              clip-y
-              (- (ceiling max-x) clip-x)
-              (- (ceiling max-y) clip-y)))))
+    (let* ((x0 (max 0 (floor min-x)))
+           (y0 (max 0 (floor min-y)))
+           (ws (max 0 (- (ceiling max-x) x0)))
+           (hs (max 0 (- (ceiling max-y) y0))))
+      (values x0 y0 ws hs))))
 
 ;;; This seems to work, but find out why all of these +nowhere+s are
 ;;; coming from and kill them at the source...
