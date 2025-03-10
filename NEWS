@@ -1,4 +1,12 @@
-* Changes in mcclim-0.9.9 relative to 0.9.8 Yule:
+# * Changes in mcclim-1.0.0 relative to 0.9.9 "Ostara"
+* Changes in mcclim-0.9.9 "Ostara" relative to 0.9.8 "Yule":
+
+** [2025-03-05 Thu] Geometry substrate fixes for ellipses
+
+Fix infinite recursion in REGION-CONTAINS-REGION-P
+Fix division by zero for nearly coincident ellipses
+Don't assume infinite lines in ellipse/line intersection tests
+Reduce recursion between standard unions and intersections
 
 ** [2025-02-25 Tue] Flesh out timer gesture support with a demo
 

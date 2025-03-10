@@ -1,6 +1,6 @@
 # ![logo](https://common-lisp.net/project/mcclim/img/mcclim.png)
 
-## [McCLIM](https://common-lisp.net/project/mcclim/) Version 0.9.8 "Yule"
+## [McCLIM](https://common-lisp.net/project/mcclim/) Version 0.9.9 "Ostara"
 
 McCLIM, an implementation of the "[Common Lisp Interface Manager CLIM II
 Specification](http://bauhh.dyndns.org:8000/clim-spec/index.html)", is a
@@ -90,7 +90,6 @@ resources are listed on [CLiki](http://www.cliki.net/CLIM) and McCLIM
    - `Apps/Debugger` - Peter Mechleborg's debugger (similar to Slime's).
    - `Apps/Functional-Geometry` - Frank Buss and Rainer Joswig's functional
      geometry package for drawing "Escher" tiles.
-   - `Apps/Scigraph` - BBN's graphing package.
  - `Documentation` - Contains available documentation such as Documentation for
    Libraries `Drei` and `ESA`, A Guided Tour of CLIM, Specification in LATEX
    source and Manual in texinfo sources.
