@@ -118,9 +118,10 @@
 (defmacro with-dynamic-gestures ((variable gestures &key override) &body body)
   ;; Preserve the evaluation order of arguments.
   (once-only (gestures override)
-    `(let* ((,variable (if ,override
-                           (ensure-list ,gestures)
-                           (append (ensure-list ,gestures) ,variable)))            )
+    `(let* ((,variable (remove-duplicates
+                        (if ,override
+                            (ensure-list ,gestures)
+                            (append (ensure-list ,gestures) ,variable)))))
        ,@body)))
 
 (defmacro with-activation-gestures ((gestures &key override) &body body)
