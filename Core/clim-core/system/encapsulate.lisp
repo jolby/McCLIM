@@ -401,6 +401,9 @@
   (with-drawing-options* ((encapsulating-stream-stream self) opts)
     (funcall cont self)))
 
+(def-stream-method invoke-with-identity-transformation
+    ((stream standard-encapsulating-stream) continuation))
+
 ;;; Extended Input Streams
 
 (def-stream-method extended-input-stream-p
@@ -492,6 +495,12 @@
 (def-stream-method stream-add-string-output
   ((stream standard-encapsulating-stream)
    string start end text-style width height baseline))
+
+(def-stream-method stream-write-object
+  ((stream standard-encapsulating-stream) object))
+
+(def-stream-method stream-write-vector
+  ((stream standard-encapsulating-stream) vector start end))
 
 (defmethod invoke-with-output-recording-options
     ((stream standard-encapsulating-stream) continuation record draw)
