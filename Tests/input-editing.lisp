@@ -3,6 +3,18 @@
 (def-suite* :mcclim.input-editing
   :in :mcclim)
 
+(defclass test-stream (clim:standard-extended-input-stream) ())
+
+;;; Discard any output written by the input editor.
+(defmethod climi::input-editor-format
+    ((stream test-stream) format-string &rest format-args)
+  (declare (ignore stream format-string format-args)))
+
+(defun make-interactive-stream (sequence)
+  (let ((stream (make-instance 'test-stream)))
+    (climi::domap (g sequence stream)
+      (climi::stream-append-gesture stream g))))
+
 (test input-editing.*activation-gestures*
   (is (null *activation-gestures*)))
 
@@ -31,37 +43,23 @@
 
 ;;; `accept' tests
 
-(defclass test-stream (clim:standard-extended-input-stream) ())
-
-;;; Discard any output written by the input editor.
-(defmethod climi::input-editor-format
-    ((stream test-stream) format-string &rest format-args))
-
 (test accept.smoke
-
-  (mapc
-   (lambda (case)
-     (destructuring-bind (input accept-type expected-value expected-type) case
-       (flet ((test-stream (stream)
-                (multiple-value-bind (value type)
-                    (accept accept-type :stream stream :prompt nil)
-                  (is (equal expected-value value)
-                      "~@<ACCEPTing ~S from a ~S with type ~S resulted ~
+  (dolist (test-case '(("1"       integer            1         integer)
+                       ("1,2,3,4" (sequence integer) (1 2 3 4) (sequence integer))))
+    (destructuring-bind (input accept-type expected-value expected-type) test-case
+      (flet ((test-stream (stream)
+               (multiple-value-bind (value type)
+                   (accept accept-type :stream stream :prompt nil)
+                 (is (equal expected-value value)
+                     "~@<ACCEPTing ~S from a ~S with type ~S resulted ~
                        in value ~S, not ~S~@:>"
-                      input (type-of stream) accept-type value expected-value)
-                  (is (equal expected-value value)
-                      "~@<ACCEPTing ~S from a ~S with type ~S resulted ~
+                     input (type-of stream) accept-type value expected-value)
+                 (is (equal expected-value value)
+                     "~@<ACCEPTing ~S from a ~S with type ~S resulted ~
                        in type ~S, not ~S~@:>"
-                      input (type-of stream) accept-type type expected-type))))
-         ;; Test with extended input stream.
-         (let ((stream (make-instance 'test-stream)))
-           (map nil (alexandria:curry #'climi::stream-append-gesture stream)
-                input)
-           (climi::stream-append-gesture stream #\Return)
-           (test-stream stream))
-         ;; Test with string stream.
-         (let* ((string (format nil "~A~C" input #\Return))
-                (stream (make-string-input-stream string)))
-           (test-stream stream)))))
-   '(("1"       integer            1         integer)
-     ("1,2,3,4" (sequence integer) (1 2 3 4) (sequence integer)))))
+                     input (type-of stream) accept-type type expected-type))))
+        (let ((string (format nil "~A~C" input #\Return)))
+          ;; Test with extended input stream.
+          (test-stream (make-interactive-stream string))
+          ;; Test with string stream.
+          (test-stream (make-string-input-stream string)))))))
