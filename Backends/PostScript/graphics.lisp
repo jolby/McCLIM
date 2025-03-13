@@ -222,7 +222,7 @@ setmatrix")
    to the current path of STREAM."))
 
 (defmethod postscript-add-path (stream medium (region (eql +nowhere+)))
-  (declare (ignore stream medium regiong)))
+  (declare (ignore stream medium region)))
 
 (defmethod postscript-add-path (stream medium (region standard-region-union))
   (map-over-region-set-regions (lambda (region)

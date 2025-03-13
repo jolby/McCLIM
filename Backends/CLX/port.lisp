@@ -118,6 +118,7 @@
                                 (backing-store :not-useful)
                                 (save-under :off)
                                 (event-mask *window-event-mask*))
+  (declare (ignore port))
   (assert (null (sheet-direct-mirror sheet)))
   (with-standard-rectangle* (mx my :width mw :height mh)
       (sheet-mirror-geometry sheet)
