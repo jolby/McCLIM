@@ -230,8 +230,12 @@
     (make-size-req (make-bound ws min-ws max-ws)
                    (make-bound hs min-hs max-hs))))
 
-(defmethod space-requirement-padding (space-requirement) +null-fill-req+)
-(defmethod space-requirement-margins (space-requirement) +null-fill-req+)
+(defmethod space-requirement-padding (space-requirement)
+  (declare (ignore space-requirement))
+  +null-fill-req+)
+(defmethod space-requirement-margins (space-requirement)
+  (declare (ignore space-requirement))
+  +null-fill-req+)
 
 (defmethod bounding-rectangle* ((sr space-requirement))
   (let ((measure (space-requirement-measure sr))

@@ -221,6 +221,7 @@ be returned."
     (note-tab-page-changed layout page)))
 
 (defmethod note-tab-page-changed ((layout tab-layout) page)
+  (declare (ignore page))
   nil)
 
 (defun note-tab-page-enabled (page)
@@ -455,6 +456,7 @@ that the frame manager can customize the implementation."))
 
 (defmethod note-tab-page-changed
     ((layout tab-layout-pane) page)
+  (declare (ignore page))
   (redisplay-frame-pane (pane-frame layout)
                         (tab-layout-header-pane layout)
                         :force-p t))

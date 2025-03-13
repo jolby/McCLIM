@@ -347,6 +347,7 @@
 
 (defmethod port-grab-pointer ((port clx-basic-port) pointer sheet
                               &key multiple-window)
+  (declare (ignore pointer))
   (let ((window (window (sheet-mirror sheet)))
         (events '(:button-press :button-release
                   :leave-window :enter-window

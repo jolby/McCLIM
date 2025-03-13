@@ -232,7 +232,7 @@
 ;;; Default method.
 (defmethod invoke-with-output-buffered
     (sheet continuation &optional (buffered-p t))
-  (declare (ignore buffered-p))
+  (declare (ignore sheet buffered-p))
   (funcall continuation))
 
 (defmacro with-clipping-region ((stream clipping-region) &body body)

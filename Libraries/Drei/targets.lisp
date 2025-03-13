@@ -138,6 +138,7 @@ it the starting point."
   (reorder-views obj))
 
 (defmethod (setf views) :after (new-views (obj view-list-target-specification))
+  (declare (ignore new-views))
   (setf (view-count obj) (length (views obj)))
   (reorder-views obj))
 

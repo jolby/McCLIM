@@ -276,6 +276,7 @@
   (:method ((medium clx-render-medium) (design pattern))
     (clx-render-pattern-picture medium design +identity-transformation+ :off))
   (:method ((medium clx-render-medium) design)
+    (declare (ignore design))
     (medium-source-picture medium (compose-in +deep-pink+ (make-opacity .75)))))
 
 (defmacro with-render-context ((source target) medium &body body)

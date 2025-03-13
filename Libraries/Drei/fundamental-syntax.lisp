@@ -29,7 +29,7 @@
 
 (defmethod update-syntax values-max-min ((syntax fundamental-syntax) prefix-size suffix-size
                                          &optional begin end)
-  (declare (ignore begin end))
+  (declare (ignore prefix-size suffix-size begin end))
   ;; We do nothing. Technically, Fundamental syntax always parses the
   ;; entire buffer, though.
   (values 0 (size (buffer syntax))))
@@ -51,4 +51,5 @@
 
 ;;; do this better
 (defmethod syntax-line-indentation ((syntax fundamental-syntax) mark tab-width)
+  (declare (ignore mark tab-width))
   0)

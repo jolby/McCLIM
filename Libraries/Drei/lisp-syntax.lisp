@@ -124,6 +124,7 @@ anything itself (for example if it is not a Lisp syntax)."
 (defgeneric get-usable-image (syntax)
   (:documentation "Get usable image object from `syntax'.")
   (:method (syntax)
+    (declare (ignore syntax))
     (default-image))
   (:method ((syntax lisp-syntax))
     (or (image syntax)
@@ -156,6 +157,7 @@ will be used for hyperlinking the compiler notes to the source
 code.")
   (:method (image (string string) package (view drei-buffer-view)
             (buffer-mark mark))
+    (declare (ignore image package))
     (error "Backend insufficient for this operation")))
 
 (defgeneric compile-form-for-drei (image form view buffer-mark)
@@ -299,6 +301,7 @@ along with any default values) that can be used in a
 (defclass unmatched-right-parenthesis-lexeme (lisp-lexeme) ())
 
 (defmethod skip-inter ((syntax lisp-syntax) state scan)
+  (declare (ignore state))
   (macrolet ((fo () `(forward-object scan)))
     (loop when (end-of-buffer-p scan)
             do (return nil)
@@ -1332,7 +1335,9 @@ stripping leading non-forms."
 (defgeneric form-operator (form)
   (:documentation "Return the operator of `form' as a
 token. Returns nil if none can be found.")
-  (:method (form) nil))
+  (:method (form)
+    (declare (ignore form))
+    nil))
 
 (defmethod form-operator ((form list-form))
   (first-form (rest (children form))))
@@ -1346,7 +1351,9 @@ token. Returns nil if none can be found.")
 (defgeneric form-operands (form)
   (:documentation "Returns the operands of `form' as a list of
   tokens. Returns nil if none can be found.")
-  (:method (syntax) nil))
+  (:method (syntax)
+    (declare (ignore syntax))
+    nil))
 
 (defmethod form-operands ((form list-form))
   (remove-if-not #'formp (rest-forms (children form))))
@@ -1460,7 +1467,9 @@ the form that `token' quotes, peeling away all quote forms."
   `(progn
      (defgeneric ,name (form)
        (:documentation ,(or documentation "Check `form' for something."))
-       (:method (form) nil))
+       (:method (form)
+         (declare (ignore form))
+         nil))
      ,@(loop for class in t-classes collecting
             `(defmethod ,name ((form ,class))
                t))))
@@ -1493,6 +1502,7 @@ the form that `token' quotes, peeling away all quote forms."
 (defgeneric eval-feature-conditional (conditional-form syntax))
 
 (defmethod eval-feature-conditional (conditional-form (syntax lisp-syntax))
+  (declare (ignore conditional-form))
   nil)
 
 ;;; Adapted from slime.el
@@ -3272,17 +3282,18 @@ of the `lambda-list' object."
 of `type', which must be a keyword symbol naming a parameter
 type.")
   (:method :around ((lambda-list lambda-list) type parameters)
-           (let* ((result (call-next-method))
-                  (minimum-classes (mapcar #'minimum-lambda-list-class
-                                           (all-parameters result)))
-                  (optimal-subclass (if (null minimum-classes)
-                                        (class-of result)
-                                        (first (sort minimum-classes #'subtypep)))))
-             (if (subtype-compatible-p minimum-classes)
-                 (change-class result (if (subtypep (class-of result) optimal-subclass)
-                                          (class-of result)
-                                          optimal-subclass))
-                 (error "Lambda list has incompatible parameters")))))
+    (declare (ignore type parameters))
+    (let* ((result (call-next-method))
+           (minimum-classes (mapcar #'minimum-lambda-list-class
+                                    (all-parameters result)))
+           (optimal-subclass (if (null minimum-classes)
+                                 (class-of result)
+                                 (first (sort minimum-classes #'subtypep)))))
+      (if (subtype-compatible-p minimum-classes)
+          (change-class result (if (subtypep (class-of result) optimal-subclass)
+                                   (class-of result)
+                                   optimal-subclass))
+          (error "Lambda list has incompatible parameters")))))
 
 (defun set-parameter-minimums (parameters start-value incrementer)
   "Return a list of clones of the parameters in `parameters' with
@@ -3947,6 +3958,7 @@ lambda list parameter objects to symbols or lists."))
         (t (indent-form syntax (elt-noncomment (children tree) (car path)) (cdr path)))))
 
 (defmethod indent-form ((syntax lisp-syntax) (tree string-form) path)
+  (declare (ignore path))
   (values (form-toplevel syntax tree) 0))
 
 (defmethod indent-form ((syntax lisp-syntax) (tree reader-conditional-form) path)
@@ -3994,15 +4006,19 @@ lambda list parameter objects to symbols or lists."))
              (indent-form syntax (elt-noncomment (children tree) (car path)) (cdr path))))))
 
 (defmethod indent-form ((syntax lisp-syntax) (tree token-form) path)
+  (declare (ignore path))
   (values tree 0))
 
 (defmethod indent-form ((syntax lisp-syntax) (tree error-symbol) path)
+  (declare (ignore path))
   (values tree 0))
 
 (defmethod indent-form ((syntax lisp-syntax) (tree long-comment-form) path)
+  (declare (ignore path))
   (values tree 0))
 
 (defmethod indent-form ((syntax lisp-syntax) (tree pathname-form) path)
+  (declare (ignore path))
   (values tree 0))
 
 (defmethod indent-form ((syntax lisp-syntax) (tree quote-form) path)
@@ -4088,6 +4104,7 @@ lambda list parameter objects to symbols or lists."))
       (indent-form syntax (elt-noncomment (children tree) (car path)) (cdr path))))
 
 (defmethod compute-list-indentation ((syntax lisp-syntax) symbol tree path)
+  (declare (ignore symbol))
   (if (null (cdr path))
       ;; normal form.
       (if (= (car path) 2)

@@ -159,11 +159,6 @@ use condition-variables nor locks."))
          (process-next-event port))
        (check-schedule queue)))
 
-(defmethod queue-drain ((queue simple-queue))
-  (do-port-force-output queue)
-  (check-schedule queue)
-  (%queue-drain queue))
-
 (defmethod queue-read-no-hang ((queue simple-queue))
   (do-port-force-output queue)
   (check-schedule queue)

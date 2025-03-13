@@ -132,6 +132,7 @@
        (warn "Unknown join style ~s, using :MITER." clim-shape)))))
 
 (defmethod line-style-effective-dashes (line-style (medium clx-medium))
+  (declare (ignore line-style))
   (when-let ((dashes (call-next-method)))
     ;; X limits individual dash lengths to the range [0,255].
     (flet ((clamp-to-255 (length)

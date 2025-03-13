@@ -237,6 +237,7 @@ returned or error is signaled depending on the argument ERRORP.")
   (setf (sheet-enabled-p sheet) nil))
 
 (defmethod handle-repaint :around ((sheet basic-pane) region)
+  (declare (ignore region))
   (letf (((medium-background sheet) (pane-background sheet))
          ((medium-foreground sheet) (pane-foreground sheet)))
     (call-next-method)))

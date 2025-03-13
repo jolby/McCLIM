@@ -337,11 +337,11 @@
     (slot-value mirrored-sheet 'port)))
 
 (defmethod note-sheet-grafted-internal (port (sheet basic-sheet))
-  (declare (ignorable sheet))
+  (declare (ignore port sheet))
   nil)
 
 (defmethod note-sheet-degrafted-internal (port (sheet basic-sheet))
-  (declare (ignorable sheet))
+  (declare (ignore port sheet))
   nil)
 
 (defmethod note-sheet-grafted ((sheet basic-sheet))
@@ -674,6 +674,7 @@ this might be different from the sheet's native region and transformation.")))
      ,@body))
 
 (defmethod repaint-sheet :around ((self mirrored-sheet-mixin) region)
+  (declare (ignore region))
   (with-mirror-locked (self :repaint)
     (call-next-method)))
 
@@ -684,6 +685,7 @@ this might be different from the sheet's native region and transformation.")))
   (setf (port sheet) port))
 
 (defmethod destroy-mirror :after (port (sheet mirrored-sheet-mixin))
+  (declare (ignore port))
   (setf (port sheet) nil))
 
 (defmethod note-sheet-grafted-internal :after (port (sheet mirrored-sheet-mixin))

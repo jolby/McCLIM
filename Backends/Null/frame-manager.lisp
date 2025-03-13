@@ -17,4 +17,5 @@
   ())
 
 (defmethod note-space-requirements-changed :after ((graft null-graft) pane)
+  (declare (ignore pane))
   ())

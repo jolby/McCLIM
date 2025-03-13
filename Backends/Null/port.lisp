@@ -30,6 +30,7 @@
     (format stream "~S ~S" :id (slot-value object 'id))))
 
 (defmethod set-mirror-geometry ((port null-port) sheet region)
+  (declare (ignore sheet))
   (bounding-rectangle* region))
 
 (defmethod realize-mirror ((port null-port) (sheet mirrored-sheet-mixin))

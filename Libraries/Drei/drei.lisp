@@ -342,27 +342,41 @@ generic function will be called with the Drei instance as the
 first argument, and the condition as the second argument."))
 
 (defmethod handle-drei-condition (drei (condition offset-before-beginning))
-  (beep) (display-message "Beginning of buffer"))
+  (declare (ignore drei))
+  (beep)
+  (display-message "Beginning of buffer"))
 
 (defmethod handle-drei-condition (drei (condition offset-after-end))
-  (beep) (display-message "End of buffer"))
+  (declare (ignore drei))
+  (beep)
+  (display-message "End of buffer"))
 
 (defmethod handle-drei-condition (drei (condition motion-before-beginning))
-  (beep) (display-message "Beginning of buffer"))
+  (declare (ignore drei))
+  (beep)
+  (display-message "Beginning of buffer"))
 
 (defmethod handle-drei-condition (drei (condition motion-after-end))
-  (beep) (display-message "End of buffer"))
+  (declare (ignore drei))
+  (beep)
+  (display-message "End of buffer"))
 
 (defmethod handle-drei-condition (drei (condition no-such-operation))
-  (beep) (display-message "Operation unavailable for syntax"))
+  (declare (ignore drei))
+  (beep)
+  (display-message "Operation unavailable for syntax"))
 
 (defmethod handle-drei-condition (drei (condition buffer-read-only))
-  (beep) (display-message "Buffer is read only"))
+  (declare (ignore drei))
+  (beep)
+  (display-message "Buffer is read only"))
 
 (defmethod handle-drei-condition (drei (condition user-condition-mixin))
-  (beep) (with-minibuffer-stream (minibuffer)
-           (let ((*print-escape* nil))
-             (princ condition minibuffer))))
+  (declare (ignore drei))
+  (beep)
+  (with-minibuffer-stream (minibuffer)
+    (let ((*print-escape* nil))
+      (princ condition minibuffer))))
 
 (defmacro handling-drei-conditions (&body body)
   "Evaluate `body' while handling Drei user notification

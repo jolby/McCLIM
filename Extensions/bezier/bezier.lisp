@@ -111,7 +111,7 @@
 
 (defmethod replay-output-record :around ((record draw-bezier-design-output-record) stream
                                          &optional region x-offset y-offset)
-  (declare (ignore x-offset y-offset region))
+  (declare (ignore stream region x-offset y-offset))
   (with-slots (design output-record-translation) record
     (let ((old-design design))
       (unwind-protect

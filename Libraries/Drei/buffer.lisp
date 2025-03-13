@@ -665,15 +665,18 @@ the provided data will be a cons of two values, offsets into the
 buffer denoting the region that has been modified."))
 
 (defmethod insert-buffer-object :after ((buffer observable-buffer-mixin) offset object)
+  (declare (ignore object))
   (notify-observers buffer (constantly (cons offset (1+ offset)))))
 
 (defmethod insert-buffer-sequence :after ((buffer observable-buffer-mixin) offset sequence)
   (notify-observers buffer (constantly (cons offset (+ offset (length sequence))))))
 
 (defmethod delete-buffer-range :after ((buffer observable-buffer-mixin) offset n)
+  (declare (ignore n))
   (notify-observers buffer (constantly (cons offset offset))))
 
 (defmethod (setf buffer-object) :after (object (buffer observable-buffer-mixin) offset)
+  (declare (ignore object))
   (notify-observers buffer (constantly (cons offset (1+ offset)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

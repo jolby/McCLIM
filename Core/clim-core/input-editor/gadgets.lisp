@@ -24,18 +24,21 @@
 
 (defmethod ie-insert-newline :around
     ((sheet text-editing-gadget) buffer event numarg)
+  (declare (ignore buffer event numarg))
   (if (allow-line-breaks sheet)
       (call-next-method)
       (beep sheet)))
 
 (defmethod ie-insert-newline-after-cursor :around
     ((sheet text-editing-gadget) buffer event numarg)
+  (declare (ignore buffer event numarg))
   (if (allow-line-breaks sheet)
       (call-next-method)
       (beep sheet)))
 
 (defmethod ie-yank-kill-ring
     ((sheet text-editing-gadget) (buffer cluffer:buffer) event numarg)
+  (declare (ignore event numarg))
   (when (editable-p sheet)
     (let ((cursor (edit-cursor sheet)))
       (find-slide sheet :yank cursor)
@@ -45,6 +48,7 @@
 
 (defmethod ie-yank-next-item
     ((sheet text-editing-gadget) (buffer cluffer:buffer) event numarg)
+  (declare (ignore event numarg))
   (when (editable-p sheet)
     (when-let ((items (edward-yank-next sheet)))
       (let ((slide (find-slide sheet :yank)))
@@ -54,10 +58,12 @@
             (smooth-replace-line  slide items))))))
 
 (defmethod ie-cut ((sheet text-editing-gadget) (buffer cluffer:buffer) event numarg)
+  (declare (ignore event numarg))
   (when (editable-p sheet)
     (call-next-method)))
 
 (defmethod ie-paste ((sheet text-editing-gadget) (buffer cluffer:buffer) event numarg)
+  (declare (ignore event numarg))
   (cond ((not (editable-p sheet))
          (beep sheet))
         ((allow-line-breaks sheet)
@@ -159,6 +165,7 @@
     (stream-set-input-focus sheet)))
 
 (defmethod note-input-focus-changed ((sheet text-editing-gadget) state)
+  (declare (ignore state))
   (dispatch-repaint sheet (sheet-region sheet)))
 
 (defmethod handle-repaint ((sheet text-editing-gadget) region)
@@ -249,7 +256,7 @@
 
 (defmethod make-pane-1 :around
     (realizer frame (type (eql :text-field)) &rest initargs)
-  (declare (ignore initargs))
+  (declare (ignore frame initargs))
   (let ((pane (call-next-method)))
     (if (typep pane 'text-field-pane)
         (wrap-text-gadget-pane realizer pane)
@@ -268,7 +275,7 @@
 
 (defmethod make-pane-1 :around
     (realizer frame (class (eql :text-editor)) &rest initargs)
-  (declare (ignore initargs))
+  (declare (ignore frame initargs))
   (let ((pane (call-next-method)))
     (if (typep pane 'text-editor-pane)
         (wrap-text-gadget-pane realizer pane)

@@ -15,7 +15,7 @@
 ;;; the dynamic context. I'm already sidetracked by this, so I'm adding this
 ;;; kludge and leave that as is. -- jd 2025-01-29
 (defmethod invoke-with-output-to-drawing-stream :around (continuation port destination &rest args)
-  (declare (ignore args))
+  (declare (ignore continuation port destination args))
   (let ((*changing-space-requirements* nil))
     (declare (special *changing-space-requirements*))
     (call-next-method)))

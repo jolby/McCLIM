@@ -43,7 +43,7 @@
   ;; backend package and derived from the original class name by
   ;; including a gensym prefix, the original symbol package and the
   ;; original symbol name.
-  (declare (ignore errorp))
+  (declare (ignore pane-type errorp))
   (maybe-add-mirroring-superclasses
    (call-next-method) (mirroring fm)
    (symbol-name (class-gensym fm)) (find-package '#:clim-clx)

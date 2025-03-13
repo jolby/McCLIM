@@ -130,6 +130,7 @@ applicable methods returns false, the entire function returns
 false.")
   (:method-combination and)
   (:method and (cursor view)
+    (declare (ignore view))
     (enabled cursor)))
 
 (defun visible-p (cursor)
@@ -176,6 +177,7 @@ command loop completely."))
        (plusp (displayed-lines-count view))))
 
 (defmethod (setf view) :after (new-val (drei drei-pane))
+  (declare (ignore new-val))
   (when (sheet-grafted-p drei)
     (window-clear drei)))
 
@@ -382,6 +384,7 @@ record."))
   (setf (extend-pane-bottom new-view) t))
 
 (defmethod (setf cursors) :after (new-cursors (drei drei-area))
+  (declare (ignore new-cursors))
   (dolist (new-cursor (cursors drei))
     (setf (output-record-parent new-cursor) drei)))
 
@@ -393,6 +396,7 @@ record."))
   (display-drei-area drei))
 
 (defmethod execute-drei-command ((drei drei-area) command)
+  (declare (ignore command))
   (let ((*standard-input* (or *minibuffer* *standard-input*)))
     (call-next-method)))
 
@@ -424,6 +428,7 @@ record."))
   (bounding-rectangle* record))
 
 (defmethod output-record-refined-position-test ((record drei-area) x y)
+  (declare (ignore x y))
   t)
 
 (defmethod displayed-output-record-ink ((record drei-area))
@@ -484,6 +489,7 @@ record."))
 
 (defmethod recompute-extent-for-changed-child  ((drei drei-area) (child output-record)
                                                 old-min-x old-min-y old-max-x old-max-y)
+  (declare (ignore old-min-x old-min-y old-max-x old-max-y))
   nil)
 
 (defmethod rectangle-edges* ((rectangle drei-area))
@@ -514,10 +520,12 @@ record."))
 ;; left the CLIM gesture reading machinery, but before we start doing
 ;; ESA gesture processing.
 (defmethod process-gesture :around ((command-processor drei-area) gesture)
+  (declare (ignore gesture))
   (let ((*abort-gestures* *esa-abort-gestures*))
     (call-next-method)))
 
 (defmethod (setf active) :after (new-val (drei drei-area))
+  (declare (ignore new-val))
   (dispatch-repaint (editor-pane drei) drei))
 
 (defmethod additional-command-tables append ((drei drei-area) (table drei-command-table))

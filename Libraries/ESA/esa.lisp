@@ -100,6 +100,7 @@ current message was set."))
    :incremental-redisplay t))
 
 (defmethod handle-repaint ((pane minibuffer-pane) region)
+  (declare (ignore region))
   (when (and (message pane)
              (> (get-universal-time)
                 (+ *minimum-message-time* (message-time pane))))
@@ -108,6 +109,7 @@ current message was set."))
   (call-next-method))
 
 (defmethod (setf message) :after (new-value (pane minibuffer-pane))
+  (declare (ignore new-value))
   (change-space-requirements pane))
 
 (defmethod pane-needs-redisplay ((pane minibuffer-pane))
@@ -120,7 +122,7 @@ current message was set."))
   (dispatch-repaint pane +everywhere+))
 
 (defmethod stream-accept :around ((pane minibuffer-pane) type &rest args)
-  (declare (ignore args))
+  (declare (ignore type args))
   (when (message pane)
     (setf (message pane) nil))
   (window-clear pane)
@@ -321,6 +323,7 @@ current message was set."))
   (funcall continuation minibuffer))
 
 (defmethod invoke-with-minibuffer-stream ((minibuffer null) continuation)
+  (declare (ignore continuation))
   nil)
 
 (defmacro with-minibuffer-stream ((stream-symbol)
@@ -468,6 +471,7 @@ commands, at the beginning usually a command processor, but it
 can call the function for other objects it knows in order to get
 their opinion. `Gestures' is a list of gestures.")
   (:method (thing gestures)
+    (declare (ignore thing gestures))
     nil))
 
 (defclass instant-macro-execution-mixin ()
@@ -813,6 +817,7 @@ corresponding commands in `command-table' and invoke them using
   (setf (previous-command (esa-current-window frame)) command))
 
 (defmethod execute-frame-command :around ((frame esa-frame-mixin) command)
+  (declare (ignore command))
   (call-next-method)
   (when (eq frame *application-frame*)
     (redisplay-frame-panes frame)))
@@ -1051,6 +1056,7 @@ First ask if modified buffers should be saved. If you decide not to save a modif
                   specific meaning of this is left to the respective ESA.")))
 
 (defmethod invoke-with-help-stream (frame title continuation)
+  (declare (ignore frame))
   (funcall continuation
            (open-window-stream
             :label title

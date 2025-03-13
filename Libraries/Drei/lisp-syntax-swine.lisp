@@ -368,11 +368,13 @@ be the argument indices from the operator to `token' (see
 (defgeneric complete-argument-of-type (argument-type syntax string all-completions)
   (:documentation "")
   (:method (argument-type syntax string all-completions)
+    (declare (ignore argument-type syntax string))
     all-completions))
 
 (defgeneric modify-argument-list (argument-type syntax arglist arguments arg-position)
   (:documentation "")
   (:method (syntax argument-type arglist arguments arg-position)
+    (declare (ignore syntax argument-type arguments arg-position))
     arglist))
 
 (defmacro define-argument-type (name (&optional inherit-from)
@@ -777,6 +779,7 @@ For example:
 (defgeneric frame-clear-completions (frame)
   (:documentation "Clear the display completions for `frame'.")
   (:method (frame)
+    (declare (ignore frame))
     nil))
 
 (defun clear-completions ()

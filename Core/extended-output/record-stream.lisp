@@ -707,35 +707,40 @@ add output recording facilities. It is not instantiable."))
 ;;; Pixmaps are port-dependent and specialization is on medium.
 (defmethod allocate-pixmap
     ((self standard-output-recording-stream) width height)
+  (declare (ignore width height))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
 (defmethod copy-from-pixmap (pixmap pixmap-x pixmap-y width height
                              (self standard-output-recording-stream)
                              sheet-x sheet-y)
+  (declare (ignore pixmap pixmap-x pixmap-y width height sheet-x sheet-y))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
 (defmethod copy-to-pixmap ((self standard-output-recording-stream)
                            sheet-x sheet-y width height
                            &optional pixmap (pixmap-x 0) (pixmap-y 0))
-  (declare (ignore pixmap pixmap-x pixmap-y))
+  (declare (ignore sheet-x sheet-y width height pixmap pixmap-x pixmap-y))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
 ;;; Self-copy
 (defmethod copy-area ((self standard-output-recording-stream) src-x src-y
                       copy-ws copy-hs dst-x dst-y)
+  (declare (ignore src-x src-y copy-ws copy-hs dst-x dst-y))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
 (defmethod medium-copy-area ((self standard-output-recording-stream) src-x src-y
                              copy-ws copy-hs destination dst-x dst-y)
+  (declare (ignore src-x src-y copy-ws copy-hs destination dst-x dst-y))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
 (defmethod medium-copy-area (source src-x src-y copy-ws copy-hs
                              (self standard-output-recording-stream) dst-x dst-y)
+  (declare (ignore source src-x src-y copy-ws copy-hs dst-x dst-y))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
@@ -743,6 +748,7 @@ add output recording facilities. It is not instantiable."))
                              src-x src-y copy-ws copy-hs
                              (self2 standard-output-recording-stream)
                              dst-x dst-y)
+  (declare (ignore src-x src-y copy-ws copy-hs dst-x dst-y))
   (with-output-recording-options (self1 :record nil :draw t)
     (with-output-recording-options (self2 :record nil :draw t)
       (call-next-method))))
@@ -764,26 +770,31 @@ add output recording facilities. It is not instantiable."))
 
 (defmethod text-style-ascent
     (ts (self standard-output-recording-stream))
+  (declare (ignore ts))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
 (defmethod text-style-descent
     (ts (self standard-output-recording-stream))
+  (declare (ignore ts))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
 (defmethod text-style-width
     (ts (self standard-output-recording-stream))
+  (declare (ignore ts))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
 (defmethod text-style-height
     (ts (self standard-output-recording-stream))
+  (declare (ignore ts))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
 (defmethod text-style-character-width
     (ts (self standard-output-recording-stream) char)
+  (declare (ignore ts char))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
@@ -833,12 +844,14 @@ add output recording facilities. It is not instantiable."))
       (stream-replay stream region-1))))
 
 (defmethod repaint-sheet :around ((stream output-recording-stream) region)
+  (declare (ignore region))
   (with-stream-history-locked (stream :repaint-sheet)
     (with-output-recording-options (stream :record nil :draw t)
       (call-next-method))))
 
 ;;; Check an invariant to avoid deadlocks with the mirror.
 (defmethod dispatch-repaint :before ((stream output-recording-stream) region)
+  (declare (ignore region))
   (assert (not (eq (output-history-lock-owner
                     (stream-output-history stream))
                    (clim-sys:current-process)))))
