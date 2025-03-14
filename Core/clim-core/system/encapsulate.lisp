@@ -404,6 +404,9 @@
 (def-stream-method invoke-with-identity-transformation
     ((stream standard-encapsulating-stream) continuation))
 
+(def-stream-method stream-page-region
+    ((stream standard-encapsulating-stream)))
+
 ;;; Extended Input Streams
 
 (def-stream-method extended-input-stream-p
