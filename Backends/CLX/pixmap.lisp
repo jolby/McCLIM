@@ -12,9 +12,7 @@
   (xlib:free-pixmap drawable))
 
 (defun %fill-pixmap (pixmap value width height)
-  (let ((gcontext (xlib:create-gcontext :drawable pixmap))
-        (w (xlib:drawable-width pixmap))
-        (h (xlib:drawable-height pixmap)))
+  (let ((gcontext (xlib:create-gcontext :drawable pixmap)))
     (setf (xlib:gcontext-function gcontext) boole-1)
     (setf (xlib:gcontext-foreground gcontext) value)
     (xlib:draw-rectangle pixmap gcontext 0 0 width height t)

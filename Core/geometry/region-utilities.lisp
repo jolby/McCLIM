@@ -53,14 +53,12 @@
     (return-from arc-contains-point-p t))
   (arc-contains-angle-p start-angle end-angle (atan* x (- y))))
 
-(declaim (inline colinear-p* colinear-p
-                 distance* distance
-                 part-way* part-way square))
-
+(declaim (inline colinear-p*))
 (defun colinear-p* (x1 y1 x2 y2 x3 y3)
   (coordinate= (* (- x2 x1) (- y3 y2))
                (* (- x3 x2) (- y2 y1))))
 
+(declaim (inline colinear-p))
 (defun colinear-p (p1 p2 p3)
   (multiple-value-bind (x1 y1) (point-position p1)
     (multiple-value-bind (x2 y2) (point-position p2)
@@ -75,30 +73,35 @@
                     (* (- x3 x2) (- y2 y1))))
             precision)))))
 
+(declaim (inline square))
+(defun square (x)
+  "Returns the number X squared."
+  (* x x))
+
 ;;; Return the Euclidean distance between two points.
+(declaim (inline distance*))
 (defun distance* (x0 y0 x1 y1)
   (sqrt (+ (square (- x1 x0))
            (square (- y1 y0)))))
 
+(declaim (inline distance))
 (defun distance (p0 p1)
   (multiple-value-bind (x0 y0) (point-position p0)
     (multiple-value-bind (x1 y1) (point-position p1)
       (distance* x0 y0 x1 y1))))
 
+(declaim (inline part-way*))
 (defun part-way* (x0 y0 x1 y1 alpha)
   (values (lerp alpha x0 x1)
           (lerp alpha y0 y1)))
 
 ;;; Return a point that is part way between two other points.
+(declaim (inline part-way))
 (defun part-way (p0 p1 alpha)
   (multiple-value-bind (x0 y0) (point-position p0)
     (multiple-value-bind (x1 y1) (point-position p1)
       (multiple-value-bind (rx ry) (part-way* x0 y0 x1 y1 alpha)
         (make-point rx ry)))))
-
-(defun square (x)
-  "Returns the number X squared."
-  (* x x))
 
 (declaim (inline point-lessp*))
 (defun point-lessp* (x1 y1 x2 y2)

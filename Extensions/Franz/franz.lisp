@@ -152,6 +152,6 @@ finishes the rectangle will be recorded and visible on the `stream' otherwise no
                                 (finish-on-release t) draw-on-exit)
   "Like `pointer-input-rectangle*', but returns a bounding
 rectangle instead of coordinates."
-  (declare (ignore pointer multiple-window rectangle finish-on-release))
+  (declare (ignore pointer multiple-window rectangle finish-on-release draw-on-exit))
   (climi::with-keywords-removed (args (:rectangle))
     (apply #'make-bounding-rectangle (multiple-value-list (apply #'pointer-input-rectangle* args)))))

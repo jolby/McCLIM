@@ -719,6 +719,7 @@ add output recording facilities. It is not instantiable."))
 (defmethod copy-to-pixmap ((self standard-output-recording-stream)
                            sheet-x sheet-y width height
                            &optional pixmap (pixmap-x 0) (pixmap-y 0))
+  (declare (ignore pixmap pixmap-x pixmap-y))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 

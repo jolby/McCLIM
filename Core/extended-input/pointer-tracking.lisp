@@ -332,7 +332,7 @@
                            &body body)
   (declare (ignore repaint finish-on-release multiple-window))
   (with-stream-designator (stream '*standard-output*)
-    (with-gensyms (erase record)
+    (with-gensyms (record)
       `(let ((,record (with-new-output-record (,stream) ,@body)))
          (multiple-value-prog1
              (drag-output-record ,stream ,record ,@args)

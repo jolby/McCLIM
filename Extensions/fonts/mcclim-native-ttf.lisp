@@ -721,7 +721,6 @@ a font implementing the protocol defined below."))
                                    (medium-merged-text-style medium)))))
     (multiple-value-bind (cursor-dx cursor-dy xmin ymin xmax ymax)
         (line-metrics medium font string start end)
-      (declare (ignore cursor-dx cursor-dy))
       (values xmin ymin xmax ymax
               cursor-dx cursor-dy))))
 
