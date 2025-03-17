@@ -398,6 +398,7 @@ sequence.  The iteration is then \"stepped\" by the specified number."
 
 ;;; Convenience macros
 
+(define-modify-macro notf () not)
 (define-modify-macro maxf (&rest args) max)
 (define-modify-macro minf (&rest args) min)
 (define-modify-macro nconcf (&rest args) nconc)
