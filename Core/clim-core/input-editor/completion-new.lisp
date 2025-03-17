@@ -39,52 +39,138 @@
   (with-partial-completion-gestures (partial-completers :override t)
     (with-input-editing (stream)
       (let ((sp (stream-scan-pointer stream))
-            (so-far (make-array 1 :element-type 'character
-                                  :adjustable t :fill-pointer 0)))
-        (handler-bind ((abort-gesture
-                         (lambda (c)
-                           (signal c)
-                           (return-from complete-input (values nil nil nil)))))
+            (redraw-counter 0)
+            (parser-error-p nil)
+            (possibilities-displayed-p nil)
+            (inner-stream (encapsulating-stream-stream stream)))
+        (symbol-macrolet ((so-far (if (zerop sp)
+                                      (stream-input-buffer stream)
+                                      (subseq (stream-input-buffer stream) sp))))
           (loop
-            (multiple-value-bind (gesture unavailable-reason)
-                (read-gesture :stream stream)
-              (declare (ignorable unavailable-reason))
-              (multiple-value-bind (string successp object nmatches possibilities)
-                  (cond
-                    ((and help-displays-possibilities (help-gesture-p gesture))
-                     (funcall function so-far :possibilities))
-                    ((possibilities-gesture-p gesture)
-                     (funcall function so-far :possibilities))
-                    ((completion-gesture-p gesture)
-                     (funcall function so-far :complete-maximal))
-                    ((partial-completion-gesture-p gesture)
-                     (funcall function so-far :complete-limited))
-                    ((delimiter-gesture-p gesture)
-                     (funcall function so-far :complete))
-                    ((activation-gesture-p gesture)
-                     (funcall function so-far :complete))
-                    ((characterp gesture)
-                     (vector-push-extend gesture so-far)
-                     (values so-far nil nil 0 nil))
-                    ((typep gesture 'accept-result)
-                     (values so-far t gesture 1 nil))
-                    (t
-                     (values so-far nil nil 0 nil)))
-                (when (and string (not (eql string so-far)))
-                  (setf (fill-pointer so-far) 0)
-                  (with-output-to-string (v so-far)
-                    (princ string v))
-                  (when (and (delimiter-gesture-p gesture) successp)
-                    (stream-unread-gesture stream gesture))
-                  (replace-input stream string :buffer-start sp)
-                  (redraw-input-buffer stream sp))
-                (when successp
-                  (return-from complete-input
-                    (values object successp string)))
-                (when possibilities
-                  (with-input-editor-typeout (stream :erase t)
-                    (format stream "~d possibilities:~%~{ ~a~^~%~}"
-                            nmatches possibilities)))))))))))
+            (block process-gesture
+              (labels ((refresh-debug-typeout ()
+                         (redraw-input-buffer stream sp))
+                       (display-debug-typeout ()
+                         (with-input-editor-typeout (stream :erase t)
+                           (with-bounding-rectangle* (:x1 x1 :x2 x2) (climi::stream-page-region stream)
+                             (draw-line* stream x1 0 (- x2 20) 0 :ink +transparent-ink+))
+                           (format stream "Rescan pointer: ~s~%" sp)
+                           (format stream "Activation gestures: ~s~%" *activation-gestures*)
+                           (format stream "Delimiter  gestures: ~s~%" *delimiter-gestures*)
+                           (format stream "Allow any input: ~s~%" allow-any-input)
+                           (format stream "Input context:~%~{ ~s~%~}~%" (mapcar (lambda (c)
+                                                                                  (or (ignore-errors (caar c))
+                                                                                      (ignore-errors (car c))
+                                                                                      c))
+                                                                                *input-context*))
+                           (format stream "Input buffer: ~s~%" (stream-input-buffer stream))
+                           (format stream "Redraw counter: ~s~%" (incf redraw-counter))
+
+                           ;; (format stream "Best match: ~s~%" string)
+                           ;; (format stream "Best object: ~s~%" object)
+                           ;; (format stream "Success: ~s~%" successp)
+                           ;; (format stream "Object (1/~a): ~s~%" nmatches object)
+                           (format stream "Possibilities displayed: ~a~%" possibilities-displayed-p)
+                           (format stream "Parser ERROR: ~a~%" parser-error-p)
+                           (format stream "~%")
+                           (loop for action in '(:complete :complete-limited :complete-maximal)
+                                 do (format stream "~a: ~s~%" action (funcall function so-far action)))
+                           (multiple-value-bind (nmatches possibilities)
+                               (search-possibilities :possibilities)
+                             (format stream "~%~d possibilities:~%~{ ~a~%~}"
+                                     nmatches possibilities))))
+                       (search-possibilities (action)
+                         (multiple-value-bind (string successp object nmatches possibilities)
+                             (funcall function so-far action)
+                           (declare (ignore string successp object))
+                           (values nmatches possibilities)))
+                       (display-possibilities ()
+                         ;; IMPLEMENTME
+                         (notf possibilities-displayed-p)
+                         (refresh-debug-typeout))
+                       (update-input-string (action)
+                         (multiple-value-bind (string successp object)
+                             (funcall function so-far action)
+                           (unless (string= string so-far)
+                             (replace-input stream string :buffer-start sp)
+                             (redraw-input-buffer stream sp))
+                           (values string successp object)))
+                       (finish-input-string (condition activator object success string)
+                         ;; Unread the activation gesture.
+                         (stream-unread-gesture inner-stream activator)
+                         ;; This signal will set the flag that will make the
+                         ;; rescan loop return the result instead of looping
+                         ;; again over the body.
+                         (signal condition)
+                         ;; Return from the function.
+                         (return-from complete-input (values object success string)))
+                       (accept-any-input (action condition activator)
+                         (multiple-value-bind (string successp object)
+                             (funcall function so-far action)
+                           (if (string= string so-far)
+                               (finish-input-string condition activator object successp so-far)
+                               (finish-input-string condition activator nil t so-far))))
+                       (accept-try-input (action condition activator)
+                         (multiple-value-bind (string successp object)
+                             (update-input-string action)
+                           (when successp
+                             (finish-input-string condition activator object successp string))))
+                       (accept-input-string (action condition activator)
+                         (if allow-any-input
+                             (accept-any-input action condition activator)
+                             (accept-try-input action condition activator))
+                         ;; If we returned here, then there was a parsing error.
+                         (setf parser-error-p t)
+                         (refresh-debug-typeout))
+                       (handle-accelerator (c)
+                         ;; When we want to return from the input editing
+                         ;; context it is necessary to signal the accelerator
+                         ;; gesture, otherwise the rescan loop will call this
+                         ;; continuation again. -- jd 2025-03-12
+                         ;;
+                         ;; When we want for the gesture to be processed by the
+                         ;; input editing stream (i.e to insert it in a buffer)
+                         ;; then we let this function return. If we want for the
+                         ;; gesture to not be processed, then transfer control.
+                         ;;
+                         ;; Note that spec says, that partial delimiter may
+                         ;; shadow a delimiter and an activation gesture.
+                         (let ((gesture (accelerator-gesture-event c)))
+                           (cond
+                             ((possibilities-gesture-p gesture)
+                              (display-possibilities)
+                              (return-from process-gesture))
+                             ((help-gesture-p gesture)
+                              (when help-displays-possibilities
+                                (display-possibilities))
+                              (return-from process-gesture))
+                             ((completion-gesture-p gesture)
+                              ;; We don't want [tab] in the input buffer.
+                              (update-input-string :complete-maximal)
+                              (return-from process-gesture))
+                             ((partial-completion-gesture-p gesture)
+                              ;; But we want the token separator.
+                              (update-input-string :complete-limited))
+                             ((delimiter-gesture-p gesture)
+                              (accept-input-string :complete c gesture)
+                              (return-from process-gesture))
+                             ((activation-gesture-p gesture)
+                              ;; This clause is always true.
+                              (accept-input-string :complete c gesture)
+                              (return-from process-gesture)))))
+                       (handle-abort (c)
+                         (signal c)
+                         (return-from complete-input (values nil nil nil))))
+                (handler-bind ((accelerator-gesture #'handle-accelerator)
+                               (abort-gesture #'handle-abort))
+                  (with-activation-gestures ((append *help-gestures* *possibilities-gestures*
+                                                     *completion-gestures*
+                                                     *partial-completion-gestures*
+                                                     *delimiter-gestures*
+                                                     *standard-activation-gestures*)
+                                             :override t)
+                    (display-debug-typeout)
+                    (read-gesture :stream stream)))))))))))
 
 ;;; Here we can decide whether we the character case matters.
 (defparameter *match-test* #'char-equal)
@@ -151,13 +237,23 @@
                       best-string string
                       diverge-ndx (length string)))
                ((when-let ((ndx (mismatch best-string string :test *match-test*)))
-                  (setf diverge-ndx ndx))))))
+                  (minf diverge-ndx ndx))))))
      (lambda ()
        (case match-count
          (0 (values so-far nil nil 0 nil))
          (1 (values best-string t best-object match-count nil))
          (otherwise
-          (values (subseq best-string 0 diverge-ndx) nil nil match-count nil)))))))
+          (if exact-match
+              (values best-string t best-object match-count nil)
+              (values (subseq best-string 0 diverge-ndx) nil best-object match-count nil))))))))
+
+#+ (or)
+(multiple-value-bind (add fin)
+    (make-longest-completer "")
+  (funcall add "Hello" :hello t)
+  (funcall add "Clear" :hello t)
+  (funcall add "Hack" :hello t)
+  (funcall fin))
 
 (defun make-partial-completer (so-far)
   (multiple-value-bind (adder finish)
@@ -169,7 +265,7 @@
            (funcall finish)
          (if-let ((ndx (position-if #'partial-completion-gesture-p string
                                     :start (length so-far))))
-           (values (subseq string 0 (1+ ndx)) nil object nmatches nil)
+           (values (subseq string 0 ndx) nil object nmatches nil)
            (values string success object nmatches nil)))))))
 
 ;;; The maximal completer has a nice property of ignoring mismatch between
@@ -205,7 +301,8 @@
          (1 (values best-string t best-object match-count nil))
          (otherwise
           (let* ((del (find-if #'characterp *partial-completion-gestures*))
-                 (fmt (substitute del #\- "~{~a~^-~}"))
+                 (fmt (if (null del) "~{~a~}"
+                          (substitute del #\- "~{~a~^-~}")))
                  (str (format nil fmt merge-chunk)))
             (values str nil nil match-count nil))))))))
 
