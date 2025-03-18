@@ -350,6 +350,7 @@
   (make-space-requirement :width width :height height))
 
 (defmethod allocate-space ((pane pane) width height)
+  (declare (ignore width height))
   (values))
 
 
@@ -455,6 +456,7 @@ during the current execution of CHANGING-SPACE-REQUIREMENTS.")
       (call-next-method)))
 
 (defmethod note-space-requirements-changed :around (sheet pane)
+  (declare (ignore sheet pane))
   (unless *changing-space-requirements*
     (call-next-method)))
 

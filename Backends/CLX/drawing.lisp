@@ -179,20 +179,25 @@
 ;;; parameters x1 y1 x2 y2 are supplied only for a guidance to deal with
 ;;; unbounded regions and/or for optimization purposes.
 (defgeneric clx-draw-region (mi gc tr x1 y1 x2 y2 region)
-  (:method (mi gc tr x1 y1 x2 y2 (region nowhere-region)))
+  (:method (mi gc tr x1 y1 x2 y2 (region nowhere-region))
+    (declare (ignore mi gc tr x1 y1 x2 y2)))
   (:method (mi gc tr x1 y1 x2 y2 (region everywhere-region))
     (clx-draw-rectangle mi gc tr x1 y1 x2 y2 t))
   (:method (mi gc tr x1 y1 x2 y2 (region standard-rectangle))
+    (declare (ignore x1 y1 x2 y2))
     (with-bounding-rectangle* (x1 y1 x2 y2) region
       (clx-draw-rectangle mi gc tr x1 y1 x2 y2 t)))
   (:method (mi gc tr x1 y1 x2 y2 (region standard-polygon))
+    (declare (ignore x1 y1 x2 y2))
     (let ((coords (climi::expand-point-seq (polygon-points region))))
       (clx-draw-polygon mi gc tr coords t t)))
   (:method (mi gc tr x1 y1 x2 y2 (region standard-bezigon))
+    (declare (ignore x1 y1 x2 y2))
     (let ((coords (climi::polygonalize-bezigon
                    (climi::expand-point-seq (bezigon-points region)))))
       (clx-draw-polygon mi gc tr coords t t)))
   (:method (mi gc tr x1 y1 x2 y2 (region standard-ellipse))
+    (declare (ignore x1 y1 x2 y2))
     (multiple-value-bind (cx cy) (ellipse-center-point* region)
       (multiple-value-bind (rdx1 rdy1 rdx2 rdy2) (ellipse-radii region)
         (let ((eta1 (or (ellipse-start-angle region) 0.0))
@@ -256,6 +261,7 @@
         (free palette-1)
         (free palette-2))))
   (:method (mi gc tr x1 y1 x2 y2 region) ; fallback
+    (declare (ignore tr))
     (warn "clx-draw-region: unoptimized path for ~s." (type-of region))
     (loop for x from (floor x1) upto (ceiling x2) do
       (loop for y from (floor y1) upto (ceiling y2) do

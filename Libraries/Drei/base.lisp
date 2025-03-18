@@ -591,7 +591,6 @@ containing WORD as a word or NIL if no such offset exists"
         (blen (size buffer)))
     (loop
        for i downfrom (- offset wlen) to 0
-       for j = (+ i wlen)
        when (and (or (zerop i) (buffer-whitespacep (buffer-object buffer (1- i))))
                  (buffer-looking-at buffer i word :test test)
                  (not (and (< (+ i wlen) blen)
@@ -810,6 +809,7 @@ delimited by mark1 and mark2."))
                      :initform (error "A high border mark must be provided"))))
 
 (defmethod shared-initialize :after ((obj narrowed-mark-mixin) slot-names &key)
+  (declare (ignore slot-names))
   (with-slots (low-border-mark high-border-mark) obj
     (check-type low-border-mark left-sticky-mark)
     (check-type high-border-mark right-sticky-mark)))

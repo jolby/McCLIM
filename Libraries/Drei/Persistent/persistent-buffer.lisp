@@ -650,6 +650,7 @@ suitable for use in a PERSISTENT-BUFFER."))
 
 (defmethod insert-buffer-object
     :after ((buffer persistent-buffer) offset object)
+  (declare (ignore object))
   (adjust-cursors-on-insert buffer offset))
 
 (defmethod insert-buffer-sequence

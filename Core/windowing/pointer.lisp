@@ -19,6 +19,7 @@
   (values 0 0))
 
 (defmethod* (setf pointer-position) (x y (pointer standard-pointer))
+  (declare (ignore x y))
   (error "Don't know how to set the pointer position."))
 
 ;;; Normally we'd use SHEET-DELTA-TRANSFORMATION from the sheet to the graft

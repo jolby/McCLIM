@@ -224,6 +224,7 @@
 
 (defmethod ie-forward-word
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore event))
   (loop with cursor = (edit-cursor sheet)
         repeat numeric-argument
         do (loop do (smooth-forward-item cursor)
@@ -240,6 +241,7 @@
 
 (defmethod ie-backward-word
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore event))
   (loop with cursor = (edit-cursor sheet)
         repeat numeric-argument
         do (loop do (smooth-backward-item cursor)
@@ -279,10 +281,12 @@
 
 (defmethod ie-scroll-forward
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-arg)
+  (declare (ignore event))
   (smooth-move-line buffer (edit-cursor sheet) (* 4 numeric-arg)))
 
 (defmethod ie-scroll-backward
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-arg)
+  (declare (ignore event))
   (smooth-move-line buffer (edit-cursor sheet) (- (* 4 numeric-arg))))
 
 (defmethod ie-erase-object
@@ -305,6 +309,7 @@
 
 (defmethod ie-erase-word
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore event))
   (loop with cursor = (edit-cursor sheet)
         repeat numeric-argument
         do (loop for item = (smooth-erase-item cursor)
@@ -317,6 +322,7 @@
 
 (defmethod ie-delete-word
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore event))
   (loop with cursor = (edit-cursor sheet)
         repeat numeric-argument
         do (loop for item = (smooth-delete-item cursor)
@@ -341,7 +347,7 @@
 
 (defmethod ie-kill-slide
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
-  (declare (ignore event))
+  (declare (ignore event numeric-argument))
   (let ((select (find-slide sheet :select)))
     (unless (mark-attached-p select)
       (beep sheet)
@@ -354,12 +360,14 @@
 
 (defmethod ie-yank-kill-ring
     ((sheet edward-mixin) (buffer cluffer:buffer) event numarg)
+  (declare (ignore event numarg))
   (let ((cursor (edit-cursor sheet)))
     (find-slide sheet :yank cursor)
     (smooth-insert-input cursor (edward-yank-kill sheet))))
 
 (defmethod ie-yank-next-item
     ((sheet edward-mixin) (buffer cluffer:buffer) event numarg)
+  (declare (ignore event numarg))
   (when-let ((items (edward-yank-next sheet)))
     (smooth-replace-input (find-slide sheet :yank) items)))
 
@@ -378,6 +386,7 @@
     (beep sheet)))
 
 (defmethod ie-cut ((sheet edward-mixin) (buffer cluffer:buffer) event numarg)
+  (declare (ignore event numarg))
   (let* ((slide (find-slide sheet :select))
          (string (slide-string slide)))
     (unless (emptyp string)
@@ -385,12 +394,14 @@
       (smooth-delete-input slide))))
 
 (defmethod ie-copy ((sheet edward-mixin) (buffer cluffer:buffer) event numarg)
+  (declare (ignore event numarg))
   (let* ((slide (find-slide sheet :select))
          (string (slide-string slide)))
     (unless (emptyp string)
       (clime:publish-selection sheet :clipboard string 'string))))
 
 (defmethod ie-paste ((sheet edward-mixin) (buffer cluffer:buffer) event numarg)
+  (declare (ignore event numarg))
   (let ((slide (find-slide sheet :select))
         (string (clime:request-selection sheet :clipboard 'string)))
     (unless (emptyp string)
@@ -407,12 +418,12 @@
 
 (defmethod ie-insert-newline
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
-  (declare (ignore event))
+  (declare (ignore event numeric-argument))
   (smooth-insert-item (edit-cursor sheet) #\newline))
 
 (defmethod ie-insert-newline-after-cursor
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
-  (declare (ignore event))
+  (declare (ignore event numeric-argument))
   (let* ((cursor (edit-cursor sheet))
          (initial-line (cluffer:line cursor))
          (initial-position (cluffer:cursor-position cursor)))
@@ -421,6 +432,7 @@
 
 (defmethod ie-transpose-objects
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore event numeric-argument))
   (let ((cursor (edit-cursor sheet)))
     (when (cluffer:beginning-of-buffer-p cursor)
       (return-from ie-transpose-objects))
@@ -482,12 +494,13 @@
 
 (defmethod ie-release-object
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
-  (declare (ignore numeric-argument))
+  (declare (ignore event numeric-argument))
   (let ((slide (find-slide sheet :select)))
     (remf (mark-properties slide) :active)))
 
 (defmethod ie-select-region
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-arg)
+  (declare (ignore numeric-arg))
   (multiple-value-bind (line position)
       (edward-cursor-position-from-coordinates sheet
                                                (pointer-event-x event)

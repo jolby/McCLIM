@@ -198,6 +198,7 @@ being called until either `motor' succeeds or `fiddler' fails."
   (:documentation "Move MARK to the start of the next line."))
 
 (defmethod forward-one-line-start (mark syntax)
+  (declare (ignore syntax))
   (when (forward-object mark)
     (loop until (beginning-of-line-p mark)
        do (forward-object mark)
@@ -207,6 +208,7 @@ being called until either `motor' succeeds or `fiddler' fails."
   (:documentation "Move MARK to the end of the next line."))
 
 (defmethod backward-one-line-start (mark syntax)
+  (declare (ignore syntax))
   (when (backward-object mark)
     (loop until (beginning-of-line-p mark)
        do (backward-object mark)
@@ -220,6 +222,7 @@ being called until either `motor' succeeds or `fiddler' fails."
   (:documentation "Move MARK to the end of the next line."))
 
 (defmethod forward-one-line-end (mark syntax)
+  (declare (ignore syntax))
   (when (forward-object mark)
     (loop until (end-of-line-p mark)
        do (forward-object mark)
@@ -229,6 +232,7 @@ being called until either `motor' succeeds or `fiddler' fails."
   (:documentation "Move MARK to the end of the previous line."))
 
 (defmethod backward-one-line-end (mark syntax)
+  (declare (ignore syntax))
   (when (backward-object mark)
     (loop until (end-of-line-p mark)
        do (backward-object mark)
@@ -272,6 +276,7 @@ Return T if successful, or NIL if the buffer limit was reached."))
 Return T if successful, or NIL if the buffer limit was reached."))
 
 (defmethod forward-one-line (mark syntax)
+  (declare (ignore syntax))
   (let ((column (column-number mark)))
     (end-of-line mark)
     (handler-case (cond ((forward-object mark)
@@ -286,6 +291,7 @@ Return T if successful, or NIL if the buffer limit was reached."))
 Return T if successful, or NIL if the buffer limit was reached."))
 
 (defmethod backward-one-line (mark syntax)
+  (declare (ignore syntax))
   (let ((column (column-number mark)))
     (beginning-of-line mark)
     (handler-case (cond ((backward-object mark)
@@ -468,6 +474,7 @@ Return T if successful, or NIL if the buffer limit was reached."))
    "Move MARK backward by one list.
 Return T if successful, or NIL if the buffer limit was reached.")
   (:method (mark syntax)
+    (declare (ignore mark syntax))
     (error 'no-such-operation)))
 
 (defgeneric forward-one-list (mark syntax)
@@ -475,6 +482,7 @@ Return T if successful, or NIL if the buffer limit was reached.")
    "Move MARK forward by one list.
 Return T if successful, or NIL if the buffer limit was reached.")
   (:method (mark syntax)
+    (declare (ignore mark syntax))
     (error 'no-such-operation)))
 
 (define-motion-fns list)
@@ -486,6 +494,7 @@ Return T if successful, or NIL if the buffer limit was reached.")
    "Move MARK backward by one sentence.
 Return T if successful, or NIL if the buffer limit was reached.")
   (:method (mark syntax)
+    (declare (ignore mark syntax))
     (error 'no-such-operation)))
 
 (defgeneric forward-one-sentence (mark syntax)
@@ -493,6 +502,7 @@ Return T if successful, or NIL if the buffer limit was reached.")
    "Move MARK forward by one sentence.
 Return T if successful, or NIL if the buffer limit was reached.")
   (:method (mark syntax)
+    (declare (ignore mark syntax))
     (error 'no-such-operation)))
 
 (define-motion-fns sentence)

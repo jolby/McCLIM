@@ -228,6 +228,7 @@ records."))
           (undo-accumulate buffer))))
 
 (defmethod (setf buffer-object) :before (new-object (buffer undo-mixin) offset)
+  (declare (ignore new-object))
   (unless (performing-undo buffer)
     (push (make-instance 'change-record
                          :buffer buffer
@@ -344,21 +345,25 @@ preventing the undoing to before the state of whatever
 is made to alter a buffer which has been set read only."))
 
 (defmethod insert-buffer-object ((buffer read-only-mixin) offset object)
+  (declare (ignore offset object))
   (if (read-only-p buffer)
       (error 'buffer-read-only :buffer buffer)
       (call-next-method)))
 
 (defmethod insert-buffer-sequence ((buffer read-only-mixin) offset sequence)
+  (declare (ignore offset sequence))
   (if (read-only-p buffer)
       (error 'buffer-read-only :buffer buffer)
       (call-next-method)))
 
 (defmethod delete-buffer-range ((buffer read-only-mixin) offset n)
+  (declare (ignore offset n))
   (if (read-only-p buffer)
       (error 'buffer-read-only :buffer buffer)
       (call-next-method)))
 
 (defmethod (setf buffer-object) (object (buffer read-only-mixin) offset)
+  (declare (ignore object offset))
   (if (read-only-p buffer)
       (error 'buffer-read-only :buffer buffer)
       (call-next-method)))
@@ -386,15 +391,18 @@ attempt is made to insert a #\Newline character into a
 single-line buffer."))
 
 (defmethod insert-buffer-object :before ((buffer single-line-mixin) offset (object (eql #\Newline)))
+  (declare (ignore offset))
   (when (single-line-p buffer)
     (error 'buffer-single-line :buffer buffer)))
 
 (defmethod insert-buffer-sequence :before ((buffer single-line-mixin) offset sequence)
+  (declare (ignore offset))
   (when (and (single-line-p buffer)
              (find #\Newline sequence))
     (error 'buffer-single-line :buffer buffer)))
 
 (defmethod (setf buffer-object) :before ((object (eql #\Newline)) (buffer single-line-mixin) offset)
+  (declare (ignore offset))
   (when (single-line-p buffer)
     (error 'buffer-single-line :buffer buffer)))
 
@@ -525,8 +533,10 @@ commands relevant for `view'.")
   (:documentation "Create cursors for `view' that are to be
 displayed on `output-stream'.")
   (:method nconc (output-stream (view drei-view))
+    (declare (ignore output-stream))
     '())
   (:method :around (output-stream (view drei-view))
+    (declare (ignore output-stream))
     (unless (no-cursors view)
       (call-next-method)))
   (:method-combination nconc))
@@ -649,9 +659,11 @@ are automatically set if applicable."))
     (update-line-data view)))
 
 (defmethod (setf top) :after (new-value (view drei-buffer-view))
+  (declare (ignore new-value))
   (invalidate-all-strokes view))
 
 (defmethod (setf bot) :after (new-value (view drei-buffer-view))
+  (declare (ignore new-value))
   (invalidate-all-strokes view))
 
 (defmethod (setf buffer) :after (buffer (view drei-buffer-view))
@@ -925,6 +937,7 @@ buffer."))
     (setf view-syntax (make-syntax-for-view view (class-of view-syntax)))))
 
 (defmethod (setf syntax) :before (syntax (view drei-syntax-view))
+  (declare (ignore syntax))
   (remove-observer (syntax view) view))
 
 (defmethod (setf syntax) :after (syntax (view drei-syntax-view))
@@ -1109,6 +1122,7 @@ buffer offsets delimiting regions."
                                              :modified t :to-line-end t)))))
 
 (defmethod display-drei-view-contents :around (stream (view textual-drei-syntax-view))
+  (declare (ignore stream))
   (let ((invalid-regions (invalidate-strokes view (syntax view))))
     (invalidate-as-appropriate view invalid-regions)
     (call-next-method)

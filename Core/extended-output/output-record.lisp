@@ -194,7 +194,7 @@ the associated sheet can be determined."
 
 (defmethod recompute-extent-for-changed-child :around
     ((record stream-output-history-mixin) child ox1 oy1 ox2 oy2)
-  (declare (ignore ox1 oy1 ox2 oy2))
+  (declare (ignore child ox1 oy1 ox2 oy2))
   (let ((bbox-1 (copy-bounding-rectangle record)))
     (call-next-method)
     (when-let ((stream (output-history-stream record)))
@@ -203,6 +203,7 @@ the associated sheet can be determined."
 
 (defmethod recompute-extent-for-new-child :around
     ((record stream-output-history-mixin) child)
+  (declare (ignore child))
   (let ((bbox-1 (copy-bounding-rectangle record)))
     (call-next-method)
     (when-let ((stream (output-history-stream record)))
@@ -1744,6 +1745,7 @@ the associated sheet can be determined."
 (defmethod add-string-output-to-text-record
     ((self standard-text-displayed-output-record)
      string start end text-style width height baseline)
+  (declare (ignore width height baseline))
   (orf end (length string))
   (let* ((chunks (text-output-record-chunks self))
          (stream (text-output-record-stream self))
@@ -1816,10 +1818,12 @@ the associated sheet can be determined."
 
 (defmethod recompute-extent-for-new-child :after
     ((self clipping-output-record) child)
+  (declare (ignore child))
   (fixup-clip-rectangle-edges* self))
 
 (defmethod recompute-extent-for-changed-child :after
     ((self clipping-output-record) child ox1 oy1 ox2 oy2)
+  (declare (ignore child ox1 oy1 ox2 oy2))
   (fixup-clip-rectangle-edges* self))
 
 (defmethod tree-recompute-extent :after
@@ -2070,6 +2074,7 @@ the associated sheet can be determined."
 ;;; child.
 (defmethod add-output-record :before
     (child (record standard-updating-output-record))
+  (declare (ignore child))
   (assert (null (sub-record record))))
 
 ;;; Prevent deleted output records from coming back from the dead.

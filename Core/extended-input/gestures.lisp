@@ -334,6 +334,7 @@
   (:method ((gesture character) (spec character))
     (char-equal gesture spec))
   (:method (gesture spec)
+    (declare (ignore gesture spec))
     nil))
 
 (defun gesture-match (gesture list)

@@ -96,6 +96,7 @@ buffer `buffer' and the filepath `filepath'."
                    "." (pathname-type pathname))))
 
 (defmethod frame-find-file (application-frame filepath)
+  (declare (ignore application-frame))
   (cond ((null filepath)
          (display-message "No file name given.")
          (beep))
@@ -144,6 +145,7 @@ name an existing file."
          'esa-io-table '((#\x :control) (#\f :control)))
 
 (defmethod frame-find-file-read-only (application-frame filepath)
+  (declare (ignore application-frame))
   (cond ((null filepath)
          (display-message "No file name given.")
          (beep))
@@ -192,6 +194,7 @@ buffer signal an error."
 (set-key 'com-read-only 'esa-io-table '((#\x :control) (#\q :control)))
 
 (defmethod frame-set-visited-file-name (application-frame filepath buffer)
+  (declare (ignore application-frame))
   (setf (filepath buffer) filepath
         (name buffer) (filepath-filename filepath)
         (needs-saving buffer) t))
@@ -210,6 +213,7 @@ that filename."
 
 (defmethod check-buffer-writability (application-frame (filepath pathname)
                                      (buffer esa-buffer-mixin))
+  (declare (ignore application-frame))
   ;; Cannot write to a directory.
   (when (directory-pathname-p filepath)
     (filepath-is-directory buffer filepath)))

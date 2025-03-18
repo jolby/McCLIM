@@ -110,6 +110,7 @@ again with whatever the \"current\" editor instance is. The
 default method on this generic function just returns the empty
 list.")
   (:method append (editor command-table)
+    (declare (ignore editor command-table))
     '()))
 
 (defmethod command-table-inherit-from ((table syntax-command-table))
@@ -186,11 +187,15 @@ every line in the region"))
 (defgeneric comment-region (syntax mark1 mark2)
   (:documentation "turn the region between the two marks into a comment
 in the specific syntax.")
-  (:method (syntax mark1 mark2) nil))
+  (:method (syntax mark1 mark2)
+    (declare (ignore syntax mark1 mark2))
+    nil))
 
 (defgeneric uncomment-region (syntax mark1 mark2)
   (:documentation "remove comment around region")
-  (:method (syntax mark1 mark2) nil))
+  (:method (syntax mark1 mark2)
+    (declare (ignore syntax mark1 mark2))
+    nil))
 
 ;;; Name for info-pane
 
@@ -639,6 +644,7 @@ position in the lexemes of LEXER"
 (defgeneric parse-tree-better (tree1 tree2))
 
 (defmethod parse-tree-better (tree1 tree2)
+  (declare (ignore tree1 tree2))
   nil)
 
 (defclass parser-state ()
@@ -832,6 +838,7 @@ internal state of the parser.  Do not alter it!"
   (:documentation "Return T if `obj' is a word constituent
   character in `syntax'.")
   (:method ((syntax syntax) obj)
+    (declare (ignore obj))
     nil)
   (:method ((syntax syntax) (obj character))
     (alphanumericp obj)))
@@ -840,6 +847,7 @@ internal state of the parser.  Do not alter it!"
   (:documentation "Return T if `obj' is a whitespace character in
   `syntax'.")
   (:method ((syntax syntax) obj)
+    (declare (ignore obj))
     nil)
   (:method ((syntax syntax) (obj character))
     (when (member obj '(#\Space #\Tab #\Newline #\Page #\Return))

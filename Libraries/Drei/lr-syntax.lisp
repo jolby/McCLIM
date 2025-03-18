@@ -437,6 +437,7 @@ arguments are supported:
      (fmakunbound ',name)
      (defgeneric ,name (view parser-symbol)
        (:method (view (parser-symbol parser-symbol))
+         (declare (ignore view))
          nil))
      ,@(flet ((make-rule-exp (type args)
                              (let ((actual-type (first (listed type))))

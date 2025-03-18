@@ -115,6 +115,7 @@ outside the input editor."))
 
 (define-presentation-method present ((object noise-string) (type noise-string)
                                      stream (view textual-view) &key &allow-other-keys)
+  (declare (ignore type))
   (with-text-style (stream (text-style object))
     (princ (noisy-string object) stream)))
 
@@ -133,11 +134,12 @@ be used outside the input-editor."))
 (define-presentation-method present (object (type accept-result) stream
                                             (view textual-view) &rest args
                                             &key)
+  (declare (ignore type))
   (apply #'present (object object) (result-type object) :stream stream :view view args))
 
 (defmethod prompt-for-accept :around ((stream drei-input-editing-mixin) type view
                                       &rest args &key &allow-other-keys)
-  (declare (ignore args))
+  (declare (ignore type view args))
   ;; XXX: In Drei, the "input position" (a lovably underspecified
   ;; concept in the CLIM spec) is just after any input prompt. We do
   ;; not set the input position (or print the prompt) if we are
@@ -165,6 +167,7 @@ be used outside the input-editor."))
   (setf (input-position stream) (stream-scan-pointer stream)))
 
 (defmethod stream-accept :after ((stream drei-input-editing-mixin) type &key &allow-other-keys)
+  (declare (ignore type))
   ;; If we end up asking for more input using the stream, we do not
   ;; want to permit the user to undo input for this context.
   (clear-undo-history (buffer (view (drei-instance stream)))))
@@ -395,7 +398,7 @@ for `type', or `object' if it isn't."
      &rest args &key
      (buffer-start (input-position stream)) rescan
      query-identifier (for-context-type type))
-  (declare (ignore query-identifier rescan for-context-type buffer-start))
+  (declare (ignore view buffer-start rescan query-identifier for-context-type))
   ;; Build up an array, `insertion', and use `replace-input' to insert
   ;; it.
   (let ((insertion (make-array 10 :adjustable t :fill-pointer 0)))

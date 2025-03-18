@@ -106,7 +106,9 @@
 
 ;;; McCLIM extension.
 (defgeneric format-output-record (record stream)
-  (:method ((record formatted-output-record) stream) record)
+  (:method ((record formatted-output-record) stream)
+    (declare (ignore stream))
+    record)
   (:documentation "Arranges RECORD children in a class-specific way."))
 
 (defgeneric replay-output-record (record stream &optional region x-offset y-offset))

@@ -72,7 +72,8 @@
     nil))
 
 (defgeneric note-input-editor-command-executed (editor type)
-  (:method (editor type)))
+  (:method (editor type)
+    (declare (ignore editor type))))
 
 (defmacro define-input-editor-command (name-and-options gestures)
   (destructuring-bind (name &key (rescan t) type) (ensure-list name-and-options)
@@ -85,6 +86,7 @@
                              (list sheet buffer event))
                      numeric-argument))
            (:method :after (sheet buffer event numeric-argument)
+             (declare (ignore buffer event numeric-argument))
              (if (eq (last-command sheet) :abort)
                  (setf (last-command sheet) nil)
                  (setf (last-command sheet) ,type))

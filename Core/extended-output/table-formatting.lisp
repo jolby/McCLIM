@@ -502,6 +502,7 @@
 
 (defmethod adjust-table-cells ((table-record standard-table-output-record)
                                stream)
+  (declare (ignore stream))
   (with-slots (x-spacing y-spacing equalize-column-widths) table-record
     ;; Note: for the purpose of layout it is pretty much irrelevant if
     ;;       this is a table by rows or a table by columns

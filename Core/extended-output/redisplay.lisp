@@ -307,6 +307,7 @@ in an equalp hash table")
 (defmethod invoke-updating-output :around
     ((stream updating-output-stream-mixin) continuation record-type
      unique-id id-test cache-value cache-test &key &allow-other-keys)
+    (declare (ignore continuation record-type unique-id id-test cache-value cache-test))
   (multiple-value-prog1
       (with-stream-history-locked (stream :updating)
         (call-next-method))

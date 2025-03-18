@@ -864,6 +864,7 @@ strokes. `Offset' is the offset of the next stroke to be pumped."
 
 (defmethod stroke-pump :around ((view drei-buffer-view) (stroke displayed-stroke)
                                 pump-state)
+  (declare (ignore pump-state))
   (if (stroke-modified stroke)
       (call-next-method)
       (stroke-pump view stroke (make-skipalong-pump-state (stroke-start-offset stroke)))))
@@ -1122,6 +1123,7 @@ on `region' and call the default method, which will in turn call
     (display-drei pane)))
 
 (defmethod handle-repaint ((drei-pane drei-pane) region)
+  (declare (ignore region))
   (let ((frame (pane-frame drei-pane))
         (view (view drei-pane)))
     (with-accessors ((buffer buffer)) view
@@ -1168,6 +1170,7 @@ needed."
         t))))
 
 (defmethod page-down (pane (view drei-buffer-view))
+  (declare (ignore pane))
   (with-accessors ((top top) (bot bot)) view
     (when (mark> (size (buffer bot)) bot)
       (setf (offset top) (offset bot))
@@ -1176,6 +1179,7 @@ needed."
       (invalidate-all-strokes view :modified t))))
 
 (defmethod page-up (pane (view drei-buffer-view))
+  (declare (ignore pane))
   (with-accessors ((top top) (bot bot)) view
     (when (> (offset top) 0)
       (setf (offset (point view)) (offset top))
@@ -1189,6 +1193,7 @@ needed."
   (:documentation "Fully redisplay `pane' showing `view', finally
 setting the `full-redisplay-p' flag to false.")
   (:method :after (pane (view drei-view))
+    (declare (ignore pane))
     (setf (full-redisplay-p view) nil)))
 
 (defmethod fully-redisplay-pane ((drei-pane drei-pane)

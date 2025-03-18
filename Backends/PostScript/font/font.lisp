@@ -261,6 +261,7 @@
     ((medium postscript-font-medium)
      continuation
      (text-style clim-internals::device-font-text-style))
+  (declare (ignore continuation))
   (unless (member text-style (device-fonts medium))
     (push text-style (device-fonts medium)))
   (call-next-method))

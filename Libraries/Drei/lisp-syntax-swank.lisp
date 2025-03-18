@@ -100,7 +100,7 @@ anything itself (for example if it is not a Lisp syntax)."
   (swank::completions string (package-name default-package)))
 
 (defmethod fuzzy-completions ((image swank-local-image) symbol-name default-package &optional limit)
-  (declare (ignore image))
+  (declare (ignore image symbol-name))
   (let ((fuzzy-completions-symbol
          (find-symbol (symbol-name '#:fuzzy-completions) :swank)))
     (when fuzzy-completions-symbol

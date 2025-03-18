@@ -354,6 +354,7 @@ applicable. The default method on this function is a no-op, so it
 is never an error to not define a method on this generic function
 for an observer.")
   (:method (observer (observable observable-mixin) data)
+    (declare (ignore observer data))
     ;; Never a no-applicable-method error.
     nil))
 
@@ -485,7 +486,8 @@ name `mode-name' is unapplicable, an error of type
 mode from being enabled. ")
   (:method-combination or)
   (:method or ((modual t) mode-name)
-     nil))
+    (declare (ignore mode-name))
+    nil))
 
 (defgeneric mode-applicable-p (modual mode-name)
   (:documentation "Return true if the mode of the name

@@ -39,7 +39,8 @@
              `(defmethod medium-copy-area ((from-drawable ,from-class)
                                            from-x from-y width height
                                            (to-drawable ,to-class)
-                                           to-x to-y))))
+                                           to-x to-y)
+                (declare (ignore from-x from-y width height to-x to-y)))))
   (frob null-medium null-medium)
   (frob null-medium null-pixmap)
   (frob null-pixmap null-medium)
@@ -62,6 +63,7 @@
 ;; twice, and we need to undo one of those. The
 ;; transform-coordinates-mixin stuff needs to be eliminated.
 (defmethod medium-draw-lines* ((medium null-medium) coord-seq)
+  (declare (ignore coord-seq))
   (let ((tr (invert-transformation (medium-transformation medium))))
     (declare (ignore tr))
     nil))
