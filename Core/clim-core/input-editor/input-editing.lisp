@@ -78,7 +78,8 @@
                                   ,@args))))
 
 (defun input-editing-rescan-loop (editing-stream continuation)
-  (let ((sp (stream-scan-pointer editing-stream)))
+  (let ((sp (stream-scan-pointer editing-stream))
+        (activated-p nil))
     (redraw-input-buffer editing-stream)
     (loop (block rescan
             (handler-bind
@@ -91,15 +92,19 @@
                    (lambda (c)
                      (signal c)
                      (return-from input-editing-rescan-loop)))
-                 #+ (or)
                  (accelerator-gesture
                    (lambda (c)
+                     ;; We do not return, so the signal is declined.
                      (let ((gesture (accelerator-gesture-event c)))
                        (when (activation-gesture-p gesture)
-                         (return-from input-editing-rescan-loop
-                           (subseq (stream-input-buffer editing-stream) sp)))))))
-              (return-from input-editing-rescan-loop
-                (funcall continuation editing-stream)))))))
+                         (setf activated-p t))))))
+              (loop
+                (let ((results (multiple-value-list
+                                (funcall continuation editing-stream))))
+                  (if activated-p
+                      (return-from input-editing-rescan-loop
+                        (apply #'values results))
+                      (stream-input-wait editing-stream)))))))))
 
 (defmethod invoke-with-input-editing
     (stream continuation input-sensitizer initial-contents class)
