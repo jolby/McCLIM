@@ -169,6 +169,7 @@
 (defmacro with-menu ((menu &optional associated-window
                            &key (deexpose t) label scroll-bars)
                      &body body)
+  #+sbcl (declare (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
   (check-type menu symbol)
   (with-gensyms (with-menu-cont)
     `(flet ((,with-menu-cont (,menu)

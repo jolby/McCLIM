@@ -330,7 +330,8 @@
 (defmacro dragging-output ((&optional (stream '*standard-output*) &rest args
                             &key (repaint t) finish-on-release multiple-window)
                            &body body)
-  (declare (ignore repaint finish-on-release multiple-window))
+  (declare (ignore repaint finish-on-release multiple-window)
+           #+sbcl (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
   (with-stream-designator (stream '*standard-output*)
     (with-gensyms (record)
       `(let ((,record (with-new-output-record (,stream) ,@body)))

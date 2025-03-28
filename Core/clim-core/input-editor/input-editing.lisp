@@ -57,7 +57,8 @@ there. Nothing will be displayed until `body' finishes. `Stream'
 is not evaluated and must be a symbol. If T (the default),
 `*standard-input*' will be used. `Stream' will be bound to an
 `extended-output-stream' while `body' is being evaluated."
-  (declare (ignore erase))
+  (declare (ignore erase)
+           #+sbcl (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
   (check-type stream symbol)
   (let ((stream (if (eq stream t) '*standard-output* stream)))
     `(invoke-with-input-editor-typeout
@@ -168,6 +169,7 @@ is a string, the string will be inserted into the input buffer
 using `replace-input'. If it is a list, the printed
 representation of the object will be inserted into the input
 buffer using `presentation-replace-input'."
+  #+sbcl (declare (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
   (with-stream-designator (stream '*standard-input*)
     (with-keywords-removed (args (:input-sensitizer :initial-contents :class))
       `(invoke-with-input-editing ,stream

@@ -137,7 +137,8 @@
                               ,@keyword-arguments
                          &allow-other-keys)
                         &body body)
-         (declare (ignore ,@keyword-arguments))
+         (declare (ignore ,@keyword-arguments)
+           #+sbcl (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
          ;; If RECORD-TYPE is the default, make sure that all keyword
          ;; arguments with constant keys correspond to known initargs.
          (%maybe-check-constant-keyword-arguments
