@@ -261,13 +261,11 @@ stream. Output will be done to its typeout."
                         (unless candidate-match
                           (setq object obj))
                         (setf candidate-match
-                              (cond (candidate-match
-                                     (left-prefix candidate-match
-                                                  str
-                                                  :end (1+ partial-match-end)))
-                                    (partial-match-end
-                                     (subseq str 0 (1+ partial-match-end)))
-                                    (t str))
+                              (if candidate-match
+                                  (left-prefix candidate-match
+                                               str
+                                               :end (1+ partial-match-end))
+                                  (subseq str 0 (1+ partial-match-end)))
                               actual-match str))
                        ((null mismatch-initial)
                         (incf matches)
