@@ -418,6 +418,7 @@ be the argument indices from the operator to `token' (see
 
 (define-argument-type class-name ()
   (:completion (syntax string all-completions)
+               (declare (ignore syntax))
                (let ((all-lower (every #'lower-case-p string)))
                  (loop for completion in all-completions
                     when (find-class (ignore-errors (read-from-string completion))
@@ -445,7 +446,7 @@ be the argument indices from the operator to `token' (see
 
 (define-argument-type package-designator ()
   (:completion (syntax string all-completions)
-               (declare (ignore all-completions))
+               (declare (ignore syntax all-completions))
                (let ((keyworded (and (plusp (length string))
                                      (char= (aref string 0) #\:)))
                      (all-upper (every #'upper-case-p string)))
@@ -526,6 +527,7 @@ modification will be generated, respectively."
                      '((t (call-next-method))))))
     `(progn
        (defmethod possible-completions ((syntax lisp-syntax) (operator (eql ',operator)) string package operands indices)
+         (declare (ignorable operands))
          ,(if no-typed-completion
               '(call-next-method)
               `(let* ((*package* package)

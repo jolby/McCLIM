@@ -313,7 +313,7 @@
           (values array origin-x origin-y advance-x advance-y
                   xmin ymin xmax ymax x1 y1 x2 y2))))))
 
-(declaim (inline char-glyph-code glyph-code-char))
+(declaim (inline char-glyph-code))
 (defun char-glyph-code (char next)
   (declare (optimize (speed 3) (safety 0)))
   ;; Instead of an error we present [] character.
@@ -327,6 +327,7 @@
            (char-code char))
       (char-code char)))
 
+(declaim (inline glyph-code-char))
 (defun glyph-code-char (code)
   (values (code-char (ldb (byte #.(ceiling (log char-code-limit 2)) 0) code))
           (code-char (ldb (byte #.(ceiling (log char-code-limit 2))
@@ -792,12 +793,12 @@ a font implementing the protocol defined below."))
           for y0 = y then (+ y0 (glyph-info-advance-dy info))
           for code across glyph-codes
           for info = (font-glyph-info font code direction)
-          for char = (glyph-code-char code)
-          for glyf = (zpb-ttf:find-glyph char loader)
+          ;; for char = (glyph-code-char code)
+          ;; for glyf = (zpb-ttf:find-glyph char loader)
           ;; The glyph origin may be different than (0 0). Moreover glyphs are
           ;; specified in graphics coordinate system.
-          for x1 = (- x0 (glyph-info-origin-x info))
-          for y1 = y0;(- y0 (glyph-info-origin-y info))
+          ;; for x1 = (- x0 (glyph-info-origin-x info))
+          ;; for y1 = y0;(- y0 (glyph-info-origin-y info))
           for region = (compute-polygon medium loader code)
           for updown = (compose-transformations
                         (make-translation-transformation x0 y0)

@@ -350,11 +350,13 @@ as :PRESENTATION-TYPE to pane creation forms that specify no type themselves."
 
 (define-presentation-method present
     (object (type tab-page) stream (view tab-bar-view) &key)
+  (declare (ignore type))
   (let ((enabledp (sheet-enabled-p (tab-page-pane object))))
     (draw-tab-header stream object (if enabledp :selected :inactive))))
 
 (define-presentation-method highlight-presentation
     ((type tab-page) record stream (state (eql :highlight)))
+  (declare (ignore type))
   (let* ((page (presentation-object record)))
     ;; This is slightly tricky: to position the stream cursor
     ;; correctly before drawing the highlighted header, we obtain the
@@ -368,6 +370,7 @@ as :PRESENTATION-TYPE to pane creation forms that specify no type themselves."
 
 (define-presentation-method highlight-presentation
     ((type tab-page) record stream (state (eql :unhighlight)))
+  (declare (ignore type))
   (dispatch-repaint stream (bounding-rectangle record)))
 
 (defclass tab-layout-pane (tab-layout)

@@ -32,12 +32,6 @@
 (defun keyword-arg-name-from-symbol (item)
   (format nil "~(:~a~)" item))
 
-;;; The command object is specified to be a list where the first argument is
-;;; the command name (a symbol). However we allow symbols to be put in menus
-;;; and drei inserts sometimes a literal function instead of a symbol.
-(deftype command-designator ()
-  `(or (cons function-designator) function-designator))
-
 ;;; Move this early so it can be used in presentations.lisp, which comes before
 ;;; commands.lisp.
 (defmacro do-command-table-inheritance ((command-table-var command-table)

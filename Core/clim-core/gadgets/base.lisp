@@ -112,7 +112,6 @@
       (apply callback pane more-arguments))))
 
 ;;; Internal protocols
-(defgeneric gadget-armed-p (gadget))
 (defgeneric arm-gadget (gadget))
 (defgeneric disarm-gadget (gadget))
 
