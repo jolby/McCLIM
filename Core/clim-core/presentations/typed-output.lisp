@@ -70,6 +70,7 @@
                   (sensitive t)
                   (allow-sensitive-inferiors sensitive)
                   (record-type 'standard-presentation))
+  #+sbcl (declare (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
   (with-stream-designator (stream *standard-output*)
     (let* ((real-type (expand-presentation-type-abbreviation type))
            (context-type (if (eq for-context-type type)
@@ -163,6 +164,7 @@
                             (for-context-type type)
                             (string nil stringp)
                             (index 0 indexp))
+  #+sbcl (declare (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
   (let* ((real-type (expand-presentation-type-abbreviation type))
          (context-type (if (eq for-context-type type)
                            real-type

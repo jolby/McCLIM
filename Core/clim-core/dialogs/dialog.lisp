@@ -141,7 +141,8 @@
                                                 height width)
                                                   (&rest further-streams)
                                      &rest body)
-  (declare (ignorable label foreground background height width))
+  (declare (ignorable label foreground background height width)
+           #+sbcl (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
   `(let* ((,stream (open-window-stream :input-buffer
                                        (climi::frame-event-queue
                                         *application-frame*)
@@ -168,7 +169,8 @@
                       modify-initial-query resynchronize-every-pass resize-frame
                       align-prompts scroll-bars select-first-query
                       x-position y-position width height command-table frame-class
-                      text-style))
+                      text-style)
+           #+sbcl (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
   (with-stream-designator (stream '*standard-input*)
     (with-gensyms (accepting-values-continuation)
       (with-keywords-removed (args (:foreground :background :text-style))
@@ -726,7 +728,8 @@ is called. Used to determine if any editing has been done by user")))
                   prompt
      &body body)
   (declare (ignorable documentation query-identifier cache-value cache-test
-                      resynchronize))
+                      resynchronize)
+           #+sbcl (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
   (with-stream-designator (stream '*standard-input*)
     (with-gensyms (command-button-continuation prompt-function)
       (with-keywords-removed (key-args (:view))
