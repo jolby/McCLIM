@@ -89,7 +89,7 @@
 (defun present* (object &optional (stream *standard-output*) &rest args
                  &key (type (clim:presentation-type-of object))
                  &allow-other-keys)
-  (declare (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
+  #+sbcl (declare (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
   (with-keywords-removed (args (:type))
     (apply #'present object type :stream stream args)))
 
