@@ -1455,26 +1455,27 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
 
 ;;; Bezier utilities
 
+(defun solve-quadratic (a2 a1 a0 &key complex-roots multiple-roots)
+  (when (zerop a2)
+    (return-from solve-quadratic (- (/ a0 a1))))
+  (unless (= a2 1)
+    (setf a1 (/ a1 a2)
+          a0 (/ a0 a2)))
+  (let* ((-a1/2 (- (/ a1 2.0)))
+         (r (- (* -a1/2 -a1/2) a0)))
+    (cond ((zerop r)
+           (if multiple-roots
+               (values -a1/2 -a1/2)
+               -a1/2))
+          ((minusp r)
+           (if complex-roots
+               (values (+ -a1/2 (sqrt r)) (- -a1/2 (sqrt r)))
+               (values)))
+          (t
+           (values (+ -a1/2 (sqrt r)) (- -a1/2 (sqrt r)))))))
+
 (defun cubic-bezier-dimension-min-max (w0 w1 w2 w3)
-  (flet ((solve-quadratic (a2 a1 a0 &key complex-roots multiple-roots)
-           (when (zerop a2)
-             (return-from solve-quadratic (- (/ a0 a1))))
-           (unless (= a2 1)
-             (setf a1 (/ a1 a2)
-                   a0 (/ a0 a2)))
-           (let* ((-a1/2 (- (/ a1 2.0)))
-                  (r (- (* -a1/2 -a1/2) a0)))
-             (cond ((zerop r)
-                    (if multiple-roots
-                        (values -a1/2 -a1/2)
-                        -a1/2))
-                   ((minusp r)
-                    (if complex-roots
-                        (values (+ -a1/2 (sqrt r)) (- -a1/2 (sqrt r)))
-                        (values)))
-                   (t
-                    (values (+ -a1/2 (sqrt r)) (- -a1/2 (sqrt r)))))))
-         (evaluate-bezier (w0 w1 w2 w3 a)
+  (flet ((evaluate-bezier (w0 w1 w2 w3 a)
            (let ((1-a (- 1.0 a)))
              (+ (* 1-a 1-a 1-a w0)
                 (* 3.0 1-a 1-a a w1)

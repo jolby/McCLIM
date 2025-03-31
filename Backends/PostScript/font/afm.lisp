@@ -122,7 +122,6 @@
 				(take-keyword *char-metrics-keywords*))
 	  while keyword
 	  do (ecase keyword
-	       ((nil) (skip-until-delimiter))
 	       (:end-char-metrics
 		(return-from read-char-metrics metrics))
 	       (:c (setq code (take-number)))

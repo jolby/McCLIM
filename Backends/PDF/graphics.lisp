@@ -222,7 +222,7 @@ is T."
          (size (clim-postscript-font:font-name-size font-name))
          (metrics-key (clim-postscript-font:font-name-metrics-key font-name)))
     (clim-postscript-font:text-size-in-font metrics-key size
-                                            string start (or end (length string)))))
+                                            string start end)))
 
 (defun medium-font (medium)
   (text-style-mapping (port medium) (medium-merged-text-style medium)))

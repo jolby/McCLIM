@@ -391,7 +391,7 @@ for `type', or `object' if it isn't."
              args))))
 
 ;;; The purpose of this method is to ensure that things such as lists
-;;; should are not completely inserted as literal objects if they have
+;;; are not completely inserted as literal objects if they have
 ;;; unreadable elements.
 (defmethod presentation-replace-input
     ((stream drei-input-editing-mixin) object (type (eql 'expression)) view
@@ -431,8 +431,9 @@ for `type', or `object' if it isn't."
                        (array (insert-object #\#)
                               (insert-list-in-stream object))
                        (function (let ((name (nth-value 2 (function-lambda-expression object))))
-                                   (insert-objects (or (format nil "#'~A" name)
-                                                       (vector object)))))
+                                   (if name
+                                       (insert-objects (format nil "#'~A" name))
+                                       (insert-objects (vector object)))))
                        ;; Okay, we give up, just insert it.
                        (t (insert-object object)))))))
       (present-object object))
