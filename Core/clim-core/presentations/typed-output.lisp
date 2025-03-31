@@ -84,6 +84,15 @@
                       :sensitive sensitive
                       :record-type record-type))))
 
+;;; This function is a syntactic sugar that has a lambda list compatible with
+;;; PRIN* function family and the display function. -- jd 2025-03-31
+(defun present* (object &optional (stream *standard-output*) &rest args
+                 &key (type (clim:presentation-type-of object))
+                 &allow-other-keys)
+  (declare (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
+  (with-keywords-removed (args (:type))
+    (apply #'present object type :stream stream args)))
+
 (defun format-items (items &rest args
                      &key (stream *standard-output*)
                        printer presentation-type
