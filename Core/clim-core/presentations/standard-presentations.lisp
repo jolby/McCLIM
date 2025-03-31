@@ -761,7 +761,9 @@
             (princ separator stream)
             (terpri stream))))))
 
-(define-presentation-method accept ((type subset-completion) stream (view textual-view) &key)
+(define-presentation-method accept ((type subset-completion) stream (view textual-view)
+                                    &key default default-type)
+  (declare (ignore default default-type))
   (let ((element-type `(completion ,sequence :test ,test :value-key ,value-key)))
     (loop
       with separators = (list separator)

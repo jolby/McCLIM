@@ -266,7 +266,9 @@
 (defvar *eof-value* nil)
 (defvar *recursivep* nil)
 
-(define-presentation-method accept ((type expression) stream (view textual-view) &key)
+(define-presentation-method accept ((type expression) stream (view textual-view)
+                                    &key default default-type)
+  (declare (ignore default default-type))
   (let* ((object nil)
          (ptype nil))
     ;; We don't want activation gestures like :return causing an eof
@@ -305,7 +307,8 @@
 (define-presentation-method accept ((type expression)
                                     (stream input-editing-stream)
                                     (view textual-view)
-                                    &key)
+                                    &key default default-type)
+  (declare (ignore default default-type))
   ;; This method is specialized to input-editing-streams and has thus
   ;; been made slightly more tolerant of input errors. It is slightly
   ;; hacky, but seems to work fine.
