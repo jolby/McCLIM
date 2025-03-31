@@ -348,8 +348,10 @@ along with any default values) that can be used in a
                             (not (characterp (object-after scan))))
                         (make-instance 'incomplete-lexeme)
                         (case (object-after scan)
-                          ((#\Backspace #\Tab #\Newline #\Linefeed
-                                        #\Page #\Return #\Space #\))
+                          ((#\Backspace #\Tab #\Newline
+                            #+#.(cl:if (cl:not (cl:char= #\Linefeed #\Newline)) '(and) '(or))
+                            #\Linefeed
+                            #\Page #\Return #\Space #\))
                            (fo)
                            (make-instance 'error-lexeme))
                           (#\\ (fo)

@@ -28,6 +28,9 @@
     (integer      x)
     (single-float (values (floor (+ x .5f0))))
     (double-float (values (floor (+ x .5d0))))
+    #+#.(cl:if (cl:or (cl:not (cl:subtypep 'cl:long-float 'cl:double-float))
+                      (cl:not (cl:subtypep 'cl:double-float 'cl:long-float)))
+               '(and) '(or))
     (long-float   (values (floor (+ x .5l0))))
     (ratio        (values (floor (+ x 1/2))))))
 
