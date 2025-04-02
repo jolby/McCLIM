@@ -159,10 +159,10 @@
                  (:file "parsing-conditions")
                  (:file "input-editing")
                  (:file "completion")
-                 (:file "editor")
                  (:file "edward")
                  (:file "gadgets")
-                 (:file "editing-stream")))
+                 (:file "editing-stream")
+                 (:file "editor")))
    (:file "standard-presentations"
     :pathname "presentations/standard-presentations"
     :depends-on ("input-editor" "presentations"))
