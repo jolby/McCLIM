@@ -86,6 +86,10 @@
                 ((rescan-condition
                    (lambda (c)
                      (declare (ignore c))
+                     ;; FIXME it is possible that we edit items before the scan
+                     ;; pointer (or backspace so that fill pointer is before
+                     ;; this scan pointer). Handle that gracefully and escape
+                     ;; the outer context then.
                      (reset-scan-pointer editing-stream sp)
                      (return-from rescan nil)))
                  (abort-gesture

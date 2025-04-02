@@ -30,6 +30,11 @@
 ;;; the space is both a partial completer and a delimiter. What happens when we
 ;;; press space after "Zig"? CLIM2 says that partial completer takes a priority.
 
+;;; TODO Printing completions in a menu depends on a dynamically bound variable.
+;;; The right thing to do is to bind the right clock as possibilities gesture.
+;;; For now we just supplement NIL so that there are no runtime errors.
+(defvar *completion-possibilities-continuation* nil)
+
 ;;; TODO POSSIBILITY-PRINTER and ALLOW-ANY-INPUT.
 (defun complete-input (stream function &key partial-completers
                                             allow-any-input

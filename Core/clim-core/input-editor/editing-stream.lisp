@@ -265,6 +265,9 @@
 (defun noise-gesture-p (gesture)
   (typep gesture 'noise-string))
 
+;;; FIXME if we rescan, after reaching the last edited element (IP?) noise
+;;; strings should be removed and allow for the code to add them back. Should we
+;;; turn off the rescanning-p flag?
 (defmethod input-editor-format ((stream standard-input-editing-stream)
                                 format-string &rest format-args)
   (unless (stream-rescanning-p stream)
