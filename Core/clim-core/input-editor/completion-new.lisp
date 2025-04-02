@@ -113,8 +113,9 @@
                        (accept-try-input (action condition activator)
                          (multiple-value-bind (string successp object)
                              (update-input-string action)
-                           (when successp
-                             (finish-input-string condition activator object successp string))))
+                           (if successp
+                               (finish-input-string condition activator object successp string)
+                               (simple-parse-error "Completion failed"))))
                        (accept-input-string (action condition activator)
                          (if allow-any-input
                              (accept-any-input action condition activator)

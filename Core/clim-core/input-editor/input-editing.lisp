@@ -92,6 +92,18 @@
                    (lambda (c)
                      (signal c)
                      (return-from input-editing-rescan-loop)))
+                 (parse-error
+                   (lambda (c)
+                     ;; FIXME color theme integration?
+                     ;; FIXME eat activator gestures from the inner stream?
+                     (with-input-editor-typeout (editing-stream :erase t)
+                       (with-drawing-options (editing-stream :ink +light-pink+
+                                                             :text-size :smaller)
+                         (format editing-stream "~a.~%Issue :ABORT gesture to resign." c)))
+                     (setf activated-p nil)
+                     (reset-scan-pointer editing-stream sp)
+                     (redraw-input-buffer editing-stream)
+                     (return-from rescan)))
                  (accelerator-gesture
                    (lambda (c)
                      ;; We do not return, so the signal is declined.
