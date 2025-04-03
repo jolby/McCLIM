@@ -158,7 +158,7 @@
     :components ((:file "reading-and-writing-tokens")
                  (:file "parsing-conditions")
                  (:file "input-editing")
-                 (:file "completion")
+                 (:file "complete-input")
                  (:file "edward")
                  (:file "gadgets")
                  (:file "editing-stream")
