@@ -116,70 +116,66 @@
             :additional-activation-gestures may be passed to accept."))
   (unless (or activationsp additional-activations-p *activation-gestures*)
     (setq activation-gestures *standard-activation-gestures*))
-  (let ((sensitizer-object nil)
-        (sensitizer-type 'null))
-    (with-input-editing
-        (stream
-         :input-sensitizer #'(lambda (stream cont)
-                               (with-output-as-presentation
-                                   (stream sensitizer-object sensitizer-type)
-                                 (funcall cont))))
-      (when (and insert-default
-                 (not (stream-rescanning-p stream)))
-        ;; Insert the default value to the input stream. It should
-        ;; become fully keyboard-editable. We do not want to insert
-        ;; the default if we're rescanning, only during initial
-        ;; setup.
-        (presentation-replace-input stream default default-type view))
-      (setf (values sensitizer-object sensitizer-type)
-            (with-input-context (type)
-                (object object-type event options)
-                (with-activation-gestures ((if additional-activations-p
-                                               additional-activation-gestures
-                                               activation-gestures)
-                                           :override activationsp)
-                  (with-delimiter-gestures ((if additional-delimiters-p
-                                                additional-delimiter-gestures
-                                                delimiter-gestures)
-                                            :override delimitersp)
-                    (let ((accept-results nil))
-                      (handle-empty-input (stream)
-                          (setq accept-results
-                                (multiple-value-list
-                                 (if defaultp
-                                     (funcall-presentation-generic-function
-                                      accept type stream view
-                                      :default default
-                                      :default-type default-type)
-                                     (funcall-presentation-generic-function
-                                      accept type stream view))))
-                        ;; User entered activation or delimiter
-                        ;; gesture without any input.
-                        (if defaultp
-                            (presentation-replace-input stream default default-type view :rescan nil)
-                            (simple-parse-error "Empty input for type ~S with no supplied default" type))
-                        (setq accept-results (list default default-type)))
-                      ;; Eat trailing activation gesture
-                      ;; XXX what about pointer gestures?
-                      ;; XXX and delimiter gestures?
-                      (unless *recursive-accept-p*
-                        (let ((ag (read-gesture :stream stream :timeout 0)))
-                          (unless (or (null ag) (eq ag stream))
-                            (unless (activation-gesture-p ag)
-                              (unread-gesture ag :stream stream)))))
-                      (values (first accept-results)
-                              (if (rest accept-results)
-                                  (second accept-results)
-                                  type)))))
-              ;; A presentation was clicked on, or something
-              (t
-               (when (and replace-input
-                          (getf options :echo t)
-                          (not (stream-rescanning-p stream)))
-                 (presentation-replace-input stream object object-type view :rescan nil))
-               (values object object-type))))
-      ;; Just to make it clear that we're returning values
-      (values sensitizer-object sensitizer-type))))
+  (let ((accepted-object nil)
+        (accepted-type 'null))
+    (labels ((sensitize (stream cont)
+               (with-output-as-presentation
+                   (stream accepted-object accepted-type)
+                 (funcall cont)))
+             (invoke-accept (stream)
+               (multiple-value-setq (accepted-object accepted-type)
+                 (if defaultp
+                     (funcall-presentation-generic-function accept type stream view
+                                                            :default default
+                                                            :default-type default-type)
+                     (funcall-presentation-generic-function accept type stream view)))
+               (orf accepted-type type)
+               (values accepted-object accepted-type))
+             (finish-activation (stream)
+               ;; Eat trailing activation gesture
+               ;; XXX what about pointer gestures?
+               ;; XXX and delimiter gestures?
+               (unless *recursive-accept-p*
+                 (let ((ag (read-gesture :stream stream :timeout 0)))
+                   (unless (or (null ag) (eq ag stream))
+                     (unless (activation-gesture-p ag)
+                       (unread-gesture ag :stream stream)))))
+               (values accepted-object accepted-type)))
+      (with-input-editing (stream :input-sensitizer #'sensitize)
+        (when (and insert-default
+                   (not (stream-rescanning-p stream)))
+          ;; Insert the default value to the input stream. It should
+          ;; become fully keyboard-editable. We do not want to insert
+          ;; the default if we're rescanning, only during initial
+          ;; setup.
+          (presentation-replace-input stream default default-type view))
+        (with-input-context (type)
+            (object object-type event options)
+            (with-activation-gestures ((if additional-activations-p
+                                           additional-activation-gestures
+                                           activation-gestures)
+                                       :override activationsp)
+              (with-delimiter-gestures ((if additional-delimiters-p
+                                            additional-delimiter-gestures
+                                            delimiter-gestures)
+                                        :override delimitersp)
+                (handle-empty-input (stream)
+                    (invoke-accept stream)
+                  ;; User entered activation or delimiter gesture without any input.
+                  (unless defaultp
+                    (simple-parse-error "Empty input for type ~S with no supplied default" type))
+                  (presentation-replace-input stream default default-type view :rescan nil)
+                  (setf accepted-object default accepted-type default-type))
+                (finish-activation stream)))
+          ;; A presentation was clicked on, or something
+          (t
+           (when (and replace-input
+                      (getf options :echo t)
+                      (not (stream-rescanning-p stream)))
+             (presentation-replace-input stream object object-type view :rescan nil))
+           (values object object-type)))
+        ;; Just to make it clear that we're returning values
+        (values accepted-object accepted-type)))))
 
 ;;; XXX This needs work! It needs to do everything that accept does for
 ;;; expanding ptypes and setting up recursive call processing
