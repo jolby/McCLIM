@@ -155,14 +155,14 @@
    (:file "text-selection" :depends-on ("presentations"))
    (:module "input-editor" :depends-on ("presentations")
     :serial t
-    :components ((:file "reading-and-writing-tokens")
-                 (:file "parsing-conditions")
+    :components ((:file "parsing-conditions")
                  (:file "input-editing")
                  (:file "complete-input")
                  (:file "edward")
                  (:file "gadgets")
                  (:file "editing-stream")
-                 (:file "editor")))
+                 (:file "editor")
+                 (:file "accept")))
    (:file "standard-presentations"
     :pathname "presentations/standard-presentations"
     :depends-on ("input-editor" "presentations"))
