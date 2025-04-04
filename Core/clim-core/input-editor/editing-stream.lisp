@@ -165,12 +165,10 @@
 (defmethod stream-read-gesture
     ((stream standard-input-editing-stream) &rest args &key peek-p &allow-other-keys)
   (when peek-p
-    ;; Peeking, like with SEIS, does not advance the underlying buffer data
-    ;; source. -- jd 2025-03-04
     (let ((scan-cursor (find-cursor stream :scan)))
       (return-from stream-read-gesture
         (if (cluffer:end-of-buffer-p scan-cursor)
-            (values nil :end-of-buffer)
+            (call-next-method)
             (smooth-peek-item scan-cursor)))))
   (loop with scan-cursor = (find-cursor stream :scan)
         with edit-cursor = (find-cursor stream :edit)
