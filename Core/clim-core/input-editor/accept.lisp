@@ -89,10 +89,61 @@
         (return-from invoke-handle-empty-input (funcall input-continuation))))
     (funcall handler-continuation)))
 
-(defun accept-1 (stream type
+;;; ACCEPT-1 is specified to do so many things... We provide functions that
+;;; implement separately various aspects:
+;;;
+;;; ACCEPT-3 invokes the presentation method
+;;; ACCEPT-2 estabilishes accelerators (activations and delimiters)
+;;; ACCEPT-1 creates input editing context and handles empty input
+
+(defun accept-3 (stream type
+                 &key (view (stream-default-view stream))
+                   (default nil defaultp)
+                   (default-type nil default-type-p)
+                 &allow-other-keys)
+  (when (and defaultp (not default-type-p))
+    (error ":DEFAULT specified without :DEFAULT-TYPE."))
+  (if defaultp
+      (funcall-presentation-generic-function accept type stream view
+                                             :default default
+                                             :default-type default-type)
+      (funcall-presentation-generic-function accept type stream view)))
+
+(defun accept-2 (stream type &rest args
+                 &key (activation-gestures nil activatorsp)
+                      (additional-activation-gestures nil additional-activators-p)
+                      (delimiter-gestures nil delimitersp)
+                      (additional-delimiter-gestures nil additional-delimiters-p)
+                 &allow-other-keys)
+  (when (and activatorsp additional-activators-p)
+    (error "Only one of :ACTIVATION-GESTURES or ~
+            :ADDITIONAL-ACTIVATION-GESTURES may be passed to ACCEPT."))
+  (when (and delimitersp additional-delimiters-p)
+    (error "Only one of :DELIMITER-GESTURES or ~
+            :ADDITIONAL-DELIMITER-GESTURES may be passed to ACCEPT."))
+  (nest
+   (multiple-value-bind (activators override-activators)
+       (if (or activatorsp additional-activators-p *activation-gestures*)
+           (values (or activation-gestures additional-activation-gestures) activatorsp)
+           *standard-activation-gestures*))
+   (multiple-value-bind (delimiters override-delimiters)
+       (if (or delimitersp additional-delimiters-p *delimiter-gestures*)
+           (values (or delimiter-gestures additional-delimiter-gestures) delimitersp)
+           nil))
+   (with-activation-gestures (activators :override override-activators))
+   (with-delimiter-gestures (delimiters :override override-delimiters))
+   (multiple-value-prog1 (apply #'accept-3 stream type args)
+     ;; Eat trailing activation and delimiter gestures.
+     (unless *recursive-accept-p*
+       (when-let ((gesture (read-gesture :stream stream :peek-p t)))
+         (when (or (activation-gesture-p gesture)
+                   (delimiter-gesture-p gesture))
+           (stream-discard-gesture stream)))))))
+
+(defun accept-1 (stream type &rest args
                  &key (view (stream-default-view stream))
                       (default nil defaultp)
-                      (default-type nil default-type-p)
+                      default-type
                       provide-default
                       insert-default
                       (replace-input t)
@@ -102,44 +153,26 @@
                       prompt-mode
                       display-default
                       query-identifier
-                      (activation-gestures nil activationsp)
-                      (additional-activation-gestures nil additional-activations-p)
-                      (delimiter-gestures nil delimitersp)
-                      (additional-delimiter-gestures nil additional-delimiters-p))
+                      activation-gestures
+                      additional-activation-gestures
+                      delimiter-gestures
+                      additional-delimiter-gestures)
   (declare (ignore provide-default history active-p
                    prompt prompt-mode
-                   display-default query-identifier))
-  (when (and defaultp (not default-type-p))
-    (error ":default specified without :default-type"))
-  (when (and activationsp additional-activations-p)
-    (error "only one of :activation-gestures or ~
-            :additional-activation-gestures may be passed to accept."))
-  (unless (or activationsp additional-activations-p *activation-gestures*)
-    (setq activation-gestures *standard-activation-gestures*))
+                   display-default query-identifier
+                   activation-gestures
+                   additional-activation-gestures
+                   delimiter-gestures
+                   additional-delimiter-gestures))
   (let ((accepted-object nil)
         (accepted-type 'null))
     (labels ((sensitize (stream cont)
-               (with-output-as-presentation
-                   (stream accepted-object accepted-type)
+               (with-output-as-presentation (stream accepted-object accepted-type)
                  (funcall cont)))
              (invoke-accept (stream)
                (multiple-value-setq (accepted-object accepted-type)
-                 (if defaultp
-                     (funcall-presentation-generic-function accept type stream view
-                                                            :default default
-                                                            :default-type default-type)
-                     (funcall-presentation-generic-function accept type stream view)))
+                 (apply #'accept-2 stream type args))
                (orf accepted-type type)
-               (values accepted-object accepted-type))
-             (finish-activation (stream)
-               ;; Eat trailing activation gesture
-               ;; XXX what about pointer gestures?
-               ;; XXX and delimiter gestures?
-               (unless *recursive-accept-p*
-                 (let ((ag (read-gesture :stream stream :timeout 0)))
-                   (unless (or (null ag) (eq ag stream))
-                     (unless (activation-gesture-p ag)
-                       (unread-gesture ag :stream stream)))))
                (values accepted-object accepted-type)))
       (with-input-editing (stream :input-sensitizer #'sensitize)
         (when (and insert-default
@@ -151,29 +184,24 @@
           (presentation-replace-input stream default default-type view))
         (with-input-context (type)
             (object object-type event options)
-            (with-activation-gestures ((if additional-activations-p
-                                           additional-activation-gestures
-                                           activation-gestures)
-                                       :override activationsp)
-              (with-delimiter-gestures ((if additional-delimiters-p
-                                            additional-delimiter-gestures
-                                            delimiter-gestures)
-                                        :override delimitersp)
-                (handle-empty-input (stream)
-                    (invoke-accept stream)
-                  ;; User entered activation or delimiter gesture without any input.
-                  (unless defaultp
-                    (simple-parse-error "Empty input for type ~S with no supplied default" type))
-                  (presentation-replace-input stream default default-type view :rescan nil)
-                  (setf accepted-object default accepted-type default-type))
-                (finish-activation stream)))
+            (handle-empty-input (stream)
+                (invoke-accept stream)
+              ;; User entered activation or delimiter gesture without any input.
+              (unless defaultp
+                (simple-parse-error "Empty input for type ~S with no supplied default" type))
+              (presentation-replace-input stream default default-type view :rescan nil)
+              (setf accepted-object default accepted-type default-type))
           ;; A presentation was clicked on, or something
           (t
            (when (and replace-input
                       (getf options :echo t)
                       (not (stream-rescanning-p stream)))
              (presentation-replace-input stream object object-type view :rescan nil))
-           (values object object-type)))
+           ;; These two values are referenced by a closure.
+           (setf accepted-object object
+                 accepted-type (or object-type type))
+           (return-from accept-1
+             (values object object-type))))
         ;; Just to make it clear that we're returning values
         (values accepted-object accepted-type)))))
 
