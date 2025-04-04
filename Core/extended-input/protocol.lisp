@@ -69,3 +69,9 @@ returns the two values `gesture' and `type'."))
 
 (defgeneric invoke-with-input-editing
     (stream continuation input-sensitizer initial-contents class))
+
+;;; McCLIM internal function: remove the next item from an input editing stream.
+;;; For ordinary input streams it is equivalent to STREAM-READ-GESTURE.
+(defgeneric stream-discard-gesture (stream)
+  (:method ((stream input-stream))
+    (stream-read-gesture stream)))

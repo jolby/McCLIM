@@ -205,9 +205,20 @@
                (t
                 (redraw-input-buffer stream))))))
 
-(defmethod stream-unread-gesture
-    ((stream standard-input-editing-stream) gesture)
-  (smooth-backward-item (find-cursor stream :scan)))
+(defmethod stream-unread-gesture ((stream standard-input-editing-stream) gesture)
+  (if (stream-rescanning-p stream)
+      (smooth-backward-item (find-cursor stream :scan))
+      (progn
+        (smooth-erase-item (find-cursor stream :scan))
+        (stream-unread-gesture (encapsulating-stream-stream stream) gesture)
+        (redraw-input-buffer stream))))
+
+(defmethod stream-discard-gesture ((stream standard-input-editing-stream))
+  (if (stream-rescanning-p stream)
+      (progn
+        (smooth-delete-item (find-cursor stream :scan))
+        (redraw-input-buffer stream))
+      (stream-read-gesture (encapsulating-stream-stream stream))))
 
 
 ;;; The input editor may hold objects that are not characters. Most notably it
