@@ -13,22 +13,6 @@
 
 (in-package "CLIM-INTERNALS")
 
-(with-system-redefinition-allowed
-  (when (and (fboundp 'interactive-stream-p)
-             (not (typep (fdefinition 'interactive-stream-p)
-                         'generic-function)))
-    (fmakunbound 'interactive-stream-p))
-  (defgeneric interactive-stream-p (stream)
-    (:method (stream)
-      (cl:interactive-stream-p stream))))
-
-(defgeneric invoke-with-input-editor-typeout
-    (stream continuation &key erase))
-
-(defgeneric invoke-with-input-editing
-    (stream continuation input-sensitizer initial-contents class))
-
-
 (defclass standard-input-editing-mixin ()
   ((typeout-drawer :accessor typeout-drawer :initform nil)))
 

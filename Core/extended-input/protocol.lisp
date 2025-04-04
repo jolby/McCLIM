@@ -53,3 +53,19 @@ returns the two values `gesture' and `type'."))
 
 (defgeneric drag-output-record
     (stream output &key repaint erase feedback finish-on-release multiple-window))
+
+;;; 24 Input Editing and Completion Facilities
+(with-system-redefinition-allowed
+  (when (and (fboundp 'interactive-stream-p)
+             (not (typep (fdefinition 'interactive-stream-p)
+                         'generic-function)))
+    (fmakunbound 'interactive-stream-p))
+  (defgeneric interactive-stream-p (stream)
+    (:method (stream)
+      (cl:interactive-stream-p stream))))
+
+(defgeneric invoke-with-input-editor-typeout
+    (stream continuation &key erase))
+
+(defgeneric invoke-with-input-editing
+    (stream continuation input-sensitizer initial-contents class))
