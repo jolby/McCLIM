@@ -194,7 +194,8 @@
                ;; If the caller declines the activator then we process it. This
                ;; invariant is important for partial completers.
                ((prog1 nil
-                  (when (activation-gesture-p gesture)
+                  (when (or (activation-gesture-p gesture)
+                            (delimiter-gesture-p gesture))
                     (signal 'accelerator-gesture :event gesture))))
                ;; Always return gestures declined by the input editor.
                ;; Otherwise gestures that are not input editor commands

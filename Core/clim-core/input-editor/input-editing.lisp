@@ -96,7 +96,8 @@
                    (lambda (c)
                      ;; We do not return, so the signal is declined.
                      (let ((gesture (accelerator-gesture-event c)))
-                       (when (activation-gesture-p gesture)
+                       (when (or (activation-gesture-p gesture)
+                                 (delimiter-gesture-p gesture))
                          (setf activated-p t))))))
               (loop
                 (let ((results (multiple-value-list
