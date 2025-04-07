@@ -126,6 +126,10 @@
                             (append (ensure-list ,gestures) ,variable)))))
        ,@body)))
 
+(defmacro with-accelerator-gestures ((gestures &key override) &body body)
+  `(with-dynamic-gestures (*accelerator-gestures* ,gestures :override ,override)
+     ,@body))
+
 (defmacro with-activation-gestures ((gestures &key override) &body body)
   `(with-dynamic-gestures (*activation-gestures* ,gestures :override ,override)
      ,@body))

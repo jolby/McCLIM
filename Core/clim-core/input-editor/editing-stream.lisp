@@ -189,12 +189,6 @@
                ((or (null gesture)
                     (abort-gesture-p gesture))
                 (return-from stream-read-gesture (values gesture unavailable-reason)))
-               ;; If the caller declines the activator then we process it. This
-               ;; invariant is important for partial completers.
-               ((prog1 nil
-                  (when (or (activation-gesture-p gesture)
-                            (delimiter-gesture-p gesture))
-                    (signal 'accelerator-gesture :event gesture))))
                ;; Always return gestures declined by the input editor.
                ;; Otherwise gestures that are not input editor commands
                ;; would be lost (like :POSSIBILITIES). -- jd 2025-03-04

@@ -146,6 +146,7 @@
            nil))
    (with-activation-gestures (activators :override override-activators))
    (with-delimiter-gestures (delimiters :override override-delimiters))
+   (with-accelerator-gestures ((append *activation-gestures* *delimiter-gestures*)))
    (multiple-value-prog1 (apply #'accept-3 stream type args)
      ;; Eat trailing activation and delimiter gestures.
      (unless *recursive-accept-p*
@@ -237,15 +238,6 @@
                                 (start 0)
                                 (end (length string)))
   (declare (ignore view))
-  ;; XXX work in progress here.
-  (with-activation-gestures ((if additional-activations-p
-                                 additional-activation-gestures
-                                 activation-gestures)
-                             :override activationsp)
-    (with-delimiter-gestures ((if additional-delimiters-p
-                                  additional-delimiter-gestures
-                                  delimiter-gestures)
-                              :override delimitersp)))
   (when (zerop (- end start))
     (if defaultp
         (return-from accept-from-string (values default

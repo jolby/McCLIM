@@ -161,7 +161,6 @@
                               (accept-input-string :complete c gesture)
                               (return-from process-gesture))
                              ((activation-gesture-p gesture)
-                              ;; This clause is always true.
                               (accept-input-string :complete c gesture)
                               (return-from process-gesture)))))
                        (handle-abort (c)
@@ -169,12 +168,13 @@
                          (return-from complete-input (values nil nil nil))))
                 (handler-bind ((accelerator-gesture #'handle-accelerator)
                                (abort-gesture #'handle-abort))
-                  (with-activation-gestures ((append *help-gestures* *possibilities-gestures*
-                                                     *completion-gestures*
-                                                     *partial-completion-gestures*
-                                                     *delimiter-gestures*
-                                                     *standard-activation-gestures*)
-                                             :override t)
+                  (with-accelerator-gestures ((append *help-gestures*
+                                                      *possibilities-gestures*
+                                                      *completion-gestures*
+                                                      *partial-completion-gestures*
+                                                      *delimiter-gestures*
+                                                      *standard-activation-gestures*)
+                                              :override t)
                     (display-debug-typeout)
                     (read-gesture :stream stream)))))))))))
 
