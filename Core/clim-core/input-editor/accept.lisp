@@ -103,6 +103,20 @@
                  &allow-other-keys)
   (when (and defaultp (not default-type-p))
     (error ":DEFAULT specified without :DEFAULT-TYPE."))
+  (let ((gesture (stream-read-gesture stream :peek-p t)))
+    (when (typep gesture 'accept-result)
+      (stream-read-gesture stream)
+      (return-from accept-3
+        (let ((result-object (accept-result-object gesture))
+              (result-type (accept-result-type gesture)))
+          (cond
+            ((presentation-subtypep result-type type)
+             (values result-object result-type))
+            ((presentation-typep result-object type)
+             (values result-object type))
+            (T
+             ;; FIXME this branch should make the result editable.
+             (input-not-of-required-type result-object type)))))))
   (if defaultp
       (funcall-presentation-generic-function accept type stream view
                                              :default default
