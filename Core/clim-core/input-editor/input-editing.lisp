@@ -87,9 +87,15 @@
                        (with-drawing-options (editing-stream :ink +light-pink+
                                                              :text-size :smaller)
                          (format editing-stream "~a.~%Issue :ABORT gesture to resign." c)))
-                     (setf activated-p nil)
-                     (reset-scan-pointer editing-stream sp)
                      (redraw-input-buffer editing-stream)
+                     (setf activated-p nil)
+                     ;; To avoid a busy loop ensure progress by processing the
+                     ;; next gesture. The user can correct their mistakes now.
+                     (setf (stream-scan-pointer editing-stream)
+                           (stream-fill-pointer editing-stream))
+                     (stream-read-gesture editing-stream)
+                     ;; Now rescan the buffer.
+                     (reset-scan-pointer editing-stream sp)
                      (return-from rescan)))
                  (accelerator-gesture
                    (lambda (c)
