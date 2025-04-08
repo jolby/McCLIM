@@ -37,15 +37,14 @@
 
 (defmethod invoke-with-input-editor-typeout ((self standard-input-editing-mixin)
                                              continuation &key erase)
-  (unless (stream-rescanning-p self)
-    (if erase
-        (setf (typeout-drawer self) continuation)
-        (setf (typeout-drawer self)
-              (if-let ((old (typeout-drawer self)))
-                (lambda (stream)
-                  (funcall old stream)
-                  (funcall continuation stream))
-                continuation)))))
+  (if erase
+      (setf (typeout-drawer self) continuation)
+      (setf (typeout-drawer self)
+            (if-let ((old (typeout-drawer self)))
+              (lambda (stream)
+                (funcall old stream)
+                (funcall continuation stream))
+              continuation))))
 
 (defmacro with-input-editing ((&optional (stream t)
                                &rest args
