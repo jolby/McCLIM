@@ -162,14 +162,20 @@
     ((stream standard-input-editing-stream) gesture type)
   (handle-input-editor-event stream gesture))
 
+(defmethod stream-read-gesture :around
+    ((stream standard-input-editing-stream) &rest args &key peek-p &allow-other-keys)
+  (when (not peek-p)
+    (return-from stream-read-gesture (call-next-method)))
+  (let ((scan-cursor (find-cursor stream :scan)))
+    (if (cluffer:end-of-buffer-p scan-cursor)
+        (when-let ((gesture (apply #'call-next-method stream :peek-p nil args)))
+          (stream-unread-gesture stream gesture)
+          gesture)
+        (smooth-peek-item scan-cursor))))
+
 (defmethod stream-read-gesture
     ((stream standard-input-editing-stream) &rest args &key peek-p &allow-other-keys)
-  (when peek-p
-    (let ((scan-cursor (find-cursor stream :scan)))
-      (return-from stream-read-gesture
-        (if (cluffer:end-of-buffer-p scan-cursor)
-            (call-next-method)
-            (smooth-peek-item scan-cursor)))))
+  (assert (not peek-p))
   (loop with scan-cursor = (find-cursor stream :scan)
         with edit-cursor = (find-cursor stream :edit)
         do (rescan-if-necessary stream) ;escapes
@@ -187,25 +193,25 @@
                        ;; For now let's do nothing. -- jd 2025-04-08
                        #+ (or)
                        ((activation-gesture-p gesture)
-                        (return-from stream-read-gesture (values gesture (type-of gesture))))
+                        (return-from stream-read-gesture gesture))
                        (t
-                        (return-from stream-read-gesture (values gesture (type-of gesture)))))))
+                        (return-from stream-read-gesture gesture)))))
              (cond
                ((noise-gesture-p gesture)
                 nil)
                ((or (null gesture)
                     (abort-gesture-p gesture))
-                (return-from stream-read-gesture (values gesture unavailable-reason)))
+                (return-from stream-read-gesture (values nil unavailable-reason)))
                ;; Activation gestures are not processed - we don't want for them
                ;; to show in the input editing buffer.
                ((activation-gesture-p gesture)
-                (return-from stream-read-gesture (values gesture (type-of gesture))))
+                (return-from stream-read-gesture gesture))
                ;; Always return gestures declined by the input editor.
                ;; Otherwise gestures that are not input editor commands
                ;; would be lost (like :POSSIBILITIES). -- jd 2025-03-04
                ((not (stream-process-gesture stream gesture (type-of gesture)))
                 (unless (typep gesture 'pointer-event) ;for now(?)
-                  (return-from stream-read-gesture (values gesture unavailable-reason))))
+                  (return-from stream-read-gesture (values nil unavailable-reason))))
                (t
                 (redraw-input-buffer stream))))))
 

@@ -27,7 +27,7 @@
                  &allow-other-keys)
   (when (and defaultp (not default-type-p))
     (error ":DEFAULT specified without :DEFAULT-TYPE."))
-  (let ((gesture (stream-read-gesture stream :peek-p t)))
+  (let ((gesture (stream-read-gesture stream :peek-p t :timeout 0)))
     (when (typep gesture 'accept-result)
       (stream-read-gesture stream)
       (return-from accept-3
