@@ -165,14 +165,13 @@
   (declare (ignore view
                    activation-gestures additional-activation-gestures
                    delimiter-gestures additional-delimiter-gestures))
+  (when (and defaultp (not default-type-p))
+    (error ":DEFAULT specified without :DEFAULT-TYPE."))
   (when (zerop (- end start))
     (if defaultp
-        (return-from accept-from-string (values default
-                                                (if default-type-p
-                                                    default-type
-                                                    type)
-                                                0))
-        (simple-parse-error "Empty string")))
+        (return-from accept-from-string
+          (values default default-type 0))
+        (simple-parse-error "Empty string.")))
   (let ((stream (make-instance 'string-input-editing-stream
                                :string string :start start :end end)))
     (multiple-value-bind (val ptype)
@@ -181,12 +180,10 @@
       (values val ptype (+ (stream-scan-pointer stream) start)))))
 
 (defun accept-using-read
-    (stream ptype &key ((:read-eval *read-eval*) nil)
-                       (default nil defaultp) (default-type ptype)
-     &allow-other-keys)
-  (let* ((token (read-token stream)))
-    (if (and (string= "" token) defaultp)
-        (values default default-type)
+    (stream ptype &key ((:read-eval *read-eval*) nil) &allow-other-keys)
+  (let ((token (read-token stream)))
+    (if (string= "" token)
+        (input-not-of-required-type token ptype)
         (let ((result (handler-case (read-from-string token)
                         (error (c)
                           (declare (ignore c))
