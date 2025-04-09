@@ -179,16 +179,27 @@
                      (setf (%stream-rescanning-p stream) nil)
                      (apply #'call-next-method stream :peek-p nil args))
                    (let ((gesture (smooth-forward-item scan-cursor)))
-                     (if (noise-gesture-p gesture)
-                         gesture
-                         (return-from stream-read-gesture
-                           gesture))))
+                     (cond
+                       ((noise-gesture-p gesture)
+                        gesture)
+                       ;; FIXME An activator can be in the input buffer i.e if
+                       ;; the caller used REPLACE-INPUT. What should we do then?
+                       ;; For now let's do nothing. -- jd 2025-04-08
+                       #+ (or)
+                       ((activation-gesture-p gesture)
+                        (return-from stream-read-gesture (values gesture (type-of gesture))))
+                       (t
+                        (return-from stream-read-gesture (values gesture (type-of gesture)))))))
              (cond
                ((noise-gesture-p gesture)
                 nil)
                ((or (null gesture)
                     (abort-gesture-p gesture))
                 (return-from stream-read-gesture (values gesture unavailable-reason)))
+               ;; Activation gestures are not processed - we don't want for them
+               ;; to show in the input editing buffer.
+               ((activation-gesture-p gesture)
+                (return-from stream-read-gesture (values gesture (type-of gesture))))
                ;; Always return gestures declined by the input editor.
                ;; Otherwise gestures that are not input editor commands
                ;; would be lost (like :POSSIBILITIES). -- jd 2025-03-04
@@ -202,13 +213,22 @@
   (if (stream-rescanning-p stream)
       (smooth-backward-item (find-cursor stream :scan))
       (progn
-        (smooth-erase-item (find-cursor stream :scan))
-        (stream-unread-gesture (encapsulating-stream-stream stream) gesture)
-        (redraw-input-buffer stream))))
+        ;; INV activation gestures are not processed, but the client may want to
+        ;; unread the activation gesture for some other code, that's why we
+        ;; unread the gesture into the encapsulated stream and avoid removal of
+        ;; some unrelated gestures in the input buffer.
+        (when (eql (smooth-last-item (find-cursor stream :scan)) gesture)
+          (smooth-erase-item (find-cursor stream :scan))
+          (redraw-input-buffer stream))
+        (stream-unread-gesture (encapsulating-stream-stream stream) gesture))))
 
-(defmethod stream-discard-gesture ((stream standard-input-editing-stream))
+(defmethod stream-discard-gesture ((stream standard-input-editing-stream) gesture)
   (if (stream-rescanning-p stream)
-      (progn
+      ;; INV activation gestures are not processed, but the client may want to
+      ;; unread the activation gesture for some other code, that's why we
+      ;; unread the gesture into the encapsulated stream and avoid removal of
+      ;; some unrelated gestures in the input buffer.
+      (when (eql (smooth-peek-item (find-cursor stream :scan)) gesture)
         (smooth-delete-item (find-cursor stream :scan))
         (redraw-input-buffer stream))
       (stream-read-gesture (encapsulating-stream-stream stream))))

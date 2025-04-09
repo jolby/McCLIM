@@ -72,6 +72,6 @@ returns the two values `gesture' and `type'."))
 
 ;;; McCLIM internal function: remove the next item from an input editing stream.
 ;;; For ordinary input streams it is equivalent to STREAM-READ-GESTURE.
-(defgeneric stream-discard-gesture (stream)
-  (:method ((stream input-stream))
+(defgeneric stream-discard-gesture (stream gesture)
+  (:method ((stream input-stream) gesture)
     (stream-read-gesture stream)))

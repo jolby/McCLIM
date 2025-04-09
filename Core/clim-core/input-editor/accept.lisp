@@ -153,7 +153,7 @@
        (when-let ((gesture (read-gesture :stream stream :peek-p t)))
          (when (or (activation-gesture-p gesture)
                    (delimiter-gesture-p gesture))
-           (stream-discard-gesture stream)))))))
+           (stream-discard-gesture stream gesture)))))))
 
 (defun accept-1 (stream type &rest args
                  &key (view (stream-default-view stream))
