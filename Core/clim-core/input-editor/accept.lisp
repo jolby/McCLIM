@@ -105,46 +105,47 @@
                    additional-delimiter-gestures))
   (let ((accepted-object nil)
         (accepted-type 'null))
-    (labels ((sensitize (stream cont)
-               (with-output-as-presentation (stream accepted-object accepted-type)
-                 (funcall cont)))
-             (invoke-accept (stream)
-               (multiple-value-setq (accepted-object accepted-type)
-                 (apply #'accept-2 stream type args))
-               (orf accepted-type type)
-               (values accepted-object accepted-type))
-             (empty-input-handler (c)
-               (let ((string (not-required-type-string c)))
-                 (when (and (typep string 'sequence) (emptyp string))
-                   (unless defaultp
-                     (simple-parse-error "Empty input for type ~S with no supplied :DEFAULT." type))
-                   (presentation-replace-input stream default default-type view :rescan nil)
-                   (setf accepted-object default accepted-type default-type)
-                   (return-from accept-1
-                     (values accepted-object accepted-type))))))
+    (flet ((sensitize (stream cont)
+             (with-output-as-presentation (stream accepted-object accepted-type)
+               (funcall cont))))
       (with-input-editing (stream :input-sensitizer #'sensitize)
-        (when (and insert-default
-                   (not (stream-rescanning-p stream)))
-          ;; Insert the default value to the input stream. It should
-          ;; become fully keyboard-editable. We do not want to insert
-          ;; the default if we're rescanning, only during initial
-          ;; setup.
-          (presentation-replace-input stream default default-type view))
-        (with-input-context (type)
-            (object object-type event options)
-            (handler-bind ((input-not-of-required-type #'empty-input-handler))
-              (invoke-accept stream))
-          ;; A presentation was clicked on, or something
-          (t
-           (when (and replace-input
-                      (getf options :echo t)
-                      (not (stream-rescanning-p stream)))
-             (presentation-replace-input stream object object-type view :rescan nil))
-           ;; These two values are referenced by a closure.
-           (setf accepted-object object
-                 accepted-type (or object-type type))
-           (return-from accept-1
-             (values object object-type))))
+        (flet ((invoke-accept (stream)
+                 (multiple-value-setq (accepted-object accepted-type)
+                   (apply #'accept-2 stream type args))
+                 (orf accepted-type type)
+                 (values accepted-object accepted-type))
+               (empty-input-handler (c)
+                 (let ((string (not-required-type-string c)))
+                   (when (and (typep string 'sequence) (emptyp string))
+                     (unless defaultp
+                       (simple-parse-error "Empty input for type ~S with no supplied :DEFAULT." type))
+                                        ;(xxx "replacing with ~a~%" default)
+                     (presentation-replace-input stream default default-type view :rescan nil)
+                     (setf accepted-object default accepted-type default-type)
+                     (return-from accept-1
+                       (values accepted-object accepted-type))))))
+          (when (and insert-default
+                     (not (stream-rescanning-p stream)))
+            ;; Insert the default value to the input stream. It should
+            ;; become fully keyboard-editable. We do not want to insert
+            ;; the default if we're rescanning, only during initial
+            ;; setup.
+            (presentation-replace-input stream default default-type view))
+          (with-input-context (type)
+              (object object-type event options)
+              (handler-bind ((input-not-of-required-type #'empty-input-handler))
+                (invoke-accept stream))
+            ;; A presentation was clicked on, or something
+            (t
+             (when (and replace-input
+                        (getf options :echo t)
+                        (not (stream-rescanning-p stream)))
+               (presentation-replace-input stream object object-type view :rescan nil))
+             ;; These two values are referenced by a closure.
+             (setf accepted-object object
+                   accepted-type (or object-type type))
+             (return-from accept-1
+               (values object object-type)))))
         ;; Just to make it clear that we're returning values
         (values accepted-object accepted-type)))))
 
