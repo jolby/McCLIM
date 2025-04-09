@@ -58,10 +58,5 @@ presentation type specifier. Does not return."
 `complete-input' when no completion is found. This is a subclass
 of `simple-parse-error'."))
 
-(define-condition empty-input-condition (simple-condition)
-  ((stream :reader empty-input-condition-stream :initarg :stream))
-  (:default-initargs :format-control "The input is empty."
-                     :format-arguments '()))
-
 (define-condition rescan-condition (condition)
   ())
