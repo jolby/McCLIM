@@ -135,7 +135,7 @@
               (object object-type event options)
               (handler-bind ((input-not-of-required-type #'empty-input-handler))
                 (invoke-accept stream))
-            ;; A presentation was clicked on, or something
+            ;; A presentation was clicked on, or something.
             (t
              (when (and replace-input
                         (getf options :echo t)

@@ -35,10 +35,6 @@
           (gethash :replace (slides stream)) replace-slide)))
 
 
-;;; Non-standard operators (when possible get rid of these). -- jd 2025-01-22
-;(defmethod input-editing-stream-output-record ((stream standard-input-editing-stream)))
-
-
 ;;; 24.1.1 The Input Editing Stream Protocol
 
 (defmethod stream-input-buffer ((stream standard-input-editing-stream))
@@ -47,25 +43,23 @@
 (defmethod stream-insertion-pointer ((stream standard-input-editing-stream))
   (cursor-linear-position (find-cursor stream :edit)))
 
-(defmethod (setf stream-insertion-pointer)
-    (pointer (stream standard-input-editing-stream))
-  (find-cursor stream :edit pointer))
-
-(defmethod stream-scan-pointer ((stream standard-input-editing-stream))
-  (cursor-linear-position (find-cursor stream :scan)))
-
-(defmethod (setf stream-scan-pointer) (pointer (stream standard-input-editing-stream))
-  (find-cursor stream :scan pointer))
-
-(defmethod stream-fill-pointer ((stream standard-input-editing-stream))
-  (cursor-linear-position (find-cursor stream :fill)))
+(macrolet
+    ((define-cursor-accessor (name key)
+       `(progn
+          (defmethod ,name ((stream standard-input-editing-stream))
+            (cursor-linear-position (find-cursor stream ,key)))
+          (defmethod (setf ,name) (val (stream standard-input-editing-stream))
+            (find-cursor stream ,key val)))))
+  (define-cursor-accessor stream-scan-pointer :scan)
+  (define-cursor-accessor stream-insertion-pointer :edit)
+  (define-cursor-accessor stream-fill-pointer :fill))
 
 (defmethod stream-rescanning-p ((stream standard-input-editing-stream))
   (%stream-rescanning-p stream))
 
 (defmethod reset-scan-pointer
     ((stream standard-input-editing-stream) &optional (scan-pointer 0))
-  (find-cursor stream :scan scan-pointer)
+  (setf (stream-scan-pointer stream) scan-pointer)
   (setf (%stream-rescanning-p stream) t))
 
 (defmethod immediate-rescan ((stream standard-input-editing-stream))
