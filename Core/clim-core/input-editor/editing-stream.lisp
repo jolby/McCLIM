@@ -71,7 +71,7 @@
 (defmethod rescan-if-necessary
     ((stream standard-input-editing-stream) &optional inhibit-activation)
   (when (%stream-rescan-queued-p stream)
-    (with-activation-gestures (nil :override inhibit-activation)
+    (with-accelerator-gestures (nil :override inhibit-activation)
       (setf (%stream-rescan-queued-p stream) nil)
       (immediate-rescan stream))))
 

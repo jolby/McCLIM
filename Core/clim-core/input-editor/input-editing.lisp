@@ -104,6 +104,7 @@
                        (when (or (activation-gesture-p gesture)
                                  (delimiter-gesture-p gesture))
                          (setf activated-p t))))))
+              (reset-scan-pointer editing-stream sp)
               (loop
                 (let ((results (multiple-value-list
                                 (funcall continuation editing-stream))))
