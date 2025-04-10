@@ -532,6 +532,16 @@
 
 ;;; Operations on cluffer's buffer and line instances.
 
+(defun map-over-items (function buffer &optional line)
+  (flet ((map-line (line)
+           (loop for item across (cluffer:items line) do
+             (funcall function item))
+           (unless (cluffer:last-line-p line)
+             (funcall function #\newline))))
+    (if line
+        (map-line line)
+        (map-over-lines #'map-line buffer))))
+
 (defun map-over-lines (function buffer)
   (loop with length = (cluffer:line-count buffer)
         for lineno from 0 below length
