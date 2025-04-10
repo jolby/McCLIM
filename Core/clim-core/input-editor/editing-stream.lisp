@@ -244,12 +244,16 @@
 
 (defclass accept-result ()
   ((object :initarg :object :reader accept-result-object)
-   (string :initarg :string :reader accept-result-string)
    (type :initarg :type :reader accept-result-type)
    (view :initarg :view :reader accept-result-view)
    (for-context-type :initarg :for-context-type :reader accept-result-for-context-type)
-   (query-identifier :initarg :query-identifier :reader accept-result-query-identifier))
-  (:default-initargs :string nil))
+   (query-identifier :initarg :query-identifier :reader accept-result-query-identifier)
+   ;; Caching.
+   (string :initform nil :accessor accept-result-string)
+   (acceptable-p :accessor accept-result-string-acceptable-p)))
+
+(defmethod initialize-instance :after ((self accept-result) &key)
+  (present-accept-result-to-string self))
 
 (defun try-present-acceptably (object type view)
   (handler-case (values (present-to-string object type :view view :acceptably t) t)
@@ -263,10 +267,13 @@
 ;;;
 ;;; XXX Something like this I guess? -- jd 2025-03-05
 (defun present-accept-result-to-string (object)
-  (or (accept-result-string object)
+  (multiple-value-bind (string acceptablep)
       (try-present-acceptably (accept-result-object object)
                               (accept-result-type object)
-                              (accept-result-view object))))
+                              (accept-result-view object))
+    (setf (accept-result-string object) string
+          (accept-result-string-acceptable-p object) acceptablep)
+    (values string acceptablep)))
 
 (defun input-editor-present (object stream &key (type (presentation-type-of object))
                                                 (view (stream-default-view stream))
