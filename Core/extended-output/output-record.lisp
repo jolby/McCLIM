@@ -1600,7 +1600,7 @@ the associated sheet can be determined."
     (multiple-value-bind (sw sh after below)
         (text-metrics stream string :text-style text-style)
       (case align-x
-        (:left   (setf after sw))
+        ((:left :baseline) (setf after sw))
         (:right  (setf after 0))
         (:center (setf after (/ sw 2))))
       (case align-y
