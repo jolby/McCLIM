@@ -118,8 +118,7 @@
                  (let ((string (not-required-type-string c)))
                    (when (and (typep string 'sequence) (emptyp string))
                      (unless defaultp
-                       (simple-parse-error "Empty input for type ~S with no supplied :DEFAULT." type))
-                                        ;(xxx "replacing with ~a~%" default)
+                       (simple-parse-error "Empty input for type ~S with no supplied default." type))
                      (presentation-replace-input stream default default-type view :rescan nil)
                      (setf accepted-object default accepted-type default-type)
                      (return-from accept-1

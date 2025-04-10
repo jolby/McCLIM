@@ -310,8 +310,10 @@
 ;;; 24.4 Reading and Writing of Tokens
 
 (defmethod replace-input ((stream standard-input-editing-stream) new-input
-                          &key (start 0) (end (length new-input))
-                               buffer-start rescan)
+                          &key (start 0)
+                               (end (length new-input))
+                               (buffer-start (stream-zero-pointer stream))
+                               rescan)
   (let* ((scan-cursor (find-cursor stream :scan))
          (replace-slide (find-slide stream :replace)))
     (move-buffer-slide replace-slide buffer-start scan-cursor)

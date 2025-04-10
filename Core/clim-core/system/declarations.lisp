@@ -90,7 +90,9 @@ encapsulated by the input editing stream `stream'."))
 
 (define-accessor stream-insertion-pointer (value stream))
 (define-accessor stream-scan-pointer (value stream))
-;; McCLIM extension
+
+;; McCLIM extensions
+(define-accessor stream-zero-pointer (value stream))
 (define-accessor stream-fill-pointer (value stream))
 
 (defgeneric stream-rescanning-p (stream)
