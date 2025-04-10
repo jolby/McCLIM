@@ -30,17 +30,24 @@
   (let ((gesture (stream-read-gesture stream :peek-p t :timeout 0)))
     (when (typep gesture 'accept-result)
       (stream-read-gesture stream)
-      (return-from accept-3
-        (let ((result-object (accept-result-object gesture))
-              (result-type (accept-result-type gesture)))
-          (cond
-            ((presentation-subtypep result-type type)
-             (values result-object result-type))
-            ((presentation-typep result-object type)
-             (values result-object type))
-            (T
-             ;; FIXME this branch should make the result editable.
-             (input-not-of-required-type result-object type)))))))
+      (let ((result-object (accept-result-object gesture))
+            (result-type (accept-result-type gesture)))
+        (cond
+          ((presentation-subtypep result-type type)
+           (return-from accept-3
+             (values result-object result-type)))
+          ((presentation-typep result-object type)
+           (return-from accept-3
+             (values result-object type)))
+          (T
+           ;; Unparse the result into the input buffer.
+           (replace-input stream (accept-result-string gesture))
+           ;; We insert also unacceptable string, so the user can see what was
+           ;; unparsed, but if we want to simply remove the unacceptable object:
+           #+ (or)
+           (if (accept-result-string-acceptable-p gesture)
+               (replace-input stream (accept-result-string gesture))
+               (replace-input stream "")))))))
   (if defaultp
       (funcall-presentation-generic-function accept type stream view
                                              :default default
