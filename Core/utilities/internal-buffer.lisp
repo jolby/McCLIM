@@ -532,15 +532,28 @@
 
 ;;; Operations on cluffer's buffer and line instances.
 
-(defun map-over-items (function buffer &optional line)
+(defun map-over-items (function slice)
   (flet ((map-line (line)
            (loop for item across (cluffer:items line) do
              (funcall function item))
            (unless (cluffer:last-line-p line)
+             (funcall function #\newline)))
+         (map-slide (line &key start (end nil endp))
+           (orf start 0)
+           (orf end (cluffer:item-count line))
+           (loop with items = (cluffer:items line)
+                 for index from start below end
+                 for item = (aref items index) do
+                   (funcall function item))
+           (unless endp
              (funcall function #\newline))))
-    (if line
-        (map-line line)
-        (map-over-lines #'map-line buffer))))
+    (etypecase slice
+      (cluffer:buffer
+       (map-over-lines #'map-line slice))
+      (cluffer:line
+       (map-line slice))
+      (buffer-slide
+       (map-over-slide #'map-slide slice)))))
 
 (defun map-over-lines (function buffer)
   (loop with length = (cluffer:line-count buffer)
@@ -590,3 +603,10 @@
                  (terpri stream))))
         (declare (dynamic-extent (function add-line)))
         (map-over-slide #'add-line slide)))))
+
+(defun slide-items (slide)
+  (when (mark-attached-p slide)
+    (let ((vector (make-array 0 :fill-pointer t :adjustable t)))
+      (flet ((vec-push (item) (vector-push-extend item vector)))
+        (map-over-items #'vec-push slide))
+      vector)))

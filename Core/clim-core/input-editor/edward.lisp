@@ -76,10 +76,10 @@
       (attach-mark cursor anchor))
     cursor))
 
-(defun find-slide (editor name &optional anchor)
+(defun find-slide (editor name &rest anchors)
   (let ((slide (gethash name (slides editor))))
-    (when anchor
-      (move-buffer-slide slide anchor))
+    (when anchors
+      (apply #'move-buffer-slide slide anchors))
     slide))
 
 #+ (or)
