@@ -23,10 +23,8 @@
 (defun accept-3 (stream type
                  &key (view (stream-default-view stream))
                       (default nil defaultp)
-                      (default-type nil default-type-p)
+                      (default-type type default-type-p)
                  &allow-other-keys)
-  (when (and defaultp (not default-type-p))
-    (error ":DEFAULT specified without :DEFAULT-TYPE."))
   (let ((gesture (stream-read-gesture stream :peek-p t :timeout 0)))
     (when (typep gesture 'accept-result)
       (stream-read-gesture stream)
@@ -89,7 +87,7 @@
 (defun accept-1 (stream type &rest args
                  &key (view (stream-default-view stream))
                       (default nil defaultp)
-                      default-type
+                      (default-type type)
                       provide-default
                       insert-default
                       (replace-input t)
@@ -110,50 +108,48 @@
                    additional-activation-gestures
                    delimiter-gestures
                    additional-delimiter-gestures))
+  (cond
+    ((and defaultp (not (presentation-typep default default-type)))
+     (error "The specified :DEFAULT is not PRESENTATION-TYPEP to ~S." default-type))
+    ((and insert-default (null defaultp))
+     (error ":INSERT-DEFAULT is true while :DEFAULT is not specified.")))
   (let ((accepted-object nil)
-        (accepted-type 'null))
-    (flet ((sensitize (stream cont)
-             (with-output-as-presentation (stream accepted-object accepted-type)
-               (funcall cont))))
-      (with-input-editing (stream :input-sensitizer #'sensitize)
-        (flet ((invoke-accept (stream)
-                 (multiple-value-setq (accepted-object accepted-type)
-                   (apply #'accept-2 stream type args))
-                 (orf accepted-type type)
-                 (values accepted-object accepted-type))
-               (empty-input-handler (c)
-                 (let ((string (not-required-type-string c)))
-                   (when (and (typep string 'sequence) (emptyp string))
-                     (unless defaultp
-                       (simple-parse-error "Empty input for type ~S with no supplied default." type))
-                     (presentation-replace-input stream default default-type view :rescan nil)
-                     (setf accepted-object default accepted-type default-type)
-                     (return-from accept-1
-                       (values accepted-object accepted-type))))))
-          (when (and insert-default
-                     (not (stream-rescanning-p stream)))
-            ;; Insert the default value to the input stream. It should
-            ;; become fully keyboard-editable. We do not want to insert
-            ;; the default if we're rescanning, only during initial
-            ;; setup.
-            (presentation-replace-input stream default default-type view))
-          (with-input-context (type)
-              (object object-type event options)
-              (handler-bind ((input-not-of-required-type #'empty-input-handler))
-                (invoke-accept stream))
-            ;; A presentation was clicked on, or something.
-            (t
-             (when (and replace-input
-                        (getf options :echo t)
-                        (not (stream-rescanning-p stream)))
-               (presentation-replace-input stream object object-type view :rescan nil))
-             ;; These two values are referenced by a closure.
-             (setf accepted-object object
-                   accepted-type (or object-type type))
-             (return-from accept-1
-               (values object object-type)))))
-        ;; Just to make it clear that we're returning values
-        (values accepted-object accepted-type)))))
+        (accepted-type 'null)
+        (initial-contents (if insert-default (list default default-type) "")))
+    (with-input-editing (stream :initial-contents initial-contents)
+      (flet ((invoke-accept (stream)
+               (multiple-value-setq (accepted-object accepted-type)
+                 (apply #'accept-2 stream type args))
+               (orf accepted-type type)
+               (presentation-replace-input stream accepted-object accepted-type view :rescan nil))
+             ;; This handler can be invoked only after the activation gesture
+             ;; was pressed, so we should escape the input editing context.
+             ;; Otherwise the rescan loop would handle the condition.
+             (empty-input-handler (c)
+               (let ((string (not-required-type-string c)))
+                 (when (and (typep string 'sequence) (emptyp string))
+                   (unless defaultp
+                     (simple-parse-error "Empty input for type ~S with no supplied default." type))
+                   (setf accepted-object default accepted-type default-type)
+                   (presentation-replace-input stream default default-type view :rescan nil)
+                   (return-from accept-1
+                     (values accepted-object accepted-type))))))
+        (with-input-context (type)
+            (object object-type event options)
+            (handler-bind ((input-not-of-required-type #'empty-input-handler))
+              (invoke-accept stream)
+              (values accepted-object accepted-type))
+          ;; A presentation was clicked on, or something.
+          (t
+           (setf accepted-object object
+                 accepted-type (or object-type type))
+           (when (and replace-input
+                      (getf options :echo t)
+                      (not (stream-rescanning-p stream)))
+             (presentation-replace-input stream object object-type view :rescan nil))
+           (return-from accept-1
+             (values accepted-object accepted-type))))))
+    (values accepted-object accepted-type)))
 
 ;;; XXX This needs work! It needs to do everything that accept does for
 ;;; expanding ptypes and setting up recursive call processing
