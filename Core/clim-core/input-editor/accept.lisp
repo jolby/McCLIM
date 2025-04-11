@@ -22,15 +22,15 @@
 
 (defun stream-read-accept-result (stream type)
   (let ((gesture (stream-read-gesture stream :peek-p t :timeout 0)))
-    (when (typep gesture 'accept-result)
-      (stream-read-gesture stream)
-      ;; The accept result that we can use.
-      (when (presentation-subtypep (accept-result-type gesture) type)
-        (return-from stream-read-accept-result gesture))
-      ;; The accept result that we can't use.
-      ;; Unparse it into the input buffer.
-      (replace-input stream (accept-result-string gesture)))
-    nil))
+    (if (and (typep gesture 'accept-result)
+             (presentation-subtypep (accept-result-type gesture) type))
+        ;; The accept result that we can use.
+        (prog1 gesture
+          (stream-read-gesture stream))
+        ;; A stream, when STREAM-READ-GESTURE is called, is expected to unparse
+        ;; the ACCEPT-RESULT. This way we can reuse results if a nested ACCEPT
+        ;; is called without intervening STREAM-READ-GESTURE calls.
+        nil)))
 
 (defun accept-3 (stream type
                  &key (view (stream-default-view stream))

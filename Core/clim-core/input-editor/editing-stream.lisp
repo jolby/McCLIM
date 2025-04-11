@@ -166,18 +166,21 @@
 
 (defmethod stream-process-gesture
     ((stream standard-input-editing-stream) gesture type)
+  (when (typep gesture 'accept-result)
+    (let ((cursor (find-cursor stream :scan)))
+      (smooth-erase-item (find-cursor stream :scan))
+      (replace-input stream (accept-result-items gesture)
+                     :rescan nil
+                     :buffer-start cursor)
+      (return-from stream-process-gesture t)))
   (handle-input-editor-event stream gesture))
 
 (defmethod stream-read-gesture :around
     ((stream standard-input-editing-stream) &rest args &key peek-p &allow-other-keys)
-  (when (not peek-p)
-    (return-from stream-read-gesture (call-next-method)))
-  (let ((scan-cursor (find-cursor stream :scan)))
-    (if (cluffer:end-of-buffer-p scan-cursor)
-        (when-let ((gesture (apply #'call-next-method stream :peek-p nil args)))
-          (stream-unread-gesture stream gesture)
-          gesture)
-        (smooth-peek-item scan-cursor))))
+  (when-let ((gesture (apply #'call-next-method stream :peek-p nil args)))
+    (when peek-p
+      (stream-unread-gesture stream gesture))
+    gesture))
 
 (defmethod stream-read-gesture
     ((stream standard-input-editing-stream) &rest args &key peek-p &allow-other-keys)
