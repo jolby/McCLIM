@@ -66,11 +66,13 @@
   #+sbcl (declare (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
   (with-stream-designator (stream '*standard-input*)
     (with-keywords-removed (args (:input-sensitizer :initial-contents :class))
-      `(invoke-with-input-editing ,stream
-                                  #'(lambda (,stream) ,@body)
-                                  ,input-sensitizer ,initial-contents
-                                  ,class
-                                  ,@args))))
+      (let ((cont (gensym "CONT")))
+        `(block with-input-editing
+           (flet ((,cont (,stream) ,@body))
+             (invoke-with-input-editing ,stream (function ,cont)
+                                        ,input-sensitizer ,initial-contents
+                                        ,class
+                                        ,@args)))))))
 
 ;;; When the continuation finishes before the whole buffer is scanned, or when
 ;;; we encounter the parser error, we want to read the next gesture to avoid a

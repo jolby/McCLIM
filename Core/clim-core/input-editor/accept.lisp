@@ -22,8 +22,8 @@
 
 (defun accept-3 (stream type
                  &key (view (stream-default-view stream))
-                   (default nil defaultp)
-                   (default-type nil default-type-p)
+                      (default nil defaultp)
+                      (default-type nil default-type-p)
                  &allow-other-keys)
   (when (and defaultp (not default-type-p))
     (error ":DEFAULT specified without :DEFAULT-TYPE."))

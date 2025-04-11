@@ -180,7 +180,7 @@
                      (apply #'call-next-method stream :peek-p nil args))
                    (let ((gesture (smooth-forward-item scan-cursor)))
                      (cond
-                       ((noise-gesture-p gesture)
+                       ((noise-string-p gesture)
                         gesture)
                        ;; FIXME An activator can be in the input buffer i.e if
                        ;; the caller used REPLACE-INPUT. What should we do then?
@@ -191,7 +191,7 @@
                        (t
                         (return-from stream-read-gesture gesture)))))
              (cond
-               ((noise-gesture-p gesture)
+               ((noise-string-p gesture)
                 nil)
                ((or (null gesture)
                     (abort-gesture-p gesture))
@@ -252,6 +252,9 @@
    (string :initform nil :accessor accept-result-string)
    (acceptable-p :accessor accept-result-string-acceptable-p)))
 
+(defun accept-result-p (gesture)
+  (typep gesture 'accept-result))
+
 (defmethod initialize-instance :after ((self accept-result) &key)
   (present-accept-result-to-string self))
 
@@ -293,7 +296,7 @@
   ((format-string :initarg :format-string :reader noise-string-format-string)
    (format-args :initarg :format-args :reader noise-string-format-args)))
 
-(defun noise-gesture-p (gesture)
+(defun noise-string-p (gesture)
   (typep gesture 'noise-string))
 
 ;;; FIXME if we rescan, after reaching the last edited element (IP?) noise
