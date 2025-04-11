@@ -146,6 +146,9 @@
            (when (and replace-input
                       (getf options :echo t)
                       (not (stream-rescanning-p stream)))
+             ;; Remove all items in the current chunk before creating the accept
+             ;; result to not capture unmatching values in ACCEPT-RESULT-ITEMS.
+             (replace-input stream "" :rescan nil)
              (presentation-replace-input stream object object-type view :rescan nil))
            (return-from accept-1
              (values accepted-object accepted-type))))))

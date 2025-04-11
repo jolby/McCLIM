@@ -123,22 +123,35 @@
                   (stream-write-char stream item))
                  (noise-string
                   (surrounding-output-with-border (stream :filled t :padding 0
-                                                          :ink (compose-in +light-green+ (make-opacity .5)))
+                                                          :ink (compose-in +dark-green+ (make-opacity .2)))
                     (apply #'format stream
                            (noise-string-format-string item)
                            (noise-string-format-args item))))
+                 ;; We can replay the accpet result in three ways:
+                 ;; - PRESENT it using saved parameters - this drops noise gestuers and internal structuer
+                 ;; - WITH-OUTPUT-AS-PRESENTATION and print ACCEPT-RESULT-STRING - ditto
+                 ;; - WITH-OUTPUT-AS-PRESENTATION and descend to ACCEPT-RESULT-ITEMS - preserves everything
                  (accept-result
-                  (surrounding-output-with-border (stream :filled t :padding 0 :padding-left 5
-                                                          :outline-ink +black+
-                                                          :ink (compose-in +light-blue+ (make-opacity .8)))
+                  (surrounding-output-with-border (stream :filled t :padding 0
+                                                          :ink (compose-in +dark-blue+ (make-opacity .2)))
+                    #+ (or)
                     (present (accept-result-object item)
                              (accept-result-type item)
                              :view (accept-result-view item)
                              :for-context-type (accept-result-for-context-type item)
-                             :stream stream)))
+                             :stream stream)
+                    (with-output-as-presentation (stream (accept-result-object item)
+                                                         (accept-result-type item)
+                                                         :single-box t)
+                      ;; When the presentation is selected with a pointer, then
+                      ;; it is not a result of parsing the buffer. In that case
+                      ;; we include it as is.
+                      (if (emptyp (accept-result-items item))
+                          (stream-write-string stream (accept-result-string item))
+                          (map nil #'write-item (accept-result-items item))))))
                  (otherwise
                   (stream-write-string stream (present-to-string item))))))
-      (surrounding-output-with-border (stream :filled t :padding 0 :ink +light-pink+)
+      (surrounding-output-with-border (stream :padding 0)
         (tagbody
          :next
            (when (cursor= scan edit)
@@ -250,8 +263,15 @@
    (view :initarg :view :reader accept-result-view)
    (for-context-type :initarg :for-context-type :reader accept-result-for-context-type)
    (query-identifier :initarg :query-identifier :reader accept-result-query-identifier)
-   ;; Caching.
+   ;; Items contain the original slice of the input buffer and may contain noise
+   ;; strings, accept results and characters. This is used to unparse a result
+   ;; and to reply in the input buffer.
+   (items :initarg :items :accessor accept-result-items)
+   ;; String is a textual representation of the accept result freshly consed by
+   ;; calling PRESENT-TO-STRING.
    (string :initform nil :accessor accept-result-string)
+   ;; ACCEPTABLE-P denotes whether PRESENT-TO-STRING was successful to print the
+   ;; object with :ACCEPTABLY T.
    (acceptable-p :accessor accept-result-string-acceptable-p)))
 
 (defun accept-result-p (gesture)
@@ -320,8 +340,7 @@
                                (buffer-start (stream-zero-pointer stream))
                                rescan)
   (let* ((scan-cursor (find-cursor stream :scan))
-         (replace-slide (find-slide stream :replace)))
-    (move-buffer-slide replace-slide buffer-start scan-cursor)
+         (replace-slide (find-slide stream :replace buffer-start scan-cursor)))
     (smooth-replace-input replace-slide new-input :start start :end end)
     (if rescan
         (queue-rescan stream)
@@ -330,14 +349,19 @@
 
 (defmethod presentation-replace-input
     ((stream standard-input-editing-stream) object type view
-     &key (buffer-start nil buffer-start-supplied-p)
-          (rescan nil rescan-supplied-p)
+     &key (buffer-start (stream-zero-pointer stream))
+          (rescan nil)
           query-identifier
           (for-context-type type))
-  (let ((result (make-instance 'accept-result
-                               :object object :type type :view view
-                               :for-context-type for-context-type
-                               :query-identifier query-identifier)))
-    (apply #'replace-input stream (vector result)
-           `(,@(and buffer-start-supplied-p `(:buffer-start ,buffer-start))
-             ,@(and rescan-supplied-p `(:rescan ,rescan))))))
+  (let* ((scan-cursor (find-cursor stream :scan))
+         (replace-slide (find-slide stream :replace buffer-start scan-cursor))
+         (accept-result (make-instance 'accept-result
+                                       :object object :type type :view view
+                                       :items (slide-items replace-slide)
+                                       :for-context-type for-context-type
+                                       :query-identifier query-identifier)))
+    (smooth-replace-input replace-slide (vector accept-result))
+    (if rescan
+        (queue-rescan stream)
+        (smooth-set-position scan-cursor (rcursor replace-slide)))
+    (stream-scan-pointer stream)))
