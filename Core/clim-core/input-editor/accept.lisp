@@ -20,32 +20,23 @@
 ;;; ACCEPT-2 estabilishes accelerators (activations and delimiters)
 ;;; ACCEPT-1 creates input editing context and handles empty input
 
-(defun accept-3 (stream type
-                 &key (view (stream-default-view stream))
-                      (default nil defaultp)
-                      (default-type type default-type-p)
-                 &allow-other-keys)
+(defun stream-read-accept-result (stream type)
   (let ((gesture (stream-read-gesture stream :peek-p t :timeout 0)))
     (when (typep gesture 'accept-result)
       (stream-read-gesture stream)
-      (let ((result-object (accept-result-object gesture))
-            (result-type (accept-result-type gesture)))
-        (cond
-          ((presentation-subtypep result-type type)
-           (return-from accept-3
-             (values result-object result-type)))
-          ((presentation-typep result-object type)
-           (return-from accept-3
-             (values result-object type)))
-          (T
-           ;; Unparse the result into the input buffer.
-           (replace-input stream (accept-result-string gesture))
-           ;; We insert also unacceptable string, so the user can see what was
-           ;; unparsed, but if we want to simply remove the unacceptable object:
-           #+ (or)
-           (if (accept-result-string-acceptable-p gesture)
-               (replace-input stream (accept-result-string gesture))
-               (replace-input stream "")))))))
+      ;; The accept result that we can use.
+      (when (presentation-subtypep (accept-result-type gesture) type)
+        (return-from stream-read-accept-result gesture))
+      ;; The accept result that we can't use.
+      ;; Unparse it into the input buffer.
+      (replace-input stream (accept-result-string gesture)))
+    nil))
+
+(defun accept-3 (stream type
+                 &key (view (stream-default-view stream))
+                      (default nil defaultp)
+                      (default-type type)
+                 &allow-other-keys)
   (if defaultp
       (funcall-presentation-generic-function accept type stream view
                                              :default default
@@ -118,10 +109,14 @@
         (initial-contents (if insert-default (list default default-type) "")))
     (with-input-editing (stream :initial-contents initial-contents)
       (flet ((invoke-accept (stream)
-               (multiple-value-setq (accepted-object accepted-type)
-                 (apply #'accept-2 stream type args))
-               (orf accepted-type type)
-               (presentation-replace-input stream accepted-object accepted-type view :rescan nil))
+               (if-let ((result (stream-read-accept-result stream type)))
+                 (setf accepted-object (accept-result-object result)
+                       accepted-type (accept-result-type result))
+                 (multiple-value-bind (object object-type)
+                     (apply #'accept-2 stream type args)
+                   (setf accepted-object object
+                         accepted-type (or object-type type))
+                   (presentation-replace-input stream accepted-object accepted-type view :rescan nil))))
              ;; This handler can be invoked only after the activation gesture
              ;; was pressed, so we should escape the input editing context.
              ;; Otherwise the rescan loop would handle the condition.
