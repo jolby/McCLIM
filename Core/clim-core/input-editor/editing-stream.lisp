@@ -117,38 +117,40 @@
          (above (- (text-style-ascent ts stream) 2))
          (below (+ (- (text-style-descent ts stream)) 2))
          (stream (encapsulating-stream-stream stream)))
-    (surrounding-output-with-border (stream :filled t :padding 0
-                                            :ink +light-pink+)
-      (tagbody
-       :next
-         (when (cursor= scan edit)
-           ;; FIXME? We draw "before" the line to avoid moving the cursor.
-           (with-room-for-graphics (stream)
-             (draw-line* stream -1 below -1 above
-                         :line-thickness 2
-                         :ink (compose-in +red+ (make-opacity .8)))))
-         (unless (cluffer:end-of-buffer-p scan)
-           (let ((item (smooth-forward-item scan)))
-             (typecase item
-               (character
-                (stream-write-char stream item))
-               (noise-string
-                (surrounding-output-with-border (stream :filled t :padding 0
-                                                        :ink (compose-in +light-green+ (make-opacity .5)))
-                  (apply #'format stream
-                         (noise-string-format-string item)
-                         (noise-string-format-args item))))
-               (accept-result
-                (surrounding-output-with-border (stream :filled t :padding 0
-                                                        :ink (compose-in +light-blue+ (make-opacity .8)))
-                  (present (accept-result-object item)
-                           (accept-result-type item)
-                           :view (accept-result-view item)
-                           :for-context-type (accept-result-for-context-type item)
-                           :stream stream)))
-               (otherwise
-                (stream-write-string stream (present-to-string item)))))
-           (go :next))))
+    (labels ((write-item (item)
+               (typecase item
+                 (character
+                  (stream-write-char stream item))
+                 (noise-string
+                  (surrounding-output-with-border (stream :filled t :padding 0
+                                                          :ink (compose-in +light-green+ (make-opacity .5)))
+                    (apply #'format stream
+                           (noise-string-format-string item)
+                           (noise-string-format-args item))))
+                 (accept-result
+                  (surrounding-output-with-border (stream :filled t :padding 0 :padding-left 5
+                                                          :outline-ink +black+
+                                                          :ink (compose-in +light-blue+ (make-opacity .8)))
+                    (present (accept-result-object item)
+                             (accept-result-type item)
+                             :view (accept-result-view item)
+                             :for-context-type (accept-result-for-context-type item)
+                             :stream stream)))
+                 (otherwise
+                  (stream-write-string stream (present-to-string item))))))
+      (surrounding-output-with-border (stream :filled t :padding 0 :ink +light-pink+)
+        (tagbody
+         :next
+           (when (cursor= scan edit)
+             ;; FIXME? We draw "before" the line to avoid moving the cursor.
+             (with-room-for-graphics (stream)
+               (draw-line* stream -1 below -1 above
+                           :line-thickness 2
+                           :ink (compose-in +red+ (make-opacity .8)))))
+           (unless (cluffer:end-of-buffer-p scan)
+             (let ((item (smooth-forward-item scan)))
+               (write-item item))
+             (go :next)))))
     (smooth-set-position scan sp)))
 
 
