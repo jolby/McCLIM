@@ -67,7 +67,11 @@
    (with-activation-gestures (activators :override override-activators))
    (with-delimiter-gestures (delimiters :override override-delimiters))
    (with-accelerator-gestures ((append *activation-gestures* *delimiter-gestures*)))
-   (multiple-value-prog1 (apply #'accept-3 stream type args)
+   (multiple-value-prog1 (if-let ((result (stream-read-accept-result stream type)))
+                           (let ((object (accept-result-object result))
+                                 (type (accept-result-type result)))
+                             (values object type result))
+                           (apply #'accept-3 stream type args))
      ;; Eat trailing activation and delimiter gestures.
      (unless *recursive-accept-p*
        (when-let ((gesture (read-gesture :stream stream :peek-p t)))
@@ -109,13 +113,11 @@
         (initial-contents (if insert-default (list default default-type) "")))
     (with-input-editing (stream :initial-contents initial-contents)
       (flet ((invoke-accept (stream)
-               (if-let ((result (stream-read-accept-result stream type)))
-                 (setf accepted-object (accept-result-object result)
-                       accepted-type (accept-result-type result))
-                 (multiple-value-bind (object object-type)
-                     (apply #'accept-2 stream type args)
-                   (setf accepted-object object
-                         accepted-type (or object-type type))
+               (multiple-value-bind (object object-type result)
+                   (apply #'accept-2 stream type args)
+                 (setf accepted-object object
+                       accepted-type (or object-type type))
+                 (unless (accept-result-p result)
                    (presentation-replace-input stream accepted-object accepted-type view :rescan nil))))
              ;; This handler can be invoked only after the activation gesture
              ;; was pressed, so we should escape the input editing context.
