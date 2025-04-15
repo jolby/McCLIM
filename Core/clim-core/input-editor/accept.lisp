@@ -32,6 +32,28 @@
         ;; is called without intervening STREAM-READ-GESTURE calls.
         nil)))
 
+(defun stream-unparse-accept-result (stream gesture)
+  (check-type gesture accept-result)
+  (stream-unread-gesture stream gesture)
+  (stream-discard-gesture stream gesture)
+  (replace-input stream (accept-result-token gesture)
+                 :rescan t :buffer-start (stream-scan-pointer stream))
+  (redraw-input-buffer stream))
+
+(defun stream-ensure-accept-result (stream type &rest args)
+  (if-let ((result (stream-read-accept-result stream type)))
+    (let ((gesture (stream-read-gesture stream :timeout 0 :peek-p t)))
+      (if (or (null gesture)
+              (delimiter-gesture-p gesture)
+              (activation-gesture-p gesture))
+          (let ((object (accept-result-object result))
+                (type (accept-result-type result)))
+            (values object type result))
+          (progn
+            (stream-unparse-accept-result stream result)
+            (apply #'accept-3 stream type args))))
+    (apply #'accept-3 stream type args)))
+
 (defun accept-3 (stream type
                  &key (view (stream-default-view stream))
                       (default nil defaultp)
@@ -67,11 +89,7 @@
    (with-activation-gestures (activators :override override-activators))
    (with-delimiter-gestures (delimiters :override override-delimiters))
    (with-accelerator-gestures ((append *activation-gestures* *delimiter-gestures*)))
-   (multiple-value-prog1 (if-let ((result (stream-read-accept-result stream type)))
-                           (let ((object (accept-result-object result))
-                                 (type (accept-result-type result)))
-                             (values object type result))
-                           (apply #'accept-3 stream type args))
+   (multiple-value-prog1 (apply #'stream-ensure-accept-result stream type args)
      ;; Eat trailing activation and delimiter gestures.
      (unless *recursive-accept-p*
        (when-let ((gesture (read-gesture :stream stream :peek-p t)))

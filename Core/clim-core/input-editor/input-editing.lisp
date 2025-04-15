@@ -127,6 +127,7 @@
                          (setf activated-p t))))))
               (loop
                 (reset-scan-pointer editing-stream sp)
+                (erase-typeout editing-stream)
                 (let ((results (multiple-value-list
                                 (funcall continuation editing-stream))))
                   (when activated-p

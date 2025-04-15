@@ -126,10 +126,9 @@
                     (apply #'format stream
                            (noise-string-format-string item)
                            (noise-string-format-args item))))
-                 ;; We can replay the accpet result in three ways:
-                 ;; - PRESENT it using saved parameters - this drops noise gestuers and internal structure
-                 ;; - WITH-OUTPUT-AS-PRESENTATION and print ACCEPT-RESULT-STRING - ditto
-                 ;; - WITH-OUTPUT-AS-PRESENTATION and descend to ACCEPT-RESULT-ITEMS - preserves everything
+                 ;; We can replay the accept result in two ways:
+                 ;; - PRESENT the object anew using saved parameters
+                 ;; - Use a cached value (vector or string) that may preserve the source string
                  (accept-result
                   (surrounding-output-with-border (stream :shape :underline :ink +red+)
                     #+ (or)
@@ -144,9 +143,7 @@
                       ;; When the presentation is selected with a pointer, then
                       ;; it is not a result of parsing the buffer. In that case
                       ;; we include it as is.
-                      (if (emptyp (accept-result-items item))
-                          (stream-write-string stream (accept-result-string item))
-                          (map nil #'write-item (accept-result-items item))))))
+                      (map nil #'write-item (accept-result-token item)))))
                  (otherwise
                   (stream-write-string stream (present-to-string item))))))
       (tagbody
@@ -169,7 +166,7 @@
   (when (typep gesture 'accept-result)
     (let ((cursor (find-cursor stream :scan)))
       (smooth-erase-item (find-cursor stream :scan))
-      (replace-input stream (accept-result-items gesture)
+      (replace-input stream (accept-result-token gesture)
                      :rescan nil
                      :buffer-start cursor)
       (return-from stream-process-gesture t)))
@@ -276,6 +273,14 @@
 
 (defun accept-result-p (gesture)
   (typep gesture 'accept-result))
+
+;;; This operator should be used when invoking REPLACE-INPUT to unparse results.
+;;; In the future we may i.e decide to always recompute the presentation string.
+(defun accept-result-token (result)
+  (let ((items (accept-result-items result)))
+    (if (not (emptyp items))
+        items
+        (accept-result-string result))))
 
 (defmethod initialize-instance :after ((self accept-result) &key)
   (present-accept-result-to-string self))
