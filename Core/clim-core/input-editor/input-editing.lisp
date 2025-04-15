@@ -110,7 +110,7 @@
                      (with-input-editor-typeout (editing-stream :erase t)
                        (with-drawing-options (editing-stream :ink +light-pink+
                                                              :text-size :smaller)
-                         (format editing-stream "~a.~%Issue :ABORT gesture to resign." c)))
+                         (format editing-stream "~a~%Issue :ABORT gesture to resign." c)))
                      (redraw-input-buffer editing-stream)
                      (setf activated-p nil)
                      ;; To avoid a busy loop ensure progress by processing the

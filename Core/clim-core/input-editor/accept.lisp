@@ -186,15 +186,17 @@
   (let ((token (read-token stream)))
     (if (string= "" token)
         (input-not-of-required-type token ptype)
-        (let ((result (handler-case (read-from-string token)
-                        (error (c)
-                          (declare (ignore c))
-                          (simple-parse-error "Error parsing ~S for presentation type ~S"
-                                              token
-                                              ptype)))))
-          (if (presentation-typep result ptype)
-              (values result ptype)
-              (input-not-of-required-type result ptype))))))
+        (multiple-value-bind (result position)
+            (handler-case (read-from-string token)
+              (error (c)
+                (input-parsing-error token ptype c)))
+          (cond
+            ((not (presentation-typep result ptype))
+             (input-not-of-required-type result ptype))
+            ((< position (length token))
+             (input-contains-junk token position))
+            (t
+             (values result ptype)))))))
 
 (defun accept-using-completion (type stream func
                                 &rest complete-with-input-key-args)

@@ -29,6 +29,13 @@ for format."
   (error 'simple-parse-error
          :format-control format-string :format-arguments format-args))
 
+(defun input-parsing-error (token ptype condition)
+  (declare (ignore condition))
+  (simple-parse-error "Error parsing ~S for presentation type ~s." token ptype))
+
+(defun input-contains-junk (token pos)
+  (simple-parse-error "Junk in token ~s (~s)." token pos))
+
 (define-condition input-not-of-required-type (parse-error)
   ((string :reader not-required-type-string :initarg :string)
    (type :reader not-required-type-type :initarg :type))
