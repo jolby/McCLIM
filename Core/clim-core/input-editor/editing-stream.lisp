@@ -174,7 +174,8 @@
 
 (defmethod stream-read-gesture :around
     ((stream standard-input-editing-stream) &rest args &key peek-p &allow-other-keys)
-  (when-let ((gesture (apply #'call-next-method stream :peek-p nil args)))
+  (when-let ((gesture (with-accelerator-gestures (nil :override peek-p)
+                        (apply #'call-next-method stream :peek-p nil args))))
     (when peek-p
       (stream-unread-gesture stream gesture))
     gesture))
@@ -243,7 +244,8 @@
       (when (eql (smooth-peek-item (find-cursor stream :scan)) gesture)
         (smooth-delete-item (find-cursor stream :scan))
         (redraw-input-buffer stream))
-      (stream-read-gesture (encapsulating-stream-stream stream))))
+      (with-accelerator-gestures (nil :override t)
+        (stream-read-gesture (encapsulating-stream-stream stream)))))
 
 
 ;;; The input editor may hold objects that are not characters. Most notably it

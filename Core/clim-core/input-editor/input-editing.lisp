@@ -145,7 +145,7 @@
                                   :input-sensitizer input-sensitizer
                                   :initial-contents initial-contents
                                   :class class)
-               (input-editing-rescan-loop editing-stream continuation))
+               (funcall continuation editing-stream))
           (erase-typeout editing-stream)))
       (funcall continuation stream)))
 
@@ -156,12 +156,12 @@
   (unless (stream-rescanning-p stream)
     (let ((sp (stream-scan-pointer stream)))
       (if (stringp initial-contents)
-          (replace-input stream initial-contents :buffer-start sp :rescan t)
+          (replace-input stream initial-contents :buffer-start sp)
           (presentation-replace-input stream
                                       (first initial-contents)
                                       (second initial-contents)
                                       (stream-default-view stream)
-                                      :buffer-start sp :rescan t))))
+                                      :buffer-start sp))))
   (input-editing-rescan-loop stream continuation))
 
 (defmethod invoke-with-input-editing :around ((stream extended-output-stream)
