@@ -16,7 +16,6 @@
 ;;; ACCEPT-1 is specified to do so many things... We provide functions that
 ;;; implement separately various aspects:
 ;;;
-;;; ACCEPT-3 invokes the presentation method
 ;;; ACCEPT-2 estabilishes accelerators (activations and delimiters)
 ;;; ACCEPT-1 creates input editing context and handles empty input
 
@@ -40,30 +39,29 @@
                  :rescan t :buffer-start (stream-scan-pointer stream))
   (redraw-input-buffer stream))
 
-(defun stream-ensure-accept-result (stream type &rest args)
-  (if-let ((result (stream-read-accept-result stream type)))
-    (let ((gesture (stream-read-gesture stream :timeout 0 :peek-p t)))
-      (if (or (null gesture)
-              (delimiter-gesture-p gesture)
-              (activation-gesture-p gesture))
-          (let ((object (accept-result-object result))
-                (type (accept-result-type result)))
-            (values object type result))
-          (progn
-            (stream-unparse-accept-result stream result)
-            (apply #'accept-3 stream type args))))
-    (apply #'accept-3 stream type args)))
-
-(defun accept-3 (stream type
-                 &key (view (stream-default-view stream))
-                      (default nil defaultp)
-                      (default-type type)
-                 &allow-other-keys)
-  (if defaultp
-      (funcall-presentation-generic-function accept type stream view
-                                             :default default
-                                             :default-type default-type)
-      (funcall-presentation-generic-function accept type stream view)))
+(defun stream-ensure-accept-result (stream type
+                                    &key (view (stream-default-view stream))
+                                         (default nil defaultp)
+                                         (default-type type)
+                                    &allow-other-keys)
+  (flet ((call-accept ()
+           (if defaultp
+               (funcall-presentation-generic-function accept type stream view
+                                                      :default default
+                                                      :default-type default-type)
+               (funcall-presentation-generic-function accept type stream view))))
+    (if-let ((result (stream-read-accept-result stream type)))
+      (let ((gesture (stream-read-gesture stream :timeout 0 :peek-p t)))
+        (if (or (null gesture)
+                (delimiter-gesture-p gesture)
+                (activation-gesture-p gesture))
+            (let ((object (accept-result-object result))
+                  (type (accept-result-type result)))
+              (values object type result))
+            (progn
+              (stream-unparse-accept-result stream result)
+              (call-accept))))
+      (call-accept))))
 
 (defun accept-2 (stream type &rest args
                  &key (activation-gestures nil activatorsp)
