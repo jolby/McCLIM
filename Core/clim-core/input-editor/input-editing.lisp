@@ -134,7 +134,11 @@
                     (return-from input-editing-rescan-loop
                       (apply #'values results)))
                   ;; Ditto, ensure progress to avoid a busy loop.
-                  (stream-read-next-real-gesture editing-stream))))))))
+                  (stream-read-next-real-gesture editing-stream)
+                  ;; The real gesture could have been the activator(!).
+                  (when activated-p
+                    (return-from input-editing-rescan-loop
+                      (apply #'values results))))))))))
 
 (defmethod invoke-with-input-editing
     (stream continuation input-sensitizer initial-contents class)

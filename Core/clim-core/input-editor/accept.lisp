@@ -63,37 +63,38 @@
               (call-accept))))
       (call-accept))))
 
-(defun accept-2 (stream type &rest args
-                 &key (activation-gestures nil activatorsp)
-                      (additional-activation-gestures nil additional-activators-p)
-                      (delimiter-gestures nil delimitersp)
-                      (additional-delimiter-gestures nil additional-delimiters-p)
-                 &allow-other-keys)
-  (when (and activatorsp additional-activators-p)
-    (error "Only one of :ACTIVATION-GESTURES or ~
-            :ADDITIONAL-ACTIVATION-GESTURES may be passed to ACCEPT."))
-  (when (and delimitersp additional-delimiters-p)
-    (error "Only one of :DELIMITER-GESTURES or ~
-            :ADDITIONAL-DELIMITER-GESTURES may be passed to ACCEPT."))
-  (nest
-   (multiple-value-bind (activators override-activators)
-       (if (or activatorsp additional-activators-p *activation-gestures*)
-           (values (or activation-gestures additional-activation-gestures) activatorsp)
-           *standard-activation-gestures*))
-   (multiple-value-bind (delimiters override-delimiters)
-       (if (or delimitersp additional-delimiters-p *delimiter-gestures*)
-           (values (or delimiter-gestures additional-delimiter-gestures) delimitersp)
-           nil))
-   (with-activation-gestures (activators :override override-activators))
-   (with-delimiter-gestures (delimiters :override override-delimiters))
-   (with-accelerator-gestures ((append *activation-gestures* *delimiter-gestures*)))
-   (multiple-value-prog1 (apply #'stream-ensure-accept-result stream type args)
-     ;; Eat trailing activation and delimiter gestures.
-     (unless *recursive-accept-p*
-       (when-let ((gesture (read-gesture :stream stream :peek-p t)))
-         (when (or (activation-gesture-p gesture)
-                   (delimiter-gesture-p gesture))
-           (stream-discard-gesture stream gesture)))))))
+(defmacro with-accept-activators ((stream
+                                   activators activatorsp additional-activators-p
+                                   delimiters delimitersp additional-delimiters-p)
+                                  &body body)
+  (with-gensyms (gesture override-activators override-delimiters)
+    (once-only (activators delimiters)
+      `(progn
+         (when (and ,activatorsp ,additional-activators-p)
+           (error "Only one of :ACTIVATION-GESTURES or ~
+                   :ADDITIONAL-ACTIVATION-GESTURES may be passed to ACCEPT."))
+         (when (and delimitersp additional-delimiters-p)
+           (error "Only one of :DELIMITER-GESTURES or ~
+                   :ADDITIONAL-DELIMITER-GESTURES may be passed to ACCEPT."))
+         (nest
+          (multiple-value-bind (,activators ,override-activators)
+              (if (or ,activatorsp ,additional-activators-p *activation-gestures*)
+                  (values ,activators ,activatorsp)
+                  *standard-activation-gestures*))
+          (multiple-value-bind (,delimiters ,override-delimiters)
+              (if (or ,delimitersp ,additional-delimiters-p *delimiter-gestures*)
+                  (values ,delimiters ,delimitersp)
+                  nil))
+          (with-activation-gestures (,activators :override ,override-activators))
+          (with-delimiter-gestures (,delimiters :override ,override-delimiters))
+          (with-accelerator-gestures ((append *activation-gestures* *delimiter-gestures*)))
+          (multiple-value-prog1 (progn ,@body)
+            ;; Eat trailing activation and delimiter gestures.
+            (unless *recursive-accept-p*
+              (when-let ((,gesture (read-gesture :stream stream :peek-p t :timeout 0)))
+                (when (or (activation-gesture-p ,gesture)
+                          (delimiter-gesture-p ,gesture))
+                  (stream-discard-gesture ,stream ,gesture))))))))))
 
 (defun accept-1 (stream type &rest args
                  &key (view (stream-default-view stream))
@@ -108,63 +109,60 @@
                       prompt-mode
                       display-default
                       query-identifier
-                      activation-gestures
-                      additional-activation-gestures
-                      delimiter-gestures
-                      additional-delimiter-gestures)
+                      (activation-gestures nil activatorsp)
+                      (additional-activation-gestures nil additional-activators-p)
+                      (delimiter-gestures nil delimitersp)
+                      (additional-delimiter-gestures nil additional-delimiters-p))
   (declare (ignore provide-default history active-p
                    prompt prompt-mode
-                   display-default query-identifier
-                   activation-gestures
-                   additional-activation-gestures
-                   delimiter-gestures
-                   additional-delimiter-gestures))
-  (cond
-    ((and defaultp (not (presentation-typep default default-type)))
-     (error "The specified :DEFAULT is not PRESENTATION-TYPEP to ~S." default-type))
-    ((and insert-default (null defaultp))
-     (error ":INSERT-DEFAULT is true while :DEFAULT is not specified.")))
+                   display-default query-identifier))
   (let ((accepted-object nil)
         (accepted-type 'null)
         (initial-contents (if insert-default (list default default-type) "")))
-    (with-input-editing (stream :initial-contents initial-contents)
-      (flet ((invoke-accept (stream)
-               (multiple-value-bind (object object-type result)
-                   (apply #'accept-2 stream type args)
-                 (setf accepted-object object
-                       accepted-type (or object-type type))
-                 (unless (accept-result-p result)
-                   (presentation-replace-input stream accepted-object accepted-type view :rescan nil))))
-             ;; This handler can be invoked only after the activation gesture
-             ;; was pressed, so we should escape the input editing context.
-             ;; Otherwise the rescan loop would handle the condition.
-             (empty-input-handler (c)
-               (let ((string (not-required-type-string c)))
-                 (when (and (typep string 'sequence) (emptyp string))
-                   (unless defaultp
-                     (simple-parse-error "Empty input for type ~S with no supplied default." type))
-                   (setf accepted-object default accepted-type default-type)
-                   (presentation-replace-input stream default default-type view :rescan nil)
-                   (return-from accept-1
-                     (values accepted-object accepted-type))))))
-        (with-input-context (type)
-            (object object-type event options)
-            (handler-bind ((input-not-of-required-type #'empty-input-handler))
-              (invoke-accept stream)
-              (values accepted-object accepted-type))
-          ;; A presentation was clicked on, or something.
-          (t
-           (setf accepted-object object
-                 accepted-type (or object-type type))
-           (when (and replace-input
-                      (getf options :echo t)
-                      (not (stream-rescanning-p stream)))
-             ;; Remove all items in the current chunk before creating the accept
-             ;; result to not capture unmatching values in ACCEPT-RESULT-ITEMS.
-             (replace-input stream "" :rescan nil)
-             (presentation-replace-input stream object object-type view :rescan nil))
-           (return-from accept-1
-             (values accepted-object accepted-type))))))
+    (nest
+     (with-accept-activators (stream
+                              (or activation-gestures additional-activation-gestures)
+                              activatorsp additional-activators-p
+                              (or delimiter-gestures additional-delimiter-gestures)
+                              delimitersp additional-delimiters-p))
+     (with-input-editing (stream :initial-contents initial-contents))
+     (flet ((invoke-accept (stream)
+              (multiple-value-bind (object object-type result)
+                  (apply #'stream-ensure-accept-result stream type args)
+                (setf accepted-object object
+                      accepted-type (or object-type type))
+                (unless (accept-result-p result)
+                  (presentation-replace-input stream accepted-object accepted-type view :rescan nil))))
+            ;; This handler can be invoked only after the activation gesture
+            ;; was pressed, so we should escape the input editing context.
+            ;; Otherwise the rescan loop would handle the condition.
+            (empty-input-handler (c)
+              (let ((string (not-required-type-string c)))
+                (when (and (typep string 'sequence) (emptyp string))
+                  (unless defaultp
+                    (simple-parse-error "Empty input for type ~S with no supplied default." type))
+                  (setf accepted-object default accepted-type default-type)
+                  (presentation-replace-input stream default default-type view :rescan nil)
+                  (return-from accept-1
+                    (values accepted-object accepted-type)))))))
+     (with-input-context (type)
+         (object object-type event options)
+         (handler-bind ((input-not-of-required-type #'empty-input-handler))
+           (invoke-accept stream)
+           (values accepted-object accepted-type))
+       ;; A presentation was clicked on, or something.
+       (t
+        (setf accepted-object object
+              accepted-type (or object-type type))
+        (when (and replace-input
+                   (getf options :echo t)
+                   (not (stream-rescanning-p stream)))
+          ;; Remove all items in the current chunk before creating the accept
+          ;; result to not capture unmatching values in ACCEPT-RESULT-ITEMS.
+          (replace-input stream "" :rescan nil)
+          (presentation-replace-input stream object object-type view :rescan nil))
+        (return-from accept-1
+          (values accepted-object accepted-type)))))
     (values accepted-object accepted-type)))
 
 ;;; XXX This needs work! It needs to do everything that accept does for
