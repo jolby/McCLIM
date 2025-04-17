@@ -801,6 +801,7 @@ be forms containing FORM."
     (princ ">" *debug-io*))
   (princ " " *debug-io*)
   (apply #'format *debug-io* fmt args)
+  (finish-output *debug-io*)
   (let ((*level* (1+ *level*)))
     (funcall cont)))
 
