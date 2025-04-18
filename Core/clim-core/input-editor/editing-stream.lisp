@@ -189,11 +189,8 @@
                      (cond
                        ((noise-string-p gesture)
                         gesture)
-                       ;; FIXME An activator can be in the input buffer i.e if
-                       ;; the caller used REPLACE-INPUT. What should we do then?
-                       ;; For now let's do nothing. -- jd 2025-04-08
-                       #+ (or)
-                       ((activation-gesture-p gesture)
+                       ((accelerator-gesture-p gesture)
+                        (signal 'accelerator-gesture :event gesture)
                         (return-from stream-read-gesture gesture))
                        (t
                         (return-from stream-read-gesture gesture)))))
