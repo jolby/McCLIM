@@ -358,6 +358,8 @@
           (rescan nil)
           query-identifier
           (for-context-type type))
+  ;; disable presentation-replace-input
+  #+ (or)
   (let* ((scan-cursor (find-cursor stream :scan))
          (replace-slide (find-slide stream :replace buffer-start scan-cursor))
          (accept-result (make-instance 'accept-result
