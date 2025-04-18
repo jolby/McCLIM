@@ -92,11 +92,15 @@
             (handler-bind
                 ((rescan-condition
                    (lambda (c)
-                     (declare (ignore c))
-                     ;; FIXME it is possible that we edit items before the scan
-                     ;; pointer (or backspace so that fill pointer is before
-                     ;; this scan pointer). Handle that gracefully and escape
-                     ;; the outer context then.
+                     ;; FIXME the rescan may be necessary for our input editing
+                     ;; context, but it may be also because something "before"
+                     ;; our context has changed. The rescan condition could have
+                     ;; a pointer to the changed element and resignal when that
+                     ;; pointer is before the initial position. -- jd 2025-04-18
+                     #+ (or)
+                     (when (< (rescan-position c) sp)
+                       (error c))
+                     (signal c)
                      (reset-scan-pointer editing-stream sp)
                      (return-from rescan nil)))
                  (abort-gesture
