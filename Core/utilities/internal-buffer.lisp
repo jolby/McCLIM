@@ -583,7 +583,7 @@
               (character
                (princ item str))
               (accept-result
-               (princ (present-accept-result-to-string item) str))
+               (princ (accept-result-string item) str))
               (noise-string
                nil)
               (otherwise

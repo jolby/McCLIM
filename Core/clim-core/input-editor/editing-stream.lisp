@@ -131,19 +131,11 @@
                  ;; - Use a cached value (vector or string) that may preserve the source string
                  (accept-result
                   (surrounding-output-with-border (stream :shape :underline :ink +red+)
-                    #+ (or)
                     (present (accept-result-object item)
                              (accept-result-type item)
                              :view (accept-result-view item)
                              :for-context-type (accept-result-for-context-type item)
-                             :stream stream)
-                    (with-output-as-presentation (stream (accept-result-object item)
-                                                         (accept-result-type item)
-                                                         :single-box t)
-                      ;; When the presentation is selected with a pointer, then
-                      ;; it is not a result of parsing the buffer. In that case
-                      ;; we include it as is.
-                      (map nil #'write-item (accept-result-token item)))))
+                             :stream stream)))
                  (otherwise
                   (stream-write-string stream (present-to-string item))))))
       (tagbody
@@ -166,7 +158,7 @@
   (when (typep gesture 'accept-result)
     (let ((cursor (find-cursor stream :scan)))
       (smooth-erase-item (find-cursor stream :scan))
-      (replace-input stream (accept-result-token gesture)
+      (replace-input stream (accept-result-string gesture)
                      :rescan nil
                      :buffer-start cursor)
       (return-from stream-process-gesture t)))
@@ -174,11 +166,13 @@
 
 (defmethod stream-read-gesture :around
     ((stream standard-input-editing-stream) &rest args &key peek-p &allow-other-keys)
-  (when-let ((gesture (with-accelerator-gestures (nil :override peek-p)
-                        (apply #'call-next-method stream :peek-p nil args))))
-    (when peek-p
-      (stream-unread-gesture stream gesture))
-    gesture))
+  (if (and peek-p (stream-rescanning-p stream))
+      (smooth-peek-item (find-cursor stream :scan))
+      (when-let ((gesture (with-accelerator-gestures (nil :override peek-p)
+                            (apply #'call-next-method stream :peek-p nil args))))
+        (when peek-p
+          (stream-unread-gesture stream gesture))
+        gesture)))
 
 (defmethod stream-read-gesture
     ((stream standard-input-editing-stream) &rest args &key peek-p &allow-other-keys)
@@ -261,51 +255,10 @@
    (type :initarg :type :reader accept-result-type)
    (view :initarg :view :reader accept-result-view)
    (for-context-type :initarg :for-context-type :reader accept-result-for-context-type)
-   (query-identifier :initarg :query-identifier :reader accept-result-query-identifier)
-   ;; Items contain the original slice of the input buffer and may contain noise
-   ;; strings, accept results and characters. This is used to unparse a result
-   ;; and to reply in the input buffer.
-   (items :initarg :items :accessor accept-result-items)
-   ;; String is a textual representation of the accept result freshly consed by
-   ;; calling PRESENT-TO-STRING.
-   (string :initform nil :accessor accept-result-string)
-   ;; ACCEPTABLE-P denotes whether PRESENT-TO-STRING was successful to print the
-   ;; object with :ACCEPTABLY T.
-   (acceptable-p :accessor accept-result-string-acceptable-p)))
+   (query-identifier :initarg :query-identifier :reader accept-result-query-identifier)))
 
 (defun accept-result-p (gesture)
   (typep gesture 'accept-result))
-
-;;; This operator should be used when invoking REPLACE-INPUT to unparse results.
-;;; In the future we may i.e decide to always recompute the presentation string.
-(defun accept-result-token (result)
-  (let ((items (accept-result-items result)))
-    (if (not (emptyp items))
-        items
-        (accept-result-string result))))
-
-(defmethod initialize-instance :after ((self accept-result) &key)
-  (present-accept-result-to-string self))
-
-(defun try-present-acceptably (object type view)
-  (handler-case (values (present-to-string object type :view view :acceptably t) t)
-    (error ()
-      (values (present-to-string object type :view view :acceptably nil) nil))))
-
-;;; ACCEPT-RESULT should contain both the object and its printed representation
-;;; (if applicable), so that when we rescan, we can interpret it differently.
-;;; Clicking on the other hand should always lead to the object, if it is
-;;; sensitized. Requires further testing with what feels the most intuitive.
-;;;
-;;; XXX Something like this I guess? -- jd 2025-03-05
-(defun present-accept-result-to-string (object)
-  (multiple-value-bind (string acceptablep)
-      (try-present-acceptably (accept-result-object object)
-                              (accept-result-type object)
-                              (accept-result-view object))
-    (setf (accept-result-string object) string
-          (accept-result-string-acceptable-p object) acceptablep)
-    (values string acceptablep)))
 
 (defun input-editor-present (object stream &key (type (presentation-type-of object))
                                                 (view (stream-default-view stream))
@@ -316,6 +269,16 @@
                                                 :for-context-type for-context-type
                                                 :query-identifier query-identifier)))
       (input-editor-insert stream object))))
+
+(defun try-present-acceptably (object type view)
+  (handler-case (values (present-to-string object type :view view :acceptably t) t)
+    (error ()
+      (values (present-to-string object type :view view :acceptably nil) nil))))
+
+(defun accept-result-string (accept-result)
+  (try-present-acceptably (accept-result-object accept-result)
+                          (accept-result-type accept-result)
+                          (accept-result-view accept-result)))
 
 ;;; FIXME it would be nice if this could be an arbitrary record.
 #+ (or)
@@ -354,22 +317,26 @@
         (smooth-set-position scan-cursor (rcursor replace-slide)))
     (stream-scan-pointer stream)))
 
+(defun %present-for-replace-input (object type view query-identifier for-context-type)
+  (handler-case (present-to-string object type :view view :acceptably t)
+    (error ()
+      (vector
+       (make-instance 'accept-result
+                      :object object :type type :view view
+                      :for-context-type for-context-type
+                      :query-identifier query-identifier)))))
+
 (defmethod presentation-replace-input
     ((stream standard-input-editing-stream) object type view
      &key (buffer-start (stream-zero-pointer stream))
-          (rescan nil)
-          query-identifier
-          (for-context-type type))
-  ;; disable presentation-replace-input
-  #+ (or)
+       (rescan nil)
+       query-identifier
+       (for-context-type type))
   (let* ((scan-cursor (find-cursor stream :scan))
          (replace-slide (find-slide stream :replace buffer-start scan-cursor))
-         (accept-result (make-instance 'accept-result
-                                       :object object :type type :view view
-                                       :items (slide-items replace-slide)
-                                       :for-context-type for-context-type
-                                       :query-identifier query-identifier)))
-    (smooth-replace-input replace-slide (vector accept-result))
+         (accept-result (%present-for-replace-input object type view
+                                                    query-identifier for-context-type)))
+    (smooth-replace-input replace-slide accept-result)
     (if rescan
         (queue-rescan stream)
         (smooth-set-position scan-cursor (rcursor replace-slide)))

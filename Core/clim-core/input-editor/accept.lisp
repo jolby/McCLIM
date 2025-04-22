@@ -13,55 +13,25 @@
 
 (in-package "CLIM-INTERNALS")
 
-;;; ACCEPT-1 is specified to do so many things... We provide functions that
-;;; implement separately various aspects:
-;;;
-;;; ACCEPT-2 estabilishes accelerators (activations and delimiters)
-;;; ACCEPT-1 creates input editing context and handles empty input
-
-(defun stream-read-accept-result (stream type)
+(defun accept-2 (stream type
+                 &key (view (stream-default-view stream))
+                      (default nil defaultp)
+                      (default-type type)
+                 &allow-other-keys)
+  ;; Try the accept result if it is in the buffer.
   (let ((gesture (stream-read-gesture stream :peek-p t :timeout 0)))
-    (if (and (typep gesture 'accept-result)
-             (presentation-subtypep (accept-result-type gesture) type))
-        ;; The accept result that we can use.
-        (prog1 gesture
-          (stream-read-gesture stream))
-        ;; A stream, when STREAM-READ-GESTURE is called, is expected to unparse
-        ;; the ACCEPT-RESULT. This way we can reuse results if a nested ACCEPT
-        ;; is called without intervening STREAM-READ-GESTURE calls.
-        nil)))
-
-(defun stream-unparse-accept-result (stream gesture)
-  (check-type gesture accept-result)
-  (stream-unread-gesture stream gesture)
-  (stream-discard-gesture stream gesture)
-  (replace-input stream (accept-result-token gesture)
-                 :rescan t :buffer-start (stream-scan-pointer stream))
-  (redraw-input-buffer stream))
-
-(defun stream-ensure-accept-result (stream type
-                                    &key (view (stream-default-view stream))
-                                         (default nil defaultp)
-                                         (default-type type)
-                                    &allow-other-keys)
-  (flet ((call-accept ()
-           (if defaultp
-               (funcall-presentation-generic-function accept type stream view
-                                                      :default default
-                                                      :default-type default-type)
-               (funcall-presentation-generic-function accept type stream view))))
-    (if-let ((result (stream-read-accept-result stream type)))
-      (let ((gesture (stream-read-gesture stream :timeout 0 :peek-p t)))
-        (if (or (null gesture)
-                (delimiter-gesture-p gesture)
-                (activation-gesture-p gesture))
-            (let ((object (accept-result-object result))
-                  (type (accept-result-type result)))
-              (values object type result))
-            (progn
-              (stream-unparse-accept-result stream result)
-              (call-accept))))
-      (call-accept))))
+    (when (and (accept-result-p gesture)
+               (presentation-subtypep (accept-result-type gesture) type))
+      (incf (stream-scan-pointer stream))
+      (return-from accept-2
+        (values (accept-result-object gesture)
+                (accept-result-type gesture)))))
+  ;; Otherwise just call the presentation generic function.
+  (if defaultp
+      (funcall-presentation-generic-function accept type stream view
+                                             :default default
+                                             :default-type default-type)
+      (funcall-presentation-generic-function accept type stream view)))
 
 (defmacro with-accept-activators ((stream
                                    activators activatorsp additional-activators-p
@@ -126,13 +96,12 @@
                               (or delimiter-gestures additional-delimiter-gestures)
                               delimitersp additional-delimiters-p))
      (with-input-editing (stream :initial-contents initial-contents))
+     (let ((zp (stream-zero-pointer stream))))
      (flet ((invoke-accept (stream)
-              (multiple-value-bind (object object-type result)
-                  (apply #'stream-ensure-accept-result stream type args)
+              (multiple-value-bind (object object-type)
+                  (apply #'accept-2 stream type args)
                 (setf accepted-object object
-                      accepted-type (or object-type type))
-                (unless (accept-result-p result)
-                  (presentation-replace-input stream accepted-object accepted-type view :rescan nil))))
+                      accepted-type (or object-type type))))
             ;; This handler can be invoked only after the activation gesture
             ;; was pressed, so we should escape the input editing context.
             ;; Otherwise the rescan loop would handle the condition.
@@ -157,10 +126,10 @@
         (when (and replace-input
                    (getf options :echo t)
                    (not (stream-rescanning-p stream)))
-          ;; Remove all items in the current chunk before creating the accept
-          ;; result to not capture unmatching values in ACCEPT-RESULT-ITEMS.
-          (replace-input stream "" :rescan nil)
-          (presentation-replace-input stream object object-type view :rescan nil))
+          ;; Remove all items in the current chunk before inserting the new
+          ;; result to avoid misleading text in the buffer.
+          (presentation-replace-input stream object object-type view
+                                      :rescan nil :buffer-start zp))
         (return-from accept-1
           (values accepted-object accepted-type)))))
     (values accepted-object accepted-type)))
