@@ -92,8 +92,12 @@ encapsulated by the input editing stream `stream'."))
 (define-accessor stream-scan-pointer (value stream))
 
 ;; McCLIM extensions
-(define-accessor stream-zero-pointer (value stream))
-(define-accessor stream-fill-pointer (value stream))
+(define-accessor stream-zero-pointer (value stream)
+  (:documentation "Marks the beginning of the edited text chunk."))
+(define-accessor stream-fill-pointer (value stream)
+  (:documentation "Marks the end of the edited text chunk."))
+(define-accessor stream-activator (gesture stream)
+  (:documentation "Returns a gesture that activated the stream."))
 
 (defgeneric stream-rescanning-p (stream)
   (:documentation "Returns the state of the input editing stream

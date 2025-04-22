@@ -184,7 +184,8 @@
                (if (cluffer:end-of-buffer-p scan-cursor)
                    (progn
                      (setf (%stream-rescanning-p stream) nil)
-                     (apply #'call-next-method stream :peek-p nil args))
+                     (or (stream-activator stream)
+                         (apply #'call-next-method stream :peek-p nil args)))
                    (let ((gesture (smooth-forward-item scan-cursor)))
                      (cond
                        ((noise-string-p gesture)

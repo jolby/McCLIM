@@ -14,7 +14,8 @@
 (in-package "CLIM-INTERNALS")
 
 (defclass standard-input-editing-mixin ()
-  ((typeout-drawer :accessor typeout-drawer :initform nil)))
+  ((typeout-drawer :accessor typeout-drawer :initform nil)
+   (activator :accessor stream-activator :initform nil)))
 
 (defmethod interactive-stream-p ((stream standard-input-editing-mixin))
   t)
@@ -75,9 +76,11 @@
                                         ,@args)))))))
 
 ;;; When the continuation finishes before the whole buffer is scanned, or when
-;;; we encounter the parser error, we want to read the next gesture to avoid a
-;;; situation where this sittuation occurs without the user having a chance to
-;;; edit the line and make it finish. -- jd 2025-04-10
+;;; we encounter the parser error, we want to process the next real gesture to
+;;; avoid a situation where the the rescan enters a busy loop without reaching
+;;; the end of a buffer. That's alsy why STREAM-INPUT-WAIT is not sufficient.
+;;;
+;;;  -- jd 2025-04-18
 (defun stream-read-next-real-gesture (editing-stream)
   (setf (stream-scan-pointer editing-stream)
         (stream-fill-pointer editing-stream))
@@ -119,6 +122,7 @@
                          (format editing-stream "~a~%Issue :ABORT gesture to resign." c)))
                      (redraw-input-buffer editing-stream)
                      (setf activated-p nil)
+                     (setf (stream-activator editing-stream) nil)
                      ;; To avoid a busy loop ensure progress by processing the
                      ;; next gesture. The user can correct their mistakes now.
                      (stream-read-next-real-gesture editing-stream)
@@ -126,11 +130,15 @@
                      (return-from rescan)))
                  (accelerator-gesture
                    (lambda (c)
-                     ;; We do not return, so the signal is declined.
+                     ;; We do not return, so the handler declines the signal.
+                     ;; Note that the delimiter ends only the current rescan
+                     ;; context, while the activator finishes the whole line.
                      (let ((gesture (accelerator-gesture-event c)))
-                       (when (or (activation-gesture-p gesture)
-                                 (delimiter-gesture-p gesture))
-                         (setf activated-p t))))))
+                       (cond ((delimiter-gesture-p gesture)
+                              (setf activated-p t))
+                             ((activation-gesture-p gesture)
+                              (setf activated-p t)
+                              (setf (stream-activator editing-stream) gesture)))))))
               (loop
                 (reset-scan-pointer editing-stream sp)
                 (erase-typeout editing-stream)
