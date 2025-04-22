@@ -1,6 +1,6 @@
 (in-package #:asdf-user)
 
 (defsystem "mcclim-franz"
-  :depends-on ("clim")
+  :depends-on ("clim-core")
   :description "Implementation of CLIM 2.2 --  Franz CLIM Manual"
   :components ((:file "franz")))

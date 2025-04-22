@@ -1,7 +1,7 @@
 (in-package #:asdf-user)
 
 (defsystem "mcclim-raster-image"
-  :depends-on ("clim" ; for CLIMB:FILE-DESTINATION, CLIMB:REGISTER-OUTPUT-DESTINATION-TYPE
+  :depends-on ("clim-core" ; for CLIMB:FILE-DESTINATION, CLIMB:REGISTER-OUTPUT-DESTINATION-TYPE
                "mcclim-render")
   :serial t
   :components ((:file "package")

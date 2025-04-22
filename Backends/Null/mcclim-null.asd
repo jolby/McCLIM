@@ -1,7 +1,7 @@
 (in-package #:asdf-user)
 
 (defsystem "mcclim-null"
-  :depends-on ("clim")
+  :depends-on ("clim-core")
   :components
   ((:file "package")
    (:file "port" :depends-on ("package"))

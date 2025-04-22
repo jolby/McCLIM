@@ -5,7 +5,7 @@
 (in-package #:asdf-user)
 
 (defsystem "clim-postscript"
-  :depends-on ("clim"
+  :depends-on ("clim-core"
                "clim-postscript-font")
   :serial t
   :components ((:file "package")

@@ -22,7 +22,7 @@
 (defsystem "mcclim-bezier/core"
   :description "core bezier routines"
   :depends-on ((:version "flexichain" "1.5.1")
-               "clim"
+               "clim-core"
                "mcclim-null"
                "mcclim-render"
                "clim-postscript"
@@ -32,5 +32,5 @@
 
 (defsystem "mcclim-bezier/clx"
   :description "CLX bezier drawing routines"
-  :depends-on ("clim" "mcclim-clx" "mcclim-bezier/core")
+  :depends-on ("clim-core" "mcclim-clx" "mcclim-bezier/core")
   :components ((:file "bezier-clx")))

@@ -84,7 +84,7 @@ The entry point for handling these vents is the function
 ~x-event-to-key-name-and-modifiers~ that returns:
 
 - a character
-- a bitvector of "clim" state modifiers
+- a bitvector of CLIM state modifiers
 - a keysym-name
 
 Let's see an example of how things are transformed:

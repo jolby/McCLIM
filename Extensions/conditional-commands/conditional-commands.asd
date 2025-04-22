@@ -1,7 +1,7 @@
 (in-package #:asdf-user)
 
 (defsystem "conditional-commands"
-  :depends-on ("clim")
+  :depends-on ("clim-core")
   :components ((:file "package")
                (:file "command-and-command-table-utilities" :depends-on ("package"))
                (:file "creating-assoc" :depends-on ("package"))

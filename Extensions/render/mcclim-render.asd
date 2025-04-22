@@ -4,7 +4,7 @@
   :description "Support for raster images McCLIM."
   :depends-on ("alexandria"
                "cl-vectors"
-               "clim"
+               "clim-core"
                "mcclim-fonts/truetype")
   :serial t
   :components ((:file "package")

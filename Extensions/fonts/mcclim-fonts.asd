@@ -2,11 +2,11 @@
 
 #| dummy system to make Quicklisp happy |#
 (defsystem "mcclim-fonts"
-  :depends-on ("clim")
+  :depends-on ("clim-core")
   :components ((:file "common")))
 
 (defsystem "mcclim-fonts/truetype"
-  :depends-on ("clim" "cl-dejavu" "zpb-ttf" "cl-vectors" "cl-paths-ttf" "cl-aa" "alexandria" "flexi-streams")
+  :depends-on ("clim-core" "cl-dejavu" "zpb-ttf" "cl-vectors" "cl-paths-ttf" "cl-aa" "alexandria" "flexi-streams")
   :components ((:static-file "README.md")
                (:file "truetype-package")
                (:file "fontconfig" :depends-on ("truetype-package"))

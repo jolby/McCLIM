@@ -1,7 +1,7 @@
 (in-package #:asdf-user)
 
 (defsystem "clim-pdf"
-  :depends-on ("clim" ; for CLIMB:FILE-DESTINATION, CLIMB:REGISTER-OUTPUT-DESTINATION-TYPE
+  :depends-on ("clim-core" ; for CLIMB:FILE-DESTINATION, CLIMB:REGISTER-OUTPUT-DESTINATION-TYPE
                "cl-pdf"
                "cl-pdf-parser"
                "flexi-streams"
