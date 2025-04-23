@@ -662,10 +662,9 @@ is called. Used to determine if any editing has been done by user")))
                                          (accept-arguments query)))
              (gesture (car activation-gestures)))
         (when gesture
-          (let ((c (character-gesture-name gesture)))
-            (activate-stream estream c)
-            (reset-scan-pointer estream)
-            (av-do-accept query record nil)))))))
+          (signal 'accelerator-gesture :event gesture)
+          (reset-scan-pointer estream)
+          (av-do-accept query record nil))))))
 
 (defun finalize-query-records (av-stream)
   (loop for query in (queries av-stream)
