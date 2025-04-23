@@ -182,10 +182,12 @@
         do (rescan-if-necessary stream) ;escapes
            (multiple-value-bind (gesture unavailable-reason)
                (if (cluffer:end-of-buffer-p scan-cursor)
-                   (progn
-                     (setf (%stream-rescanning-p stream) nil)
-                     (or (stream-activator stream)
-                         (apply #'call-next-method stream :peek-p nil args)))
+                   (if (%stream-rescanning-p stream)
+                       (progn
+                         (setf (%stream-rescanning-p stream) nil)
+                         (or (stream-activator stream)
+                             (apply #'call-next-method stream :peek-p nil args)))
+                       (apply #'call-next-method stream :peek-p nil args))
                    (let ((gesture (smooth-forward-item scan-cursor)))
                      (cond
                        ((noise-string-p gesture)
