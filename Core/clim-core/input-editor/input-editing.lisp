@@ -100,7 +100,9 @@
                      #+ (or)
                      (when (< (rescan-position c) sp)
                        (error c))
-                     (signal c)
+                     ;; Avoid signaling foreign editing context.
+                     (unless (zerop sp)
+                       (signal c))
                      (reset-scan-pointer editing-stream sp)
                      (return-from rescan nil)))
                  (abort-gesture
