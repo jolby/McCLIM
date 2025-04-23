@@ -167,7 +167,7 @@
 (defmethod stream-read-gesture :around
     ((stream standard-input-editing-stream) &rest args &key peek-p &allow-other-keys)
   (if (and peek-p (stream-rescanning-p stream))
-      (smooth-peek-item (find-cursor stream :scan))
+      (smooth-next-item (find-cursor stream :scan))
       (when-let ((gesture (with-accelerator-gestures (nil :override peek-p)
                             (apply #'call-next-method stream :peek-p nil args))))
         (when peek-p
@@ -217,17 +217,23 @@
                 (redraw-input-buffer stream))))))
 
 (defmethod stream-unread-gesture ((stream standard-input-editing-stream) gesture)
-  (if (stream-rescanning-p stream)
-      (smooth-backward-item (find-cursor stream :scan))
-      (progn
-        ;; INV activation gestures are not processed, but the client may want to
-        ;; unread the activation gesture for some other code, that's why we
-        ;; unread the gesture into the encapsulated stream and avoid removal of
-        ;; some unrelated gestures in the input buffer.
-        (when (eql (smooth-last-item (find-cursor stream :scan)) gesture)
-          (smooth-erase-item (find-cursor stream :scan))
-          (redraw-input-buffer stream))
-        (stream-unread-gesture (encapsulating-stream-stream stream) gesture))))
+  ;; INV activation gestures are not processed, but the client may want to
+  ;; unread the activation gesture so that later code sees it. -- jd 2025-04-23
+  (let ((cursor (find-cursor stream :scan)))
+    (cond
+      ((stream-rescanning-p stream)
+       (assert (eql (smooth-prev-item cursor) gesture))
+       (smooth-backward-item cursor))
+      ((eql gesture (stream-activator stream))
+       (setf (%stream-rescanning-p stream) t))
+      ((eql (smooth-prev-item cursor) gesture)
+       (smooth-backward-item cursor)
+       (setf (%stream-rescanning-p stream) t))
+      (t
+       (cerror "Unread into encapsulated stream."
+               "~s is not the last read gesture from ~s."
+               gesture stream)
+       (stream-unread-gesture (encapsulating-stream-stream stream) gesture)))))
 
 (defmethod stream-discard-gesture ((stream standard-input-editing-stream) gesture)
   (if (stream-rescanning-p stream)
@@ -235,7 +241,7 @@
       ;; unread the activation gesture for some other code, that's why we
       ;; unread the gesture into the encapsulated stream and avoid removal of
       ;; some unrelated gestures in the input buffer.
-      (when (eql (smooth-peek-item (find-cursor stream :scan)) gesture)
+      (when (eql (smooth-next-item (find-cursor stream :scan)) gesture)
         (smooth-delete-item (find-cursor stream :scan))
         (redraw-input-buffer stream))
       (with-accelerator-gestures (nil :override t)

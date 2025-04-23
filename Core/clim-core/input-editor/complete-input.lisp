@@ -46,8 +46,7 @@
       (let ((sp (stream-scan-pointer stream))
             (redraw-counter 0)
             (parser-error-p nil)
-            (possibilities-displayed-p nil)
-            (inner-stream (encapsulating-stream-stream stream)))
+            (possibilities-displayed-p nil))
         (symbol-macrolet ((so-far (if (zerop sp)
                                       (stream-input-buffer stream)
                                       (subseq (stream-input-buffer stream) sp))))
@@ -100,31 +99,29 @@
                              (replace-input stream string :buffer-start sp)
                              (redraw-input-buffer stream sp))
                            (values string successp object)))
-                       (finish-input-string (condition activator object success string)
-                         ;; Unread the activation gesture.
-                         (stream-unread-gesture inner-stream activator)
+                       (finish-input-string (condition object success string)
                          ;; This signal will set the flag that will make the
                          ;; rescan loop return the result instead of looping
                          ;; again over the body.
                          (signal condition)
                          ;; Return from the function.
                          (return-from complete-input (values object success string)))
-                       (accept-any-input (action condition activator)
+                       (accept-any-input (action condition)
                          (multiple-value-bind (string successp object)
                              (funcall function so-far action)
                            (if (string= string so-far)
-                               (finish-input-string condition activator object successp so-far)
-                               (finish-input-string condition activator nil t so-far))))
-                       (accept-try-input (action condition activator)
+                               (finish-input-string condition object successp so-far)
+                               (finish-input-string condition nil t so-far))))
+                       (accept-try-input (action condition)
                          (multiple-value-bind (string successp object)
                              (update-input-string action)
                            (if successp
-                               (finish-input-string condition activator object successp string)
+                               (finish-input-string condition object successp string)
                                (simple-parse-error "Completion failed"))))
-                       (accept-input-string (action condition activator)
+                       (accept-input-string (action condition)
                          (if allow-any-input
-                             (accept-any-input action condition activator)
-                             (accept-try-input action condition activator))
+                             (accept-any-input action condition)
+                             (accept-try-input action condition))
                          ;; If we returned here, then there was a parsing error.
                          (setf parser-error-p t)
                          (refresh-debug-typeout))
@@ -158,10 +155,10 @@
                               ;; But we want the token separator.
                               (update-input-string :complete-limited))
                              ((delimiter-gesture-p gesture)
-                              (accept-input-string :complete c gesture)
+                              (accept-input-string :complete c)
                               (return-from process-gesture))
                              ((activation-gesture-p gesture)
-                              (accept-input-string :complete c gesture)
+                              (accept-input-string :complete c)
                               (return-from process-gesture)))))
                        (handle-abort (c)
                          (signal c)

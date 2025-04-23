@@ -211,7 +211,7 @@
 
 ;;; "Smooth" operations glide over line boundaries as if we had a linear buffer.
 
-(defun smooth-last-item (cursor)
+(defun smooth-prev-item (cursor)
   (cond ((cluffer:beginning-of-buffer-p cursor)
          nil)
         ((cluffer:beginning-of-line-p cursor)
@@ -219,7 +219,7 @@
         (t
          (cluffer:item-before-cursor cursor))))
 
-(defun smooth-peek-item (cursor)
+(defun smooth-next-item (cursor)
   (cond ((cluffer:end-of-buffer-p cursor)
          nil)
         ((cluffer:end-of-line-p cursor)
