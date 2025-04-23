@@ -153,7 +153,8 @@
                               (return-from process-gesture))
                              ((partial-completion-gesture-p gesture)
                               ;; But we want the token separator.
-                              (update-input-string :complete-limited))
+                              (unless (stream-rescanning-p stream)
+                                (update-input-string :complete-limited)))
                              ((delimiter-gesture-p gesture)
                               (accept-input-string :complete c)
                               (return-from process-gesture))
