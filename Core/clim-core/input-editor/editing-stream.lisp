@@ -193,7 +193,9 @@
                        ((noise-string-p gesture)
                         gesture)
                        ((accelerator-gesture-p gesture)
+                        (smooth-backward-item scan-cursor)
                         (signal 'accelerator-gesture :event gesture)
+                        (smooth-forward-item scan-cursor)
                         (return-from stream-read-gesture gesture))
                        (t
                         (return-from stream-read-gesture gesture)))))
