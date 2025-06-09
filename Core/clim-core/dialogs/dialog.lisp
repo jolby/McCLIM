@@ -554,14 +554,9 @@ is called. Used to determine if any editing has been done by user")))
                        ;; be straightforward unless there is some involvement
                        ;; of incremental redisplay.
                        (setq editing-stream
-                             (make-instance 'standard-input-editing-stream
-                                            :stream stream))))
+                             (make-instance 'standard-input-editing-stream :stream stream))))
                    (when default-supplied-p
-                     (input-editing-rescan-loop ;XXX probably not needed
-                      editing-stream
-                      (lambda (s)
-                        (presentation-replace-input s default type view
-                                                    :rescan t)))))))
+                     (presentation-replace-input editing-stream default type view :rescan t)))))
     (when editing-stream
       (setf (editing-stream record) editing-stream))
     record))
@@ -594,30 +589,22 @@ is called. Used to determine if any editing has been done by user")))
     (block accept-condition-handler
       (setf (changedp query) nil)
       (setf (values (value query) (ptype query))
-            (input-editing-rescan-loop
-             estream
-             #'(lambda (s)
-                 (handler-bind
-                     ((error
-                       #'(lambda (c)
-                           (format *trace-output*
-                                   "accepting-values accept condition: ~A~%"
-                                   c)
-                           (if interactive
-                               (progn
-                                 (beep)
-                                 (setf (stream-insertion-pointer estream)
-                                       (max 0 (1- (stream-scan-pointer estream))))
-                                 (immediate-rescan estream)
-                                 (format *trace-output* "Ack!~%"))
-                               (progn
-                                 (setf (accept-condition query) c)
-                                 (return-from accept-condition-handler
-                                   c))))))
-                   (if default-supplied-p
-                       (accept ptype :stream s
-                               :view view :prompt nil :default default)
-                       (accept ptype :stream s :view view :prompt nil))))))
+            (with-input-editing (estream)
+              (handler-bind
+                  ((error #'(lambda (c)
+                              (if interactive
+                                  (progn
+                                    (beep)
+                                    (setf (stream-insertion-pointer estream)
+                                          (max 0 (1- (stream-scan-pointer estream))))
+                                    (immediate-rescan estream))
+                                  (progn
+                                    (setf (accept-condition query) c)
+                                    (return-from accept-condition-handler
+                                      c))))))
+                (if default-supplied-p
+                    (accept ptype :stream estream :view view :prompt nil :default default)
+                    (accept ptype :stream estream :view view :prompt nil)))))
       (setf (changedp query) t))))
 
 ;;; The desired
