@@ -117,27 +117,27 @@
          (above (- (text-style-ascent ts stream) 2))
          (below (+ (- (text-style-descent ts stream)) 2))
          (stream (encapsulating-stream-stream stream)))
-    (labels ((write-item (item)
+    (labels ((replay-noise-object (item)
+               (surrounding-output-with-border (stream :ink +light-green+ :filled t :padding 0)
+                 (apply #'format stream
+                        (noise-string-format-string item)
+                        (noise-string-format-args item))))
+             (replay-value-object (item)
+               ;; We can replay the accept result in two ways:
+               ;; - PRESENT the object anew using saved parameters
+               ;; - Use a cached value (vector or string) that may preserve the source string
+               (surrounding-output-with-border (stream :ink +light-pink+ :filled t :padding 0)
+                 (present (accept-result-object item)
+                          (accept-result-type item)
+                          :view (accept-result-view item)
+                          :for-context-type (accept-result-for-context-type item)
+                          :stream stream)))
+             (write-item (item)
                (typecase item
-                 (character
-                  (stream-write-char stream item))
-                 (noise-string
-                  (surrounding-output-with-border (stream :shape :underline :ink +dark-green+)
-                    (apply #'format stream
-                           (noise-string-format-string item)
-                           (noise-string-format-args item))))
-                 ;; We can replay the accept result in two ways:
-                 ;; - PRESENT the object anew using saved parameters
-                 ;; - Use a cached value (vector or string) that may preserve the source string
-                 (accept-result
-                  (surrounding-output-with-border (stream :shape :underline :ink +red+)
-                    (present (accept-result-object item)
-                             (accept-result-type item)
-                             :view (accept-result-view item)
-                             :for-context-type (accept-result-for-context-type item)
-                             :stream stream)))
-                 (otherwise
-                  (stream-write-string stream (present-to-string item))))))
+                 (character (stream-write-char stream item))
+                 (noise-string (replay-noise-object item))
+                 (accept-result (replay-value-object item))
+                 (otherwise (stream-write-string stream (present-to-string item))))))
       (tagbody
        :next
          (when (cursor= scan edit)
