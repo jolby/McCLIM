@@ -91,66 +91,74 @@
          (*rescan-loop-start-position* sp)
          (activated-p nil))
     (redraw-input-buffer editing-stream)
-    (loop (block rescan
-            (handler-bind
-                ((rescan-condition
-                   (lambda (c)
-                     ;; FIXME the rescan may be necessary for our input editing
-                     ;; context, but it may be also because something "before"
-                     ;; our context has changed. The rescan condition could have
-                     ;; a pointer to the changed element and resignal when that
-                     ;; pointer is before the initial position. -- jd 2025-04-18
-                     #+ (or)
-                     (when (< (rescan-position c) sp)
-                       (error c))
-                     ;; Avoid signaling foreign editing context.
-                     (unless (zerop sp)
-                       (signal c))
-                     (reset-scan-pointer editing-stream sp)
-                     (return-from rescan nil)))
-                 (abort-gesture
-                   (lambda (c)
-                     (signal c)
-                     (return-from input-editing-rescan-loop)))
-                 (parse-error
-                   (lambda (c)
-                     ;; FIXME color theme integration?
-                     ;; FIXME eat activator gestures from the inner stream?
-                     (with-input-editor-typeout (editing-stream :erase t)
-                       (with-drawing-options (editing-stream :ink +light-pink+
-                                                             :text-size :smaller)
-                         (format editing-stream "~a~%Issue :ABORT gesture to resign." c)))
-                     (redraw-input-buffer editing-stream)
-                     (setf activated-p nil)
-                     (setf (stream-activator editing-stream) nil)
-                     ;; To avoid a busy loop ensure progress by processing the
-                     ;; next gesture. The user can correct their mistakes now.
-                     (stream-read-next-real-gesture editing-stream)
-                     ;; Now rescan the buffer.
-                     (return-from rescan)))
-                 (accelerator-gesture
-                   (lambda (c)
-                     ;; We do not return, so the handler declines the signal.
-                     ;; Note that the delimiter ends only the current rescan
-                     ;; context, while the activator finishes the whole line.
-                     (let ((gesture (accelerator-gesture-event c)))
-                       (cond ((delimiter-gesture-p gesture)
-                              (setf activated-p t))
-                             ((activation-gesture-p gesture)
-                              (setf activated-p t)
-                              (setf (stream-activator editing-stream) gesture)))))))
-              (loop
-                (reset-scan-pointer editing-stream sp)
-                (let ((results (multiple-value-list
-                                (funcall continuation editing-stream))))
-                  (when activated-p
-                    (return-from input-editing-rescan-loop
-                      (apply #'values results)))
-                  ;; Ditto, ensure progress to avoid a busy loop. Note that
-                  ;; the gesture may also activate the stream, but we still
-                  ;; need to rescan because we've moved the scan pointer and
-                  ;; the caller may be confused about the next element.
-                  (stream-read-next-real-gesture editing-stream))))))))
+    (loop
+      ;; Before processing to rescan we deactivate the stream. This is to ensure
+      ;; that pressing the activation gesture before the gesture that terminates
+      ;; the continuation loop does not cause the activation -- jd 2025-06-10.
+      (setf activated-p nil)
+      (setf (stream-activator editing-stream) nil)
+      (block rescan
+        (labels
+            ((handle-rescan-condition (c)
+               ;; FIXME the rescan may be necessary for our input editing
+               ;; context, but it may be also because something "before"
+               ;; our context has changed. The rescan condition could have
+               ;; a pointer to the changed element and resignal when that
+               ;; pointer is before the initial position. -- jd 2025-04-18
+               #+ (or)
+               (when (< (rescan-position c) sp)
+                 (error c))
+               ;; Avoid signaling foreign editing context.
+               (unless (zerop sp)
+                 (signal c))
+               (reset-scan-pointer editing-stream sp)
+               (return-from rescan nil))
+             (handle-abort-gesture (c)
+               ;; Ensure that the outermost handler escapes.
+               (signal c)
+               (return-from input-editing-rescan-loop))
+             (handle-parse-error (c)
+               ;; FIXME color theme integration?
+               ;; FIXME eat activator gestures from the inner stream?
+               (with-input-editor-typeout (editing-stream :erase t)
+                 (with-drawing-options (editing-stream :ink +light-pink+
+                                                       :text-size :smaller)
+                   (format editing-stream "~a~%Issue :ABORT gesture to resign." c)))
+               (redraw-input-buffer editing-stream)
+               (setf activated-p nil)
+               (setf (stream-activator editing-stream) nil)
+               ;; To avoid a busy loop ensure progress by processing the
+               ;; next gesture. The user can correct their mistakes now.
+               (stream-read-next-real-gesture editing-stream)
+               ;; Now rescan the buffer.
+               (return-from rescan))
+             (handle-accelerator-gesture (c)
+               ;; We do not return, so the handler declines the signal.
+               ;; Note that the delimiter ends only the current rescan
+               ;; context, while the activator finishes the whole line.
+               (let ((gesture (accelerator-gesture-event c)))
+                 (cond ((delimiter-gesture-p gesture)
+                        (setf activated-p t))
+                       ((activation-gesture-p gesture)
+                        (setf activated-p t)
+                        (setf (stream-activator editing-stream) gesture))))))
+          (handler-bind
+              ((rescan-condition #'handle-rescan-condition)
+               (abort-gesture #'handle-abort-gesture)
+               (parse-error #'handle-parse-error)
+               (accelerator-gesture #'handle-accelerator-gesture))
+            (loop
+              (reset-scan-pointer editing-stream sp)
+              (let ((results (multiple-value-list
+                              (funcall continuation editing-stream))))
+                (when activated-p
+                  (return-from input-editing-rescan-loop
+                    (apply #'values results)))
+                ;; Ditto, ensure progress to avoid a busy loop. Note that
+                ;; the gesture may also activate the stream, but we still
+                ;; need to rescan because we've moved the scan pointer and
+                ;; the caller may be confused about the next element.
+                (stream-read-next-real-gesture editing-stream)))))))))
 
 (defmethod invoke-with-input-editing
     (stream continuation input-sensitizer initial-contents class)
