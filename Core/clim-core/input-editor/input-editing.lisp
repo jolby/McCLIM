@@ -193,7 +193,8 @@
     (stream continuation input-sensitizer initial-contents class)
   (declare (ignore stream continuation input-sensitizer initial-contents class))
   (with-activation-gestures (*standard-activation-gestures*)
-    (call-next-method)))
+    (with-accelerator-gestures (*activation-gestures*)
+      (call-next-method))))
 
 (defmethod input-editor-format ((stream t) format-string &rest format-args)
   (unless (and (typep stream 'string-stream)
