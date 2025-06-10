@@ -86,11 +86,20 @@
         (stream-fill-pointer editing-stream))
   (stream-read-gesture editing-stream))
 
-(defun input-editing-rescan-loop (editing-stream continuation)
+(defun input-editing-rescan-loop (editing-stream continuation initial-contents)
   (let* ((sp (stream-scan-pointer editing-stream))
          (*rescan-loop-start-position* sp)
          (activated-p nil))
-    (redraw-input-buffer editing-stream)
+    (unless (stream-rescanning-p editing-stream)
+      (let ((sp (stream-scan-pointer editing-stream)))
+        (if (stringp initial-contents)
+            (replace-input editing-stream initial-contents :buffer-start sp)
+            (presentation-replace-input editing-stream
+                                        (first initial-contents)
+                                        (second initial-contents)
+                                        (stream-default-view editing-stream)
+                                        :buffer-start sp)))
+      (redraw-input-buffer editing-stream))
     (loop
       ;; Before processing to rescan we deactivate the stream. This is to ensure
       ;; that pressing the activation gesture before the gesture that terminates
@@ -100,17 +109,7 @@
       (block rescan
         (labels
             ((handle-rescan-condition (c)
-               ;; FIXME the rescan may be necessary for our input editing
-               ;; context, but it may be also because something "before"
-               ;; our context has changed. The rescan condition could have
-               ;; a pointer to the changed element and resignal when that
-               ;; pointer is before the initial position. -- jd 2025-04-18
-               #+ (or)
-               (when (< (rescan-position c) sp)
-                 (error c))
-               ;; Avoid signaling foreign editing context.
-               (unless (zerop sp)
-                 (signal c))
+               (signal c)
                (reset-scan-pointer editing-stream sp)
                (return-from rescan nil))
              (handle-abort-gesture (c)
@@ -184,16 +183,7 @@
                                       continuation input-sensitizer
                                       initial-contents class)
   (declare (ignore input-sensitizer class))
-  (unless (stream-rescanning-p stream)
-    (let ((sp (stream-scan-pointer stream)))
-      (if (stringp initial-contents)
-          (replace-input stream initial-contents :buffer-start sp)
-          (presentation-replace-input stream
-                                      (first initial-contents)
-                                      (second initial-contents)
-                                      (stream-default-view stream)
-                                      :buffer-start sp))))
-  (input-editing-rescan-loop stream continuation))
+  (input-editing-rescan-loop stream continuation initial-contents))
 
 (defmethod invoke-with-input-editing :around ((stream extended-output-stream)
                                               continuation
