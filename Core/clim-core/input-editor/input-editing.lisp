@@ -154,11 +154,18 @@
                 (when activated-p
                   (return-from input-editing-rescan-loop
                     (apply #'values results)))
-                ;; Ditto, ensure progress to avoid a busy loop. Note that
-                ;; the gesture may also activate the stream, but we still
-                ;; need to rescan because we've moved the scan pointer and
-                ;; the caller may be confused about the next element.
-                (stream-read-next-real-gesture editing-stream)))))))))
+                ;; Ensure progress to avoid a busy loop. If the input buffer is
+                ;; modified, then the rescan will be triggered. Otherwise we
+                ;; wait until the stream is activated and fix the scan pointer
+                ;; to the position immedietely after the continuation returned.
+                ;; It is necessary to not confused the caller in recursive edit.
+                (loop with scan = (stream-scan-pointer editing-stream)
+                      until activated-p
+                      do (stream-read-next-real-gesture editing-stream)
+                      finally
+                         (setf (stream-scan-pointer editing-stream) scan)
+                         (return-from input-editing-rescan-loop
+                           (apply #'values results)))))))))))
 
 (defmethod invoke-with-input-editing
     (stream continuation input-sensitizer initial-contents class)
