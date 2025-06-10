@@ -141,7 +141,6 @@
                               (setf (stream-activator editing-stream) gesture)))))))
               (loop
                 (reset-scan-pointer editing-stream sp)
-                (erase-typeout editing-stream)
                 (let ((results (multiple-value-list
                                 (funcall continuation editing-stream))))
                   (when activated-p
