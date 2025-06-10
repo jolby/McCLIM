@@ -31,10 +31,41 @@
 ;;; For now we just supplement NIL so that there are no runtime errors.
 (defvar *completion-possibilities-continuation* nil)
 
+(defun possibility-printer (possibility ptype stream)
+  (with-output-as-presentation (stream possibility ptype)
+    (format stream "~a" (first possibility))))
+
+(defun print-possibilities (function so-far action stream possibility-printer)
+  (with-input-editor-typeout (stream :erase t)
+    (multiple-value-bind (string successp object nmatches possibilities)
+        (funcall function so-far action)
+      (declare (ignore string successp object))
+      (if (zerop nmatches)
+          (with-text-face (stream :italic)
+            (format stream "No matching possibilities..."))
+          ;; Similar to format-textual-list, but this one wraps text.
+          (formatting-item-list (stream :row-wise t :x-spacing 0)
+            (loop for possibility in possibilities do
+              (formatting-cell (stream)
+                (with-text-face (stream :bold)
+                  (funcall possibility-printer possibility t stream))
+                (case (decf nmatches)
+                  (0 (princ "." stream))
+                  (1 (princ " and " stream))
+                  (otherwise (princ ", " stream)))))))))
+  (redraw-input-buffer stream))
+
+;; (define-presentation-type possibility ()
+;;   :inherit-from t)
+
+;; (define-presentation-method presentation-typep (object (type possibility))
+;;   (declare (ignore object))
+;;   t)
+
 ;;; TODO POSSIBILITY-PRINTER and ALLOW-ANY-INPUT.
 (defun complete-input (stream function &key partial-completers
                                             allow-any-input
-                                            possibility-printer
+                                            (possibility-printer #'possibility-printer)
                                             (help-displays-possibilities t))
   ;; Implementation is allowed to also support other interactive streams.
   (with-partial-completion-gestures (partial-completers :override t)
@@ -45,14 +76,18 @@
         (loop
           (block process-gesture
             (labels (#+ (or)
-                     (search-possibilities (action)
+                     (print-possibilities (action)
                        (multiple-value-bind (string successp object nmatches possibilities)
                            (funcall function so-far action)
                          (declare (ignore string successp object))
+
                          (values nmatches possibilities)))
                      (toggle-possibilities ()
                        ;; IMPLEMENTME
-                       (notf possibilities-displayed-p))
+                       (if (notf possibilities-displayed-p)
+                           (print-possibilities function so-far :possibilities
+                                                stream possibility-printer)
+                           (erase-typeout stream)))
                      (replace-string (target source)
                        (adjust-array target (length source) :fill-pointer t)
                        (replace target source))
@@ -61,8 +96,7 @@
                            (funcall function so-far action)
                          (unless (string= string so-far)
                            (replace-input stream string)
-                           (replace-string so-far string)
-                           (redraw-input-buffer stream))
+                           (replace-string so-far string))
                          (values string successp object)))
                      (finish-input-string (object success string)
                        (setf activated (list object success string)))
@@ -124,6 +158,7 @@
                                                     *delimiter-gestures*
                                                     *standard-activation-gestures*)
                                             :override t)
+                  (redraw-input-buffer stream)
                   (let ((gesture (read-gesture :stream stream)))
                     (if activated
                         (progn
@@ -131,7 +166,9 @@
                           (return-from complete-input
                             (apply #'values activated)))
                         (when (characterp gesture)
-                          (vector-push-extend gesture so-far)))))))))))))
+                          (vector-push-extend gesture so-far))))
+
+                  (redraw-input-buffer stream))))))))))
 
 ;;; Here we can decide whether we the character case matters.
 (defparameter *match-test* #'char-equal)
