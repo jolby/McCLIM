@@ -101,14 +101,12 @@
                                         :buffer-start sp)))
       (redraw-input-buffer editing-stream))
     (loop
-      ;; Before processing to rescan we deactivate the stream. This is to ensure
-      ;; that pressing the activation gesture before the gesture that terminates
-      ;; the continuation loop does not cause the activation -- jd 2025-06-10.
-      (setf activated-p nil)
-      (setf (stream-activator editing-stream) nil)
       (block rescan
         (labels
-            ((handle-rescan-condition (c)
+            ((deactivate-stream ()
+               (setf activated-p nil)
+               (setf (stream-activator editing-stream) nil))
+             (handle-rescan-condition (c)
                (signal c)
                (reset-scan-pointer editing-stream sp)
                (return-from rescan nil))
@@ -124,8 +122,7 @@
                                                        :text-size :smaller)
                    (format editing-stream "~a~%Issue :ABORT gesture to resign." c)))
                (redraw-input-buffer editing-stream)
-               (setf activated-p nil)
-               (setf (stream-activator editing-stream) nil)
+               (deactivate-stream)
                ;; To avoid a busy loop ensure progress by processing the
                ;; next gesture. The user can correct their mistakes now.
                (stream-read-next-real-gesture editing-stream)
@@ -146,6 +143,10 @@
                (abort-gesture #'handle-abort-gesture)
                (parse-error #'handle-parse-error)
                (accelerator-gesture #'handle-accelerator-gesture))
+            ;; Before rescan we deactivate the stream. This is to ensure that
+            ;; pressing an activation gesture before the gesture that terminates
+            ;; the continuation does not cause the activation -- jd 2025-06-10.
+            (deactivate-stream)
             (loop
               (reset-scan-pointer editing-stream sp)
               (let ((results (multiple-value-list
