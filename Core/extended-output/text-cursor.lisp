@@ -59,9 +59,17 @@
     (with-bounding-rectangle* (x1 y1 x2 y2) cursor
       (let ((ink (if (and (cursor-focus cursor)
                           (cursor-active cursor))
-                     +foreground-ink+ +dark-grey+)))
-        (apply #'draw-rectangle* sheet x1 y1 x2 y2
-               (append args (list :filled t :ink ink)))))))
+                     +blue+ +dark-grey+)))
+        (cond
+          ((and (= x1 x2) (= y1 y2))
+           (apply #'draw-point* sheet x1 x2
+                  (append args (list :line-thickness 8 :ink ink))))
+          ((or (= x1 x2) (= y1 y2))
+           (apply #'draw-line* sheet x1 y1 x2 y2
+                  (append args (list :line-thickness 2 :ink ink))))
+          (t
+           (apply #'draw-rectangle* sheet x1 y1 x2 y2
+                  (append args (list :filled t :ink ink)))))))))
 
 (defmethod cursor-visibility ((cursor standard-text-cursor))
   (if (cursor-active cursor)
