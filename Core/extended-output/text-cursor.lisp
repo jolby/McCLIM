@@ -46,8 +46,8 @@
 
 (defmethod print-object ((cursor standard-text-cursor) stream)
   (with-slots (x y) cursor
-    (print-unreadable-object (cursor stream :type t :identity t)
-      (format stream "~D ~D" x y))))
+    (print-unreadable-object (cursor stream :type t)
+      (format stream "~D ~D ~A" x y (cursor-visibility cursor)))))
 
 (defmethod cursor-focus ((cursor standard-text-cursor))
   (when-let* ((sheet (cursor-sheet cursor))
