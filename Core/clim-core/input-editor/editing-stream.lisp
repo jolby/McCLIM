@@ -79,16 +79,11 @@
 (defmethod redraw-input-buffer
     ((stream standard-input-editing-stream) &optional (start-position 0))
   (let ((self stream))
-    (nest
-     ;; KLUDGE we don't wrap lines because we can't position the cursor against a
-     ;; wrapped line yet.
-     (with-end-of-line-action (stream :allow))
-     (with-end-of-page-action (stream :allow))
-     (updating-output (stream :unique-id self :fixed-position t)
-       (updating-output (stream :unique-id :editor)
-         (replay-input-buffer self start-position))
-       (updating-output (stream :unique-id :typeout)
-         (replay-typeout self))))))
+   (updating-output (stream :unique-id self :fixed-position t)
+     (updating-output (stream :unique-id :editor)
+       (replay-input-buffer self start-position))
+     (updating-output (stream :unique-id :typeout)
+       (replay-typeout self)))))
 
 (defmethod erase-input-buffer
     ((stream standard-input-editing-stream) &optional (start-position 0))
@@ -116,34 +111,34 @@
          ;; KLUDGE when we use full dimensions, then prompt exceeds line size(?)
          (above (- (text-style-ascent ts stream) 2))
          (below (+ (- (text-style-descent ts stream)) 2))
-         (stream (encapsulating-stream-stream stream)))
+         (inner-stream (encapsulating-stream-stream stream)))
     (labels ((replay-noise-object (item)
-               (surrounding-output-with-border (stream :ink +light-green+ :filled t :padding 0)
-                 (apply #'format stream
+               (surrounding-output-with-border (inner-stream :ink +light-green+ :filled t :padding 0)
+                 (apply #'format inner-stream
                         (noise-string-format-string item)
                         (noise-string-format-args item))))
              (replay-value-object (item)
                ;; We can replay the accept result in two ways:
                ;; - PRESENT the object anew using saved parameters
                ;; - Use a cached value (vector or string) that may preserve the source string
-               (surrounding-output-with-border (stream :ink +light-pink+ :filled t :padding 0)
+               (surrounding-output-with-border (inner-stream :ink +light-pink+ :filled t :padding 0)
                  (present (accept-result-object item)
                           (accept-result-type item)
                           :view (accept-result-view item)
                           :for-context-type (accept-result-for-context-type item)
-                          :stream stream)))
+                          :stream inner-stream)))
              (write-item (item)
                (typecase item
-                 (character (stream-write-char stream item))
+                 (character (stream-write-char inner-stream item))
                  (noise-string (replay-noise-object item))
                  (accept-result (replay-value-object item))
-                 (otherwise (stream-write-string stream (present-to-string item))))))
+                 (otherwise (stream-write-string inner-stream (present-to-string item))))))
       (tagbody
        :next
          (when (cursor= scan edit)
            ;; FIXME? We draw "before" the line to avoid moving the cursor.
-           (with-room-for-graphics (stream)
-             (draw-line* stream -1 below -1 above
+           (with-room-for-graphics (inner-stream)
+             (draw-line* inner-stream -1 below -1 above
                          :line-thickness 2
                          :ink (compose-in +red+ (make-opacity .8)))))
          (unless (cluffer:end-of-buffer-p scan)
