@@ -137,9 +137,8 @@
        :next
          (when (and (cursor= scan edit)
                     (cursor-visibility (editing-cursor stream)))
-           ;; FIXME? We draw "before" the line to avoid moving the cursor.
-           (with-room-for-graphics (inner-stream)
-             (draw-line* inner-stream -1 below -1 above
+           (with-room-for-graphics (inner-stream :move-cursor nil)
+             (draw-line* inner-stream 0 below 0 above
                          :line-thickness 2
                          :ink (compose-in +red+ (make-opacity .8)))))
          (unless (cluffer:end-of-buffer-p scan)

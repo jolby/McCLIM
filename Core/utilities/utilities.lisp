@@ -820,3 +820,21 @@ be forms containing FORM."
   (destructuring-bind (fmt . args) (ensure-list fmt-and-args)
     `(flet ((cont () ,@body))
        (invoke-with-xxx #'cont ,fmt ,@args))))
+
+
+;;; Mixins
+
+(defclass properties-mixin ()
+  ((properties :initarg :properties :initform nil)))
+
+(defgeneric properties (self indicator &optional default)
+  (:method (self indicator &optional default)
+    default)
+  (:method ((self properties-mixin) indicator &optional default)
+    (with-slots (properties) self
+      (getf properties indicator default))))
+
+(defgeneric (setf properties) (value self indicator)
+  (:method (value (self properties-mixin) indicator)
+    (with-slots (properties) self
+      (setf (getf properties indicator) value))))

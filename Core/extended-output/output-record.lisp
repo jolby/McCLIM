@@ -266,7 +266,9 @@ the associated sheet can be determined."
 ;;; STANDARD-BOUNDING-RECTANGLE, because the latter is a subclass of a
 ;;; STANDARD-RECTANGLE, and regions are immutable; thanks to that region
 ;;; composition may capture passed arguments. -- jd 2024-09-10
-(defclass basic-output-record (standard-bounding-rectangle output-record)
+(defclass basic-output-record (properties-mixin
+                               standard-bounding-rectangle
+                               output-record)
   ((parent :initform nil :accessor output-record-parent)
    (x :initarg :x-position :initform 0.0d0)
    (y :initarg :y-position :initform 0.0d0))

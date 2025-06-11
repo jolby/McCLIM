@@ -281,7 +281,9 @@
     (multiple-value-bind (x0 y0) (output-record-offset record)
       (let ((after (- x2 x0))
             (below (- y2 y0)))
-       (values w h after below after below)))))
+        (if (properties record :move-cursor t)
+            (values w h after below after below)
+            (values w h after below 0 0))))))
 
 (defmethod text-metrics (sheet (record string) &rest args)
   (multiple-value-bind (xmin ymin xmax ymax dx dy)

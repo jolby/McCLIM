@@ -101,8 +101,6 @@
          (invoke-with-indenting-output ,stream #',continuation :indent ,indentation ,@args)))))
 
 
-;;; FIXME even when we don't move the cursor, we still should add the record to
-;;; the text line, so it is repositioned after adjusting the baseline.
 (defun invoke-with-room-for-graphics
     (cont stream
      &key (first-quadrant t) width height (move-cursor t)
@@ -115,11 +113,8 @@
                         (funcall cont stream))
                       (with-local-coordinates (stream width height)
                         (funcall cont stream))))))
-    (if (null move-cursor)
-        (multiple-value-bind (cx cy) (stream-cursor-position stream)
-          (set-output-record-origin* record cx cy)
-          (stream-add-output-record stream record))
-        (stream-write-object stream record))
+    (stream-write-object stream record)
+    (setf (properties record :move-cursor) move-cursor)
     (stream-cursor-position stream)))
 
 ;;; This macro is badly specified in CLIM II. McCLIM implements it for extended
