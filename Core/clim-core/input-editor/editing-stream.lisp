@@ -135,7 +135,8 @@
                  (otherwise (stream-write-string inner-stream (present-to-string item))))))
       (tagbody
        :next
-         (when (cursor= scan edit)
+         (when (and (cursor= scan edit)
+                    (cursor-visibility (editing-cursor stream)))
            ;; FIXME? We draw "before" the line to avoid moving the cursor.
            (with-room-for-graphics (inner-stream)
              (draw-line* inner-stream -1 below -1 above

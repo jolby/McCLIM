@@ -15,10 +15,21 @@
 
 (defclass standard-input-editing-mixin ()
   ((typeout-drawer :accessor typeout-drawer :initform nil)
+   (editing-cursor :accessor editing-cursor)
    (activator :accessor stream-activator :initform nil)))
+
+(defmethod initialize-instance :after ((self standard-input-editing-mixin) &key)
+  (setf (editing-cursor self)
+        (make-instance 'standard-text-cursor :sheet self)))
 
 (defmethod interactive-stream-p ((stream standard-input-editing-mixin))
   t)
+
+(defmethod close :after ((stream standard-input-editing-mixin) &key abort)
+  (declare (ignore abort))
+  (erase-typeout stream)
+  (setf (cursor-visibility (editing-cursor stream)) nil)
+  (redraw-input-buffer stream))
 
 (defvar *rescan-loop-start-position* 0)
 (defmethod stream-zero-pointer ((self input-editing-stream))
@@ -177,7 +188,7 @@
                                   :initial-contents initial-contents
                                   :class class)
                (funcall continuation editing-stream))
-          (erase-typeout editing-stream)))
+          (close editing-stream)))
       (funcall continuation stream)))
 
 (defmethod invoke-with-input-editing ((stream input-editing-stream)
