@@ -518,22 +518,57 @@ add output recording facilities. It is not instantiable."))
              (setf fresh-page-p nil)
              (go :break-line)))))))
 
+;;; This function updates the cursor as if we had written a part of the text
+;;; output record denoted by absolute indices START and END.
+#+not-used
+(defun fixup-text-record-cursor (stream record cursor &key (start 0) end)
+  (let ((total-pos 0)
+        (start-pos nil)
+        (final-pos nil)
+        (chunks (text-output-record-chunks record)))
+    (flet ((chunk-len (chunk)
+             (typecase chunk
+               (draw-text-output-record
+                (length (slot-value chunk 'string)))
+               (otherwise
+                1)))
+           (update-cursor (chunk)
+             (multiple-value-bind (dx dy fx fy bx by ex ey)
+                 (if (typep chunk 'gs-text-style-mixin)
+                     (stream-cursor-motion stream cursor chunk
+                                           :start start-pos :end final-pos
+                                           :text-style
+                                           (graphics-state-text-style chunk))
+                     (stream-cursor-motion stream cursor chunk))
+               (declare (ignore dx dy))
+               (setf (cursor-position cursor) (values fx fy)
+                     (cursor-offset cursor) (values bx by)
+                     (cursor-extent cursor) (values ex ey))))
+           (update-bounds (chunk-len)
+             (if (null start-pos)
+                 (when (and (<= total-pos start)
+                            (< start (+ total-pos chunk-len)))
+                   (setf start-pos (- start total-pos)))
+                 (setf start-pos 0))
+             (unless (null end)
+               (if (null final-pos)
+                   (when (<= end (+ total-pos chunk-len))
+                     (setf final-pos (- (+ total-pos chunk-len) end)))
+                   (return-from fixup-text-record-cursor)))))
+      (domap (chunk chunks)
+        (let ((chunk-len (chunk-len chunk)))
+          (update-bounds chunk-len)
+          (incf total-pos chunk-len)
+          (when start-pos
+            (update-cursor chunk)))))))
+
 ;;; This function takes TEXT-OUTPUT-RECORD-CHUNKS and depending on the record's
 ;;; start position, stream margins and overflow actions splits them into parts
 ;;; that are replayed onto the stream. These parts are added to the text output
 ;;; record as children. The end cursor position is updated. -- jd 2024-11-15
 (defun rewrap-text-output-record (stream record)
-  (let* ((cursor (record-text-cursor record))
-         (chunks (text-output-record-chunks record)))
-    (domap (chunk chunks)
-      (multiple-value-bind (dx dy fx fy bx by ex ey)
-          (if (typep chunk 'gs-text-style-mixin)
-              (stream-cursor-motion stream cursor " " :text-style
-                                    (graphics-state-text-style chunk))
-              (stream-cursor-motion stream cursor chunk))
-        (declare (ignore dx dy fx fy))
-        (setf (cursor-offset cursor) (values bx by)
-              (cursor-extent cursor) (values ex ey))))
+  (let ((cursor (record-text-cursor record))
+        (chunks (text-output-record-chunks record)))
     (domap (chunk chunks)
       (%rewrap-text-output-record-chunk stream cursor record chunk))))
 
