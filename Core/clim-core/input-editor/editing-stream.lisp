@@ -82,6 +82,7 @@
    (updating-output (stream :unique-id self :fixed-position t)
      (updating-output (stream :unique-id :editor)
        (replay-input-buffer self start-position))
+     (terpri stream)
      (updating-output (stream :unique-id :typeout)
        (replay-typeout self)))))
 
@@ -109,9 +110,10 @@
          (edit (find-cursor stream :edit))
          (ts (medium-text-style stream))
          ;; KLUDGE when we use full dimensions, then prompt exceeds line size(?)
-         (above (- (text-style-ascent ts stream) 2))
-         (below (+ (- (text-style-descent ts stream)) 2))
-         (inner-stream (encapsulating-stream-stream stream)))
+         (above (- (text-style-ascent ts stream) 1))
+         (below (text-style-descent ts stream))
+         (inner-stream (encapsulating-stream-stream stream))
+         (editing-cursor (editing-cursor stream)))
     (labels ((replay-noise-object (item)
                (surrounding-output-with-border (inner-stream :ink +light-green+ :filled t :padding 0)
                  (apply #'format inner-stream
@@ -136,11 +138,11 @@
       (tagbody
        :next
          (when (and (cursor= scan edit)
-                    (cursor-visibility (editing-cursor stream)))
+                    (cursor-visibility editing-cursor))
            (with-room-for-graphics (inner-stream :move-cursor nil)
-             (draw-line* inner-stream 0 below 0 above
-                         :line-thickness 2
-                         :ink (compose-in +red+ (make-opacity .8)))))
+             (setf (cursor-offset editing-cursor) (values 0 below))
+             (setf (cursor-extent editing-cursor) (values 0 above))
+             (draw-design inner-stream editing-cursor)))
          (unless (cluffer:end-of-buffer-p scan)
            (let ((item (smooth-forward-item scan)))
              (write-item item))

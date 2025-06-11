@@ -40,10 +40,6 @@
   (setf (cursor-offset object) (values 0 0))
   (setf (cursor-extent object) (values 0 0)))
 
-(defmethod bounding-rectangle* ((cursor standard-text-cursor))
-  (with-slots (x y dx dy ex ey) cursor
-    (values x y (+ x dx ex) (+ y dy ey))))
-
 (defmethod print-object ((cursor standard-text-cursor) stream)
   (with-slots (x y) cursor
     (print-unreadable-object (cursor stream :type t)
@@ -53,23 +49,6 @@
   (when-let* ((sheet (cursor-sheet cursor))
               (port (port sheet)))
     (eq sheet (port-keyboard-input-focus port))))
-
-(defmethod draw-design (sheet (cursor standard-text-cursor) &rest args)
-  (when (cursor-state cursor)
-    (with-bounding-rectangle* (x1 y1 x2 y2) cursor
-      (let ((ink (if (and (cursor-focus cursor)
-                          (cursor-active cursor))
-                     +blue+ +dark-grey+)))
-        (cond
-          ((and (= x1 x2) (= y1 y2))
-           (apply #'draw-point* sheet x1 x2
-                  (append args (list :line-thickness 8 :ink ink))))
-          ((or (= x1 x2) (= y1 y2))
-           (apply #'draw-line* sheet x1 y1 x2 y2
-                  (append args (list :line-thickness 2 :ink ink))))
-          (t
-           (apply #'draw-rectangle* sheet x1 y1 x2 y2
-                  (append args (list :filled t :ink ink)))))))))
 
 (defmethod cursor-visibility ((cursor standard-text-cursor))
   (if (cursor-active cursor)
@@ -141,3 +120,29 @@
           (#3=(cursor-offset ,cursor)     #3#)
           (#4=(cursor-extent ,cursor)     #4#))
      ,@body))
+
+(defmethod bounding-rectangle* ((cursor standard-text-cursor))
+  (with-slots (x y dx dy ex ey) cursor
+    (values (- x dx) (- y dy)
+            (+ x ex) (+ y ey))))
+
+(defun compute-cursor-ink (cursor)
+  (case (cursor-visibility cursor)
+    (:on (if (cursor-focus cursor) +red+ +blue+))
+    (:off +dark-grey+)
+    (otherwise +transparent-ink+)))
+
+(defmethod draw-design (sheet (cursor standard-text-cursor) &rest args)
+  (when (cursor-state cursor)
+    (with-bounding-rectangle* (x1 y1 x2 y2) cursor
+      (let ((ink (compute-cursor-ink cursor)))
+        (cond
+          ((and (= x1 x2) (= y1 y2))
+           (apply #'draw-point* sheet x1 x2
+                  (append args (list :line-thickness 8 :ink ink))))
+          ((or (= x1 x2) (= y1 y2))
+           (apply #'draw-line* sheet x1 y1 x2 y2
+                  (append args (list :line-thickness 2 :ink ink))))
+          (t
+           (apply #'draw-rectangle* sheet x1 y1 x2 y2
+                  (append args (list :filled nil :ink ink)))))))))

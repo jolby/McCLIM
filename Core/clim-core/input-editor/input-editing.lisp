@@ -20,7 +20,8 @@
 
 (defmethod initialize-instance :after ((self standard-input-editing-mixin) &key)
   (setf (editing-cursor self)
-        (make-instance 'standard-text-cursor :sheet self)))
+        (make-instance 'standard-text-cursor
+                       :sheet (encapsulating-stream-stream self))))
 
 (defmethod interactive-stream-p ((stream standard-input-editing-mixin))
   t)
