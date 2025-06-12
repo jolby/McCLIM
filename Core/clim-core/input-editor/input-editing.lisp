@@ -144,7 +144,6 @@
                  (with-drawing-options (editing-stream :ink +light-pink+
                                                        :text-size :smaller)
                    (format editing-stream "~a~%Issue :ABORT gesture to resign." c)))
-               (redraw-input-buffer editing-stream)
                ;; To avoid a busy loop ensure progress by processing the next
                ;; gesture. The user can correct their mistakes now.
                (stream-read-next-real-gesture editing-stream)

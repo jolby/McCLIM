@@ -63,6 +63,11 @@
   (setf (%stream-rescanning-p stream) t))
 
 (defmethod immediate-rescan ((stream standard-input-editing-stream))
+  (let ((scan (find-cursor stream :scan (stream-zero-pointer stream))))
+    (loop until (cluffer:end-of-buffer-p scan)
+          for item = (smooth-forward-item scan)
+          when (noise-record-p item)
+            do (smooth-erase-item scan)))
   (signal 'rescan-condition))
 
 (defmethod queue-rescan ((stream standard-input-editing-stream))
@@ -174,46 +179,47 @@
 (defmethod stream-read-gesture
     ((stream standard-input-editing-stream) &rest args &key peek-p &allow-other-keys)
   (assert (not peek-p))
-  (loop with scan-cursor = (find-cursor stream :scan)
-        with edit-cursor = (find-cursor stream :edit)
-        do (rescan-if-necessary stream) ;escapes
-           (multiple-value-bind (gesture unavailable-reason)
-               (if (cluffer:end-of-buffer-p scan-cursor)
-                   (if (%stream-rescanning-p stream)
-                       (progn
-                         (setf (%stream-rescanning-p stream) nil)
-                         (or (stream-activator stream)
-                             (apply #'call-next-method stream :peek-p nil args)))
-                       (apply #'call-next-method stream :peek-p nil args))
-                   (let ((gesture (smooth-forward-item scan-cursor)))
-                     (cond
-                       ((noise-string-p gesture)
-                        gesture)
-                       ((accelerator-gesture-p gesture)
-                        (smooth-backward-item scan-cursor)
-                        (signal 'accelerator-gesture :event gesture)
-                        (smooth-forward-item scan-cursor)
-                        (return-from stream-read-gesture gesture))
-                       (t
-                        (return-from stream-read-gesture gesture)))))
-             (cond
-               ((noise-string-p gesture)
-                nil)
-               ((or (null gesture)
-                    (abort-gesture-p gesture))
-                (return-from stream-read-gesture (values nil unavailable-reason)))
-               ;; Activation gestures are not processed - we don't want for them
-               ;; to show in the input editing buffer.
-               ((activation-gesture-p gesture)
-                (return-from stream-read-gesture gesture))
-               ;; Always return gestures declined by the input editor.
-               ;; Otherwise gestures that are not input editor commands
-               ;; would be lost (like :POSSIBILITIES). -- jd 2025-03-04
-               ((not (stream-process-gesture stream gesture (type-of gesture)))
-                (unless (typep gesture 'pointer-event) ;for now(?)
-                  (return-from stream-read-gesture (values nil unavailable-reason))))
-               (t
-                (redraw-input-buffer stream))))))
+  (let ((scan-cursor (find-cursor stream :scan)))
+    (flet ((handle-real-gesture ()
+             ;; There may be new noise strings in the buffer or the last gesture
+             ;; could have been a motion gesture and we need to redraw a cursor.
+             (redraw-input-buffer stream)
+             (multiple-value-bind (gesture unavailable-reason)
+                 (if (%stream-rescanning-p stream)
+                     (progn
+                       (setf (%stream-rescanning-p stream) nil)
+                       (or (stream-activator stream)
+                           (apply #'call-next-method stream :peek-p nil args)))
+                     (apply #'call-next-method stream :peek-p nil args))
+               (cond
+                 ((or (null gesture)
+                      (abort-gesture-p gesture))
+                  (return-from stream-read-gesture (values nil unavailable-reason)))
+                 ;; Activation gestures are not processed - we don't want for them
+                 ;; to show in the input editing buffer.
+                 ((activation-gesture-p gesture)
+                  (return-from stream-read-gesture gesture))
+                 ;; Always return gestures declined by the input editor.
+                 ;; Otherwise gestures that are not input editor commands
+                 ;; would be lost (like :POSSIBILITIES). -- jd 2025-03-04
+                 ((not (stream-process-gesture stream gesture (type-of gesture)))
+                  (unless (typep gesture 'pointer-event) ;for now(?)
+                    (return-from stream-read-gesture (values nil unavailable-reason)))))))
+           (handle-scan-gesture ()
+             (let ((gesture (smooth-forward-item scan-cursor)))
+               (cond
+                 ((noise-record-p gesture))
+                 ((accelerator-gesture-p gesture)
+                  (smooth-backward-item scan-cursor)
+                  (signal 'accelerator-gesture :event gesture)
+                  (smooth-forward-item scan-cursor)
+                  (return-from stream-read-gesture gesture))
+                 (t
+                  (return-from stream-read-gesture gesture))))))
+      (loop (rescan-if-necessary stream) ;escapes
+            (if (cluffer:end-of-buffer-p scan-cursor)
+                (handle-real-gesture)
+                (handle-scan-gesture))))))
 
 (defmethod stream-unread-gesture ((stream standard-input-editing-stream) gesture)
   ;; INV activation gestures are not processed, but the client may want to
@@ -252,8 +258,7 @@
 ;;; and accept results that may be arbitrary objects with a presentation type.
 
 (defun input-editor-insert (stream object)
-  (smooth-insert-item (find-cursor stream :edit) object)
-  (redraw-input-buffer stream))
+  (smooth-insert-item (find-cursor stream :scan) object))
 
 (defclass accept-result ()
   ((object :initarg :object :reader accept-result-object)
@@ -265,15 +270,17 @@
 (defun accept-result-p (gesture)
   (typep gesture 'accept-result))
 
+;;; CAUTION accept results are not removed on rescan, so if the new element is
+;;; presented as a reasult of a particular character read, the continuation may
+;;; insert a new accept result after each rescan.
 (defun input-editor-present (object stream &key (type (presentation-type-of object))
                                                 (view (stream-default-view stream))
                                                 (for-context-type type)
                                                 (query-identifier nil))
-  (unless (stream-rescanning-p stream)
-    (let ((object (make-instance 'accept-result :object object :type type :view view
-                                                :for-context-type for-context-type
-                                                :query-identifier query-identifier)))
-      (input-editor-insert stream object))))
+  (let ((object (make-instance 'accept-result :object object :type type :view view
+                                              :for-context-type for-context-type
+                                              :query-identifier query-identifier)))
+    (input-editor-insert stream object)))
 
 (defun try-present-acceptably (object type view)
   (handler-case (values (present-to-string object type :view view :acceptably t) t)
@@ -293,18 +300,14 @@
   ((format-string :initarg :format-string :reader noise-string-format-string)
    (format-args :initarg :format-args :reader noise-string-format-args)))
 
-(defun noise-string-p (gesture)
+(defun noise-record-p (gesture)
   (typep gesture 'noise-string))
 
-;;; FIXME if we rescan, after reaching the last edited element (IP?) noise
-;;; strings should be removed and allow for the code to add them back. Should we
-;;; turn off the rescanning-p flag?
 (defmethod input-editor-format ((stream standard-input-editing-stream)
                                 format-string &rest format-args)
-  (unless (stream-rescanning-p stream)
-    (let ((object (make-instance 'noise-string :format-string format-string
-                                               :format-args format-args)))
-      (input-editor-insert stream object))))
+  (let ((object (make-instance 'noise-string :format-string format-string
+                                             :format-args format-args)))
+    (input-editor-insert stream object)))
 
 
 ;;; 24.4 Reading and Writing of Tokens
