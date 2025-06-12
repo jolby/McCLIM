@@ -16,12 +16,17 @@
 (defclass standard-input-editing-mixin ()
   ((typeout-drawer :accessor typeout-drawer :initform nil)
    (editing-cursor :accessor editing-cursor)
-   (activator :accessor stream-activator :initform nil)))
+   (activator :accessor stream-activator :initform nil)
+   (delimiter :accessor stream-delimiter :initform nil)))
 
 (defmethod initialize-instance :after ((self standard-input-editing-mixin) &key)
   (setf (editing-cursor self)
         (make-instance 'standard-text-cursor
                        :sheet (encapsulating-stream-stream self))))
+
+(defun stream-activated-p (editing-stream)
+  (or (stream-delimiter editing-stream)
+      (stream-activator editing-stream)))
 
 (defmethod interactive-stream-p ((stream standard-input-editing-mixin))
   t)
@@ -98,10 +103,19 @@
         (stream-fill-pointer editing-stream))
   (stream-read-gesture editing-stream))
 
+;;; Ensure progress to avoid a busy loop. If the input buffer is modified, then
+;;; the rescan will be signaled. Otherwise we wait until the stream is activated
+;;; and fix the scan pointer to the position immedietely after the continuation
+;;; returned. It is necessary to not confused the caller in recursive edit.
+(defun stream-read-until-activated-p (editing-stream)
+  (letf (((stream-scan-pointer editing-stream)
+          (stream-fill-pointer editing-stream)))
+    (loop until (stream-activated-p editing-stream)
+          do (stream-read-gesture editing-stream))))
+
 (defun input-editing-rescan-loop (editing-stream continuation initial-contents)
   (let* ((sp (stream-scan-pointer editing-stream))
-         (*rescan-loop-start-position* sp)
-         (activated-p nil))
+         (*rescan-loop-start-position* sp))
     (unless (stream-rescanning-p editing-stream)
       (let ((sp (stream-scan-pointer editing-stream)))
         (if (stringp initial-contents)
@@ -115,10 +129,7 @@
     (loop
       (block rescan
         (labels
-            ((deactivate-stream ()
-               (setf activated-p nil)
-               (setf (stream-activator editing-stream) nil))
-             (handle-rescan-condition (c)
+            ((handle-rescan-condition (c)
                (signal c)
                (reset-scan-pointer editing-stream sp)
                (return-from rescan nil))
@@ -134,9 +145,8 @@
                                                        :text-size :smaller)
                    (format editing-stream "~a~%Issue :ABORT gesture to resign." c)))
                (redraw-input-buffer editing-stream)
-               (deactivate-stream)
-               ;; To avoid a busy loop ensure progress by processing the
-               ;; next gesture. The user can correct their mistakes now.
+               ;; To avoid a busy loop ensure progress by processing the next
+               ;; gesture. The user can correct their mistakes now.
                (stream-read-next-real-gesture editing-stream)
                ;; Now rescan the buffer.
                (return-from rescan))
@@ -146,9 +156,8 @@
                ;; context, while the activator finishes the whole line.
                (let ((gesture (accelerator-gesture-event c)))
                  (cond ((delimiter-gesture-p gesture)
-                        (setf activated-p t))
+                        (setf (stream-delimiter editing-stream) gesture))
                        ((activation-gesture-p gesture)
-                        (setf activated-p t)
                         (setf (stream-activator editing-stream) gesture))))))
           (handler-bind
               ((rescan-condition #'handle-rescan-condition)
@@ -158,26 +167,18 @@
             ;; Before rescan we deactivate the stream. This is to ensure that
             ;; pressing an activation gesture before the gesture that terminates
             ;; the continuation does not cause the activation -- jd 2025-06-10.
-            (deactivate-stream)
-            (loop
-              (reset-scan-pointer editing-stream sp)
-              (let ((results (multiple-value-list
-                              (funcall continuation editing-stream))))
-                (when activated-p
-                  (return-from input-editing-rescan-loop
-                    (apply #'values results)))
-                ;; Ensure progress to avoid a busy loop. If the input buffer is
-                ;; modified, then the rescan will be triggered. Otherwise we
-                ;; wait until the stream is activated and fix the scan pointer
-                ;; to the position immedietely after the continuation returned.
-                ;; It is necessary to not confused the caller in recursive edit.
-                (loop with scan = (stream-scan-pointer editing-stream)
-                      until activated-p
-                      do (stream-read-next-real-gesture editing-stream)
-                      finally
-                         (setf (stream-scan-pointer editing-stream) scan)
-                         (return-from input-editing-rescan-loop
-                           (apply #'values results)))))))))))
+            (return-from input-editing-rescan-loop
+              (input-editing-rescan-step editing-stream continuation sp))))))))
+
+;;; A single step of iteration of the rescan loop.
+(defun input-editing-rescan-step (editing-stream continuation sp)
+  (setf (stream-delimiter editing-stream) nil)
+  (setf (stream-activator editing-stream) nil)
+  (reset-scan-pointer editing-stream sp)
+  ;; When the continuation reads a real gesture it signals rescan and we escape
+  ;; to the next iteration of the INPUT-EDITING-RESCAN-LOOP. -- jd 2025-06-12
+  (multiple-value-prog1 (funcall continuation editing-stream)
+    (stream-read-until-activated-p editing-stream)))
 
 (defmethod invoke-with-input-editing
     (stream continuation input-sensitizer initial-contents class)
