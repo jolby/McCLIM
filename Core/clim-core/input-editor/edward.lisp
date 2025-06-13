@@ -165,7 +165,7 @@
 
 ;;; FIXME implement the soft line wrapping
 (defun edward-cursor-position-from-coordinates (editor rel-x rel-y)
-  "Computes the cursor position based on the relative pointercoordinates."
+  "Computes the cursor position based on the relative pointer coordinates."
   (let* ((buffer (input-editor-buffer editor))
          (lin-h (text-style-height (medium-text-style editor) editor))
          (linum (truncate rel-y lin-h))

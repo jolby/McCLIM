@@ -16,7 +16,8 @@
                                          standard-encapsulating-stream
                                          input-editing-stream)
   ((rescanning-p :accessor %stream-rescanning-p :initform nil)
-   (rescan-queued-p :accessor %stream-rescan-queued-p :initform nil)))
+   (rescan-queued-p :accessor %stream-rescan-queued-p :initform nil)
+   (editing-record :accessor %stream-editing-record :initform nil)))
 
 (defmethod initialize-instance :after ((stream standard-input-editing-stream) &key)
   (let* ((buffer (input-editor-buffer stream))
@@ -84,12 +85,13 @@
 (defmethod redraw-input-buffer
     ((stream standard-input-editing-stream) &optional (start-position 0))
   (let ((self stream))
-   (updating-output (stream :unique-id self :fixed-position t)
-     (updating-output (stream :unique-id :editor)
-       (replay-input-buffer self start-position))
-     (terpri stream)
-     (updating-output (stream :unique-id :typeout)
-       (replay-typeout self)))))
+    (setf (%stream-editing-record self)
+          (updating-output (stream :unique-id self :fixed-position t)
+            (updating-output (stream :unique-id :editor)
+              (replay-input-buffer self start-position))
+            (terpri stream)
+            (updating-output (stream :unique-id :typeout)
+              (replay-typeout self))))))
 
 (defmethod erase-input-buffer
     ((stream standard-input-editing-stream) &optional (start-position 0))
@@ -153,6 +155,32 @@
              (write-item item))
            (go :next))))
     (smooth-set-position scan sp)))
+
+
+;;; Specialized methods for the input editor.
+(defmethod ie-select-object ((self standard-input-editing-stream)
+                             (buffer cluffer:buffer)
+                             (event pointer-event)
+                             numeric-argument)
+  (declare (ignore numeric-argument))
+  (call-next-method)
+  #+ (or)
+  (multiple-value-bind (rec-x rec-y)
+      (output-record-start-cursor-position (%stream-editing-record self))
+    (let* ((abs-x (pointer-event-x event))
+           (abs-y (pointer-event-y event))
+           (rel-x (- abs-x rec-x))
+           (rel-y (- abs-y rec-y))
+           (edit-cursor (edit-cursor self))
+           (select-slide (find-slide self :select edit-cursor)))
+      (updating-output (self :unique-id :marks)
+        (draw-circle* self abs-x abs-y 3 :filled t :ink +red+)
+        (draw-circle* self rel-x rel-y 3 :filled t :ink +blue+)
+        (draw-circle* self rec-x rec-y 3 :filled t))
+      (multiple-value-bind (line position)
+          (edward-cursor-position-from-coordinates self rel-x rel-y)
+        (smooth-set-position edit-cursor line position))
+      (setf (getf (mark-properties select-slide) :active) t))))
 
 
 (defmethod stream-process-gesture
