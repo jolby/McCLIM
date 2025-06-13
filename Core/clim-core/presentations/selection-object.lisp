@@ -130,16 +130,22 @@
     (declare (ignore object))
     (remove-stored-object port selection)))
 
+(defun ensure-selection-object (requester selection requested)
+  (if (typep requested 'selection-object)
+      requested
+      (make-instance 'selection-object
+                     :content selection
+                     :type requested
+                     :owner requester)))
+
 (defgeneric request-selection (requester selection requested)
   (:documentation "Request an object from the selection box.")
   (:method ((sheet basic-sheet) selection type)
     (check-type selection symbol)
-    (let ((object (make-instance 'selection-object
-                                 :content selection
-                                 :type type
-                                 :owner sheet)))
+    (let ((object (ensure-selection-object sheet selection type)))
       (request-selection (port sheet) selection object)))
   (:method ((port basic-port) selection request)
+    (setf request (ensure-selection-object port selection request))
     (alexandria:when-let ((object (stored-object port selection)))
       (let ((selected-type (selection-object-type object))
             (requested-type (selection-object-type request)))
