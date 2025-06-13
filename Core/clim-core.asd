@@ -151,8 +151,8 @@
                  (:file "typed-input")
                  (:file "translators")
                  (:file "drag-and-drop")
-                 (:file "selection-object")))
-   (:file "text-selection" :depends-on ("presentations"))
+                 (:file "selection-object")
+                 (:file "standard-presentations")))
    (:module "input-editor" :depends-on ("presentations")
     :serial t
     :components ((:file "parsing-conditions")
@@ -163,18 +163,15 @@
                  (:file "editing-stream")
                  (:file "editor")
                  (:file "accept")))
-   (:file "standard-presentations"
-    :pathname "presentations/standard-presentations"
-    :depends-on ("input-editor" "presentations"))
    (:module "commands"
-    :depends-on ("input-editor" "presentations" "standard-presentations")
+    :depends-on ("input-editor" "presentations")
     :serial t
     :components ((:file "parsers")
                  (:file "commands")
                  (:file "tables")
                  (:file "processor")))
    (:module "panes"
-    :depends-on ("presentations" "standard-presentations" "input-editor")
+    :depends-on ("presentations" "input-editor")
     :serial t
     :components ((:file "theming")
                  (:file "construction")
@@ -182,7 +179,7 @@
                  (:file "composition")
                  (:file "stream-panes")))
    (:module "frames"
-    :depends-on ("commands" "presentations" "standard-presentations" "panes")
+    :depends-on ("commands" "presentations" "panes")
     :serial t
     :components ((:file "frames")
                  (:file "pointer-documentation")
@@ -201,9 +198,13 @@
                  (:file "concrete")
                  (:file "menu")))
    (:module "dialogs"
-    :depends-on ("panes" "frames" "input-editor" "commands" "presentations" "standard-presentations" "gadgets")
+    :depends-on ("panes" "frames" "input-editor" "commands" "presentations" "gadgets")
     :components ((:file "dialog")
                  (:file "dialog-views" :depends-on ("dialog"))
                  (:file "notify-user")
                  (:file "menu-choose")))
-   (:file "builtin-commands" :depends-on ("commands" "presentations" "standard-presentations" "input-editor"))))
+   (:module "builtin"                   ;
+    :description "McCLIM goodies in global command table"
+    :depends-on ("commands" "presentations" "input-editor")
+    :components ((:file "global-commands")
+                 (:file "output-selection")))))
