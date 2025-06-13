@@ -221,7 +221,10 @@
                  :event event
                  :window window
                  :x x
-                 :y y)
+                 :y y
+                 :destination-event last-event
+                 :destination-x (pointer-event-x last-event)
+                 :destination-y (pointer-event-y last-event))
         (values nil nil)))))
 
 (defun test-drag-and-drop
