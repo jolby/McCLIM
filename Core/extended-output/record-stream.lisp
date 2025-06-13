@@ -656,7 +656,8 @@ add output recording facilities. It is not instantiable."))
                (stream-add-string-output string seg-start i)
                (stream-add-string-output "        " 0 8)
                (setq seg-start (1+ i)))))
-          (stream-add-string-output string seg-start end))))
+          (unless (= seg-start end)
+            (stream-add-string-output string seg-start end)))))
     (when force-p
       (force-output stream))))
 

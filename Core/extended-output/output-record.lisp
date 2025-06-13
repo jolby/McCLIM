@@ -1775,6 +1775,7 @@ the associated sheet can be determined."
            (typecase object
              (character (string object))
              (string object)
+             (draw-text-output-record (slot-value object 'string))
              (otherwise "@"))))
     (let* ((chunks (text-output-record-chunks self))
            (length (length chunks)))
