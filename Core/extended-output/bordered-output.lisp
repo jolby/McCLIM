@@ -369,6 +369,20 @@
       (draw left right bottom top light dark)
       (draw (1+ left) (1- right) (1- bottom) (1+ top) light dark))))
 
+(define-border-type* :inset (stream left top right bottom
+                                    filled shadow shadow-offset ink background)
+  (when (or filled background)
+    (when (and shadow shadow-offset)
+      (draw-rectangle* stream
+                       (+ shadow-offset left)
+                       (+ shadow-offset top)
+                       (+ shadow-offset right)
+                       (+ shadow-offset bottom)
+                       :filled t :ink shadow))
+    (draw-rectangle* stream left top right bottom
+                     :filled t
+                     :ink (or background ink +background-ink+))))
+
 ;;; Padding defaults to radius. I'm not sure if this is right, but it
 ;;; lets you do things like forcing the radius on one side to zero,
 ;;; flattening that side, and stopping the edge from jamming against
