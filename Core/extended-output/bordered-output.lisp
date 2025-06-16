@@ -35,16 +35,15 @@
 
 ;;;  Decorations are always relative to the enclosed output record. There are
 ;;;  two types decorations: borders and outlines (c.f CSS). In short the border
-;;;  is part of the output record tree, while the outline does not take space.
-;;;  To ensure that the border follows a record we recompute it on change. We
-;;;  determine bounds of the border using an ordinary output recording protocol.
-;;;  Currently outlines are not fully implemented. -- jd 2025-06-16
+;;;  is part of the output record tree, while the outline does not take extra
+;;;  space. To ensure that the border follows a record we recompute it on child
+;;;  change. Borders are records with a bounding rectangle. -- jd 2025-06-16
 
 (in-package #:clim-internals)
 
 ;;;  After hours of trial and error we know, that only drawing borders doesn't
 
-(defclass bordered-output-record (standard-sequence-output-record)
+(defclass bordered-output-record-mixin (standard-sequence-output-record)
   ((stream :reader border-stream :initarg :stream)
    (shape :reader shape :initarg :shape)
    (record :reader inner-record :initarg :inner-record)
@@ -110,6 +109,9 @@
                 ,@body))
          (invoke-surrounding-output-with-border ,stream (function ,cont) ,@args)))))
 
+
+(defclass bordered-output-record (bordered-output-record-mixin) ())
+
 (defmethod recompute-extent-for-changed-child
     ((record bordered-output-record) child x1 y1 x2 y2)
   (declare (ignore child x1 y1 x2 y2))
@@ -144,17 +146,44 @@
                                :shape shape
                                :inner-record inner-record
                                :drawing-options drawing-options)))
-    (%prepare-bordered-output-record border)))
+    (%prepare-bordered-output-record border)
+    border))
+
+
+(defclass outlined-output-record (bordered-output-record-mixin) ())
+
+(defmethod make-outlined-output-record
+    (stream shape inner-record &rest drawing-options)
+  (let ((border (make-instance 'outlined-output-record
+                               :stream stream
+                               :shape shape
+                               :inner-record inner-record
+                               :drawing-options drawing-options)))
+    (add-output-record inner-record border)
+    border))
+
+(defmethod replay-output-record ((self outlined-output-record) stream
+                                 &optional region x-offset y-offset)
+  (declare (ignore region x-offset y-offset))
+  (with-slots (record stream shape drawing-options) self
+    ;; If, for some reason, we want to learn about the bounding rectangle of the
+    ;; outline, then we capture "under" and "over" decorations and measure.
+    (apply #'draw-output-border-under shape stream record drawing-options)
+    (replay-output-record record stream)
+    (apply #'draw-output-border-over shape stream record drawing-options)))
 
 ;;; This should have been exported by the CLIM package, otherwise you
 ;;; can't apply a computed list of drawing options.
 (defun invoke-surrounding-output-with-border (stream cont
                                               &rest drawing-options
                                               &key (shape :rectangle)
-                                              (move-cursor t)
+                                                   (move-cursor t)
+                                                   (outline-p nil)
                                               &allow-other-keys)
   (with-keywords-removed (drawing-options (:shape :move-cursor))
-    (let ((record (apply #'make-bordered-output-record
+    (let ((record (apply (if outline-p
+                             #'make-outlined-output-record
+                             #'make-bordered-output-record)
                          stream shape
                          (with-output-to-output-record
                              (stream 'standard-sequence-output-record)
