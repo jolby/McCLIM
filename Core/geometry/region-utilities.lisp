@@ -42,6 +42,8 @@
 (declaim (inline arc-contains-angle-p))
 (defun arc-contains-angle-p (start-angle end-angle delta)
   (assert (<= 0 delta (* 2 pi)))
+  (setf start-angle (mod start-angle (* 2 pi)))
+  (setf end-angle (mod end-angle (* 2 pi)))
   (if (< start-angle end-angle)
       (coordinate-between* start-angle delta end-angle)
       (or (coordinate<= start-angle delta)
