@@ -40,6 +40,7 @@
                (:file "views")
                (:file "font-selector")
                (:file "bordered-output-examples")
+               (:file "borders-and-outlines")
                (:file "misc-tests")
                (:file "drawing-tests" :depends-on ("text-size-util"))
                (:file "pixmaps")
