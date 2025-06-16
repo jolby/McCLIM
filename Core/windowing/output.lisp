@@ -433,19 +433,17 @@
               (let ((x1 (- center-x x-radius)) (x2 (+ center-x x-radius))
                     (y1 (- center-y y-radius)) (y2 (+ center-y y-radius)))
                 (if filled
-                    ;; Kludge coordinates, sometimes due to rounding the
-                    ;; lines don't connect.
-                    (draw-rectangle* sheet (floor x1) y1 (ceiling x2) y2)
+                    (draw-rectangle* sheet x1 y1 x2 y2)
                     (draw-lines* sheet (list (floor x1) y1 (ceiling x2) y1
                                              (floor x1) y2 (ceiling x2) y2)))
                 (draw-circle* sheet x1 center-y y-radius
                               :filled filled
-                              :start-angle (* pi 0.5)
-                              :end-angle (* pi 1.5))
+                              :start-angle (/ pi 2)
+                              :end-angle (* 3/2 pi))
                 (draw-circle* sheet x2 center-y y-radius
                               :filled filled
-                              :start-angle (* pi 1.5)
-                              :end-angle (* pi 2.5)))
+                              :start-angle (* 3/2 pi)
+                              :end-angle (/ pi 2)))
               (with-rotation (sheet (/ pi 2) (make-point center-x center-y))
                 (draw-oval* sheet center-x center-y y-radius x-radius
                             :filled filled)) )))))
@@ -537,21 +535,25 @@
                         (draw-ellipse* medium
                                        ix1 iy1 radius-left
                                        0 0 radius-top
+                                       :start-angle (/ pi 2) :end-angle pi
                                        :filled t))
                       (unless (or zr zt)
                         (draw-ellipse* medium
                                        ix2 iy1 radius-right
                                        0 0 radius-top
+                                       :start-angle 0 :end-angle (/ pi 2)
                                        :filled t))
                       (unless (or zl zb)
                         (draw-ellipse* medium
                                        ix1 iy2 radius-left
                                        0 0 radius-bottom
+                                       :start-angle pi :end-angle (* 3/2 pi)
                                        :filled t))
                       (unless (or zr zb)
                         (draw-ellipse* medium
                                        ix2 iy2 radius-right
                                        0 0 radius-bottom
+                                       :start-angle (* 3/2 pi)
                                        :filled t))
                       (draw-rectangle* medium x1 iy1 x2 iy2 :filled t)
                       (draw-rectangle* medium ix1 y1 ix2 iy1 :filled t)
