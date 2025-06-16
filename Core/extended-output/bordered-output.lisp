@@ -22,8 +22,7 @@
 ;;;    the wrong thing.
 
 ;;; FIXME:
-;;;  - Various functions which try to accomodate line-thickness do not
-;;;    attempt to consider possibility of a line-style argument.
+;;;  - :DROP-SHADOW should compute the a mask from the child record and use it
 
 ;;; Question
 ;;;  Would it make more sense to draw borders as part of replay (with recording
@@ -196,15 +195,30 @@
   (check-type arglist list)
   ;; The Franz User guide implies that &key isn't needed.
   (pushnew '&key arglist)
-  `(progn
-     (pushnew ',shape *border-types*)
-     (defmethod ,function-name ((shape (eql ',shape)) stream record
-                                &rest drawing-options)
-       (with-border-edges (stream record)
-         (apply (lambda (,@arglist &allow-other-keys) ,@body)
-                :stream stream :record record
-                :left left :right right :top top :bottom bottom
-                drawing-options)))))
+  (let ((line-style-args `(line-style line-unit line-thickness line-cap-shape line-dashes))
+        (padding-args `((padding *border-default-padding*)
+                        (padding-x padding)
+                        (padding-y padding)
+                        (padding-left   padding-x)
+                        (padding-right  padding-x)
+                        (padding-top    padding-y)
+                        (padding-bottom padding-y))))
+    `(progn
+       (pushnew ',shape *border-types*)
+       (defmethod ,function-name ((shape (eql ',shape)) stream record
+                                  &rest drawing-options
+                                  &key ,@line-style-args ,@padding-args
+                                  &allow-other-keys)
+         (with-border-edges (stream record)
+           (setf line-style (%%line-style-for-method))
+           (with-drawing-options (stream :line-style line-style)
+             (setf line-thickness (line-style-effective-thickness line-style stream))
+             (%%adjusting-padding-for-line-style
+               (%%adjusting-for-padding
+                 (apply (lambda (,@arglist &allow-other-keys) ,@body)
+                        :stream stream :record record
+                        :left left :right right :top top :bottom bottom
+                        drawing-options)))))))))
 
 (defmacro define-border-type (shape arglist &body body)
   `(%define-border-type draw-output-border-over ,shape ,arglist ,@body))
@@ -214,113 +228,64 @@
 
 ;;;; Standard border types
 (define-border-type :rectangle (stream left top right bottom
-                                       ink outline-ink filled
-                                       (padding *border-default-padding*)
-                                       (padding-x padding)
-                                       (padding-y padding)
-                                       (padding-left   padding-x)
-                                       (padding-right  padding-x)
-                                       (padding-top    padding-y)
-                                       (padding-bottom padding-y)
-                                       line-style
-                                       line-unit
-                                       line-thickness
-                                       line-cap-shape
-                                       line-dashes)
-  (%%adjusting-padding-for-line-style
-    (%%adjusting-for-padding
-      (let ((ink (or outline-ink
-                     (and (not filled)
-                          (or ink (medium-ink stream))))))
-        (when ink
-          (draw-rectangle* stream
-                           left top right bottom
-                           :line-style (%%line-style-for-method)
-                           :ink ink
-                           :filled nil))))))
+                                       ink outline-ink filled)
+  (let ((ink (or outline-ink
+                 (and (not filled)
+                      (or ink (medium-ink stream))))))
+    (when ink
+      (draw-rectangle* stream
+                       left top right bottom
+                       :line-style (%%line-style-for-method)
+                       :ink ink
+                       :filled nil))))
 
 (define-border-type* :rectangle (stream left top right bottom
                                         background ink filled
-                                        (padding *border-default-padding*)
-                                        (padding-x padding)
-                                        (padding-y padding)
-                                        (padding-left   padding-x)
-                                        (padding-right  padding-x)
-                                        (padding-top    padding-y)
-                                        (padding-bottom padding-y)
                                         shadow
-                                        (shadow-offset *drop-shadow-default-offset*)
-                                        line-thickness)
+                                        (shadow-offset *drop-shadow-default-offset*))
   (when (or background filled)
-    (%%adjusting-padding-for-line-style
-      (%%adjusting-for-padding
-        (when (and shadow shadow-offset)
-          (draw-rectangle* stream
-                           (+ shadow-offset left)
-                           (+ shadow-offset top)
-                           (+ shadow-offset right)
-                           (+ shadow-offset bottom)
-                           :ink shadow
-                           :filled t))
-        (draw-rectangle* stream
-                         left top
-                         right bottom
-                         :ink (or background ink +background-ink+)
-                         :filled t)))))
+    (when (and shadow shadow-offset)
+      (draw-rectangle* stream
+                       (+ shadow-offset left)
+                       (+ shadow-offset top)
+                       (+ shadow-offset right)
+                       (+ shadow-offset bottom)
+                       :ink shadow
+                       :filled t))
+    (draw-rectangle* stream
+                     left top
+                     right bottom
+                     :ink (or background ink +background-ink+)
+                     :filled t)))
 
 (define-border-type :oval (stream left top right bottom
                                   (ink (medium-ink stream))
-                                  outline-ink
-
-                                  (padding *border-default-padding*)
-                                  (padding-x padding)
-                                  (padding-y padding)
-                                  (padding-left   padding-x)
-                                  (padding-right  padding-x)
-                                  (padding-top    padding-y)
-                                  (padding-bottom padding-y)
-
-                                  line-style
-                                  line-unit
-                                  line-thickness
-                                  line-cap-shape
-                                  line-dashes)
-  (%%adjusting-padding-for-line-style
-    (%%adjusting-for-padding
-      (when ink
-        (draw-oval* stream
-                    (/ (+ left right) 2) (/ (+  top bottom) 2)
-                    (/ (- right left) 2) (/ (- bottom top) 2)
-                    :line-style (%%line-style-for-method)
-                    :ink (or outline-ink ink)
-                    :filled nil)))))
+                                  outline-ink)
+  (when ink
+    (draw-oval* stream
+                (/ (+ left right) 2) (/ (+  top bottom) 2)
+                (/ (- right left) 2) (/ (- bottom top) 2)
+                :line-style (%%line-style-for-method)
+                :ink (or outline-ink ink)
+                :filled nil)))
 
 (define-border-type* :oval (stream left top right bottom
-                                   background ink filled line-thickness
+                                   background ink filled
                                    (shadow-offset *drop-shadow-default-offset*)
-                                   shadow
-                                   (padding *border-default-padding*)
-                                   (padding-x padding)
-                                   (padding-y padding)
-                                   (padding-left   padding-x)
-                                   (padding-right  padding-x)
-                                   (padding-top    padding-y)
-                                   (padding-bottom padding-y))
+                                   shadow)
   (when (or filled background)
-    (%%adjusting-padding-for-line-style
-      (%%adjusting-for-padding
-        (when shadow
-          (draw-oval* stream
-                      (+ shadow-offset (/ (+ left right) 2))
-                      (+ shadow-offset (/ (+ top bottom) 2))
-                      (/ (- right left) 2) (/ (- bottom top) 2)
-                      :ink shadow
-                      :filled t))
-        (draw-oval* stream
-                    (/ (+ left right) 2) (/ (+ top bottom) 2)
-                    (/ (- right left) 2) (/ (- bottom top) 2)
-                    :ink (or background ink +background-ink+)
-                    :filled t)))))
+    (when shadow
+      (draw-oval* stream
+                  (+ shadow-offset (/ (+ left right) 2))
+                  (+ shadow-offset (/ (+ top bottom) 2))
+                  (/ (- right left) 2) (/ (- bottom top) 2)
+                  :ink shadow
+                  :filled t))
+    (draw-oval* stream
+                (/ (+ left right) 2) (/ (+ top bottom) 2)
+                (/ (- right left) 2) (/ (- bottom top) 2)
+                :ink (or background ink +background-ink+)
+                :filled t)))
 
 ;;; A filled :drop-shadow is almost identical to :rectangle with a
 ;;; :shadow keyword. So, just use :rectangle instead.
@@ -331,38 +296,24 @@
                                   shadow
                                   outline-ink
                                   background
-                                  (ink (medium-ink stream))
-                                  (padding *border-default-padding*)
-                                  (padding-x padding)
-                                  (padding-y padding)
-                                  (padding-left   padding-x)
-                                  (padding-right  padding-x)
-                                  (padding-top    padding-y)
-                                  (padding-bottom padding-y)
-                                  line-style
-                                  line-unit
-                                  line-thickness
-                                  line-cap-shape
-                                  line-dashes)
-  (%%adjusting-padding-for-line-style
-    (%%adjusting-for-padding
-      (draw-rectangle* stream
-                       left  top
-                       right bottom
-                       :line-style (%%line-style-for-method)
-                       :ink (or outline-ink ink)
-                       :filled nil)
-      (unless (or filled background)
-        (let ((x1 (+ right shadow-offset))
-              (y1 (+ top shadow-offset))
-              (x2 (+ left shadow-offset))
-              (y2 (+ bottom shadow-offset))
-              (ink (compute-border-shadow-ink
-                    shadow (or outline-ink ink +background-ink+))))
-          (draw-polygon* stream
-                         (list right y1 x1 y1 x1 y2 x2 y2 x2 bottom)
-                         :filled nil :closed nil
-                         :ink ink))))))
+                                  (ink (medium-ink stream)))
+  (draw-rectangle* stream
+                   left  top
+                   right bottom
+                   :line-style (%%line-style-for-method)
+                   :ink (or outline-ink ink)
+                   :filled nil)
+  (unless (or filled background)
+    (let ((x1 (+ right shadow-offset))
+          (y1 (+ top shadow-offset))
+          (x2 (+ left shadow-offset))
+          (y2 (+ bottom shadow-offset))
+          (ink (compute-border-shadow-ink
+                shadow (or outline-ink ink +background-ink+))))
+      (draw-polygon* stream
+                     (list right y1 x1 y1 x1 y2 x2 y2 x2 bottom)
+                     :filled nil :closed nil
+                     :ink ink))))
 
 (define-border-type* :drop-shadow (stream left top right bottom
                                           (filled nil)
@@ -370,78 +321,53 @@
                                           background
                                           outline-ink
                                           shadow
-                                          (ink +foreground-ink+)
-                                          line-thickness
-                                          (padding *border-default-padding*)
-                                          (padding-x padding)
-                                          (padding-y padding)
-                                          (padding-left   padding-x)
-                                          (padding-right  padding-x)
-                                          (padding-top    padding-y)
-                                          (padding-bottom padding-y))
-  (%%adjusting-padding-for-line-style
-    (%%adjusting-for-padding
-      (when (or filled background)
-        (let* ((fill-color   (or background +background-ink+))
-               (shadow-color (compute-border-shadow-ink
-                              shadow (or outline-ink ink +background-ink+))))
-          (draw-rectangle* stream
-                           (+ shadow-offset left)
-                           (+ shadow-offset top)
-                           (+ shadow-offset right)
-                           (+ shadow-offset bottom)
-                           :filled t
-                           :ink shadow-color)
-          (draw-rectangle* stream left top right bottom
-                           :filled t
-                           :ink fill-color))))))
+                                          (ink +foreground-ink+))
+  (when (or filled background)
+    (let* ((fill-color   (or background +background-ink+))
+           (shadow-color (compute-border-shadow-ink
+                          shadow (or outline-ink ink +background-ink+))))
+      (draw-rectangle* stream
+                       (+ shadow-offset left)
+                       (+ shadow-offset top)
+                       (+ shadow-offset right)
+                       (+ shadow-offset bottom)
+                       :filled t
+                       :ink shadow-color)
+      (draw-rectangle* stream left top right bottom
+                       :filled t
+                       :ink fill-color))))
 
 (macrolet ((define-shape (shape () &body body)
-             `(define-border-type ,shape (stream record
-                                                 (ink (medium-ink stream))
-                                                 line-style
-                                                 line-unit
-                                                 line-thickness
-                                                 line-cap-shape
-                                                 line-dashes)
-                (let ((line-style (%%line-style-for-method)))
-                  (labels ((augment (record)
-                             (typecase record
-                               ((or text-displayed-output-record draw-text-output-record)
-                                ,@body)
-                               (updating-output-record nil)
-                               (compound-output-record
-                                (map nil #'augment (output-record-children record))))))
-                    (map nil #'augment (output-record-children record)))))))
+             `(define-border-type ,shape (stream record (ink (medium-ink stream)))
+                (labels ((augment (record)
+                           (typecase record
+                             ((or text-displayed-output-record draw-text-output-record)
+                              ,@body)
+                             (updating-output-record nil)
+                             (compound-output-record
+                              (map nil #'augment (output-record-children record))))))
+                  (map nil #'augment (output-record-children record))))))
   (define-shape :underline ()
     (with-bounding-rectangle* (left nil right bottom) record
-      (draw-line* stream left bottom right bottom :ink ink :line-style line-style)))
+      (draw-line* stream left bottom right bottom :ink ink)))
   (define-shape :crossout ()
     (with-bounding-rectangle* (left top right bottom :center-y middle) record
-      (draw-line* stream left middle right middle :ink ink :line-style line-style))))
+      (draw-line* stream left middle right middle :ink ink))))
 
-(define-border-type :inset (stream left top right bottom
-                                   (padding *border-default-padding*)
-                                   (padding-x padding)
-                                   (padding-y padding)
-                                   (padding-left   padding-x)
-                                   (padding-right  padding-x)
-                                   (padding-top    padding-y)
-                                   (padding-bottom padding-y))
-  (%%adjusting-for-padding
-    (let ((dark  *3d-dark-color*)
-          (light *3d-light-color*))
-      (flet ((draw (left-edge right-edge bottom-edge top-edge light dark)
-               (draw-line* stream left-edge bottom-edge left-edge top-edge
-                           :ink dark)
-               (draw-line* stream left-edge top-edge right-edge top-edge
-                           :ink dark)
-               (draw-line* stream right-edge bottom-edge right-edge top-edge
-                           :ink light)
-               (draw-line* stream left-edge bottom-edge right-edge bottom-edge
-                           :ink light)))
-        (draw left right bottom top light dark)
-        (draw (1+ left) (1- right) (1- bottom) (1+ top) light dark)))))
+(define-border-type :inset (stream left top right bottom)
+  (let ((dark  *3d-dark-color*)
+        (light *3d-light-color*))
+    (flet ((draw (left-edge right-edge bottom-edge top-edge light dark)
+             (draw-line* stream left-edge bottom-edge left-edge top-edge
+                         :ink dark)
+             (draw-line* stream left-edge top-edge right-edge top-edge
+                         :ink dark)
+             (draw-line* stream right-edge bottom-edge right-edge top-edge
+                         :ink light)
+             (draw-line* stream left-edge bottom-edge right-edge bottom-edge
+                         :ink light)))
+      (draw left right bottom top light dark)
+      (draw (1+ left) (1- right) (1- bottom) (1+ top) light dark))))
 
 ;;; Padding defaults to radius. I'm not sure if this is right, but it
 ;;; lets you do things like forcing the radius on one side to zero,
@@ -458,34 +384,20 @@
                                      (radius-right  radius-x)
                                      (radius-top    radius-y)
                                      (radius-bottom radius-y)
-                                     (padding radius)
-                                     (padding-x padding)
-                                     (padding-y padding)
-                                     (padding-left   padding-x)
-                                     (padding-right  padding-x)
-                                     (padding-top    padding-y)
-                                     (padding-bottom padding-y)
                                      ink
                                      filled
-                                     outline-ink
-                                     line-style
-                                     line-unit
-                                     line-thickness
-                                     line-cap-shape
-                                     line-dashes)
-  (%%adjusting-padding-for-line-style
-    (%%adjusting-for-padding
-      (let ((ink (or outline-ink
-                     (and (not filled) (or ink +foreground-ink+)))))
-        (when ink
-          (draw-rounded-rectangle* stream left top right bottom
-                                   :radius-left   radius-left   ;padding-left
-                                   :radius-right  radius-right  ;padding-right
-                                   :radius-top    radius-top    ;padding-top
-                                   :radius-bottom radius-bottom ;padding-bottom
-                                   :ink ink
-                                   :filled nil
-                                   :line-style (%%line-style-for-method)))))))
+                                     outline-ink)
+  (let ((ink (or outline-ink
+                 (and (not filled) (or ink +foreground-ink+)))))
+    (when ink
+      (draw-rounded-rectangle* stream left top right bottom
+                               :radius-left   radius-left   ;padding-left
+                               :radius-right  radius-right  ;padding-right
+                               :radius-top    radius-top    ;padding-top
+                               :radius-bottom radius-bottom ;padding-bottom
+                               :ink ink
+                               :filled nil
+                               :line-style (%%line-style-for-method)))))
 
 (define-border-type* :rounded (stream left top right bottom
                                       (radius *border-default-radius*)
@@ -495,121 +407,85 @@
                                       (radius-right  radius-x)
                                       (radius-top    radius-y)
                                       (radius-bottom radius-y)
-                                      (padding radius)
-                                      (padding-x padding)
-                                      (padding-y padding)
-                                      (padding-left   padding-x)
-                                      (padding-right  padding-x)
-                                      (padding-top    padding-y)
-                                      (padding-bottom padding-y)
                                       ink
                                       filled
                                       background
                                       shadow
-                                      (shadow-offset *drop-shadow-default-offset*)
-                                      line-thickness)
-  (%%adjusting-padding-for-line-style
-    (%%adjusting-for-padding
-      (when (or filled background)
-        (when (and shadow shadow-offset)
-          (draw-rounded-rectangle* stream
-                                   (+ left shadow-offset)
-                                   (+ top shadow-offset)
-                                   (+ shadow-offset right)
-                                   (+ shadow-offset bottom)
-                                   :radius-left radius-left
-                                   :radius-right radius-right
-                                   :radius-top radius-top
-                                   :radius-bottom radius-bottom
-                                   :ink shadow
-                                   :filled t))
-        (let ((ink (or background ink +background-ink+)))
-          (draw-rounded-rectangle* stream left top right bottom
-                                   :radius-left radius-left
-                                   :radius-right radius-right
-                                   :radius-top radius-top
-                                   :radius-bottom radius-bottom
-                                   :ink ink
-                                   :filled t))))))
+                                      (shadow-offset *drop-shadow-default-offset*))
+  (when (or filled background)
+    (when (and shadow shadow-offset)
+      (draw-rounded-rectangle* stream
+                               (+ left shadow-offset)
+                               (+ top shadow-offset)
+                               (+ shadow-offset right)
+                               (+ shadow-offset bottom)
+                               :radius-left radius-left
+                               :radius-right radius-right
+                               :radius-top radius-top
+                               :radius-bottom radius-bottom
+                               :ink shadow
+                               :filled t))
+    (let ((ink (or background ink +background-ink+)))
+      (draw-rounded-rectangle* stream left top right bottom
+                               :radius-left radius-left
+                               :radius-right radius-right
+                               :radius-top radius-top
+                               :radius-bottom radius-bottom
+                               :ink ink
+                               :filled t))))
 
 (define-border-type :ellipse (stream left top right bottom
-                                     (padding *border-default-radius*)
-                                     (padding-x padding)
-                                     (padding-y padding)
-                                     (padding-left   padding-x)
-                                     (padding-right  padding-x)
-                                     (padding-top    padding-y)
-                                     (padding-bottom padding-y)
                                      ink outline-ink filled
                                      circle
-                                     line-style
-                                     line-unit
                                      min-radius
                                      (min-radius-x min-radius)
-                                     (min-radius-y min-radius)
-                                     line-thickness
-                                     line-cap-shape
-                                     line-dashes)
-    (%%adjusting-padding-for-line-style
-      (%%adjusting-for-padding
-        (let ((ink (or outline-ink (and (not filled)
-                                        (or ink +foreground-ink+)))))
-          (when ink
-            (let* ((cx (/ (+ right left) 2))
-                   (cy (/ (+ top bottom) 2))
-                   (radius-x (- right  cx))
-                   (radius-y (- bottom cy))
-                   (radius-x (if circle
-                                 (sqrt (+ (* radius-x radius-x)
-                                          (* radius-y radius-y)))
-                                 radius-x))
-                   (radius-y (if circle radius-x radius-y))
-                   (fx (/ radius-x (cos (/ pi 4))))
-                   (fy (/ radius-y (sin (/ pi 4))))
-                   (fx (max fx (or min-radius-x 0)))
-                   (fy (max fy (or min-radius-y 0))))
-              (draw-ellipse* stream cx cy fx 0 0 fy
-                             :filled nil :ink ink
-                             :line-style (%%line-style-for-method))))))))
+                                     (min-radius-y min-radius))
+    (let ((ink (or outline-ink (and (not filled)
+                                    (or ink +foreground-ink+)))))
+      (when ink
+        (let* ((cx (/ (+ right left) 2))
+               (cy (/ (+ top bottom) 2))
+               (radius-x (- right  cx))
+               (radius-y (- bottom cy))
+               (radius-x (if circle
+                             (sqrt (+ (* radius-x radius-x)
+                                      (* radius-y radius-y)))
+                             radius-x))
+               (radius-y (if circle radius-x radius-y))
+               (fx (/ radius-x (cos (/ pi 4))))
+               (fy (/ radius-y (sin (/ pi 4))))
+               (fx (max fx (or min-radius-x 0)))
+               (fy (max fy (or min-radius-y 0))))
+          (draw-ellipse* stream cx cy fx 0 0 fy :filled nil :ink ink)))))
 
 (define-border-type* :ellipse (stream left top right bottom
-                                      (padding *border-default-radius*)
-                                      (padding-x padding)
-                                      (padding-y padding)
-                                      (padding-left   padding-x)
-                                      (padding-right  padding-x)
-                                      (padding-top    padding-y)
-                                      (padding-bottom padding-y)
                                       ink background filled
                                       circle
                                       min-radius
                                       shadow
                                       (shadow-offset *drop-shadow-default-offset*)
                                       (min-radius-x min-radius)
-                                      (min-radius-y min-radius)
-                                      line-thickness)
-  (%%adjusting-padding-for-line-style
-    (%%adjusting-for-padding
-      (let ((ink (or background (and filled (or ink +background-ink+)))))
-        (when ink
-          (let* ((cx (/ (+ right left) 2))
-                 (cy (/ (+ top bottom) 2))
-                 (radius-x (- right  cx))
-                 (radius-y (- bottom cy))
-                 (radius-x (if circle
-                               (sqrt (+ (* radius-x radius-x)
-                                        (* radius-y radius-y)))
-                               radius-x))
-                 (radius-y (if circle radius-x radius-y))
-                 (fx (/ radius-x (cos (/ pi 4))))
-                 (fy (/ radius-y (sin (/ pi 4))))
-                 (fx (max fx (or min-radius-x 0)))
-                 (fy (max fy (or min-radius-y 0))) )
-            (when (and shadow shadow-offset)
-              (draw-ellipse* stream (+ cx shadow-offset) (+ cy shadow-offset)
-                             fx 0 0 fy :filled t :ink shadow))
-            (draw-ellipse* stream cx cy fx 0 0 fy
-                           :filled t :ink ink)))))))
+                                      (min-radius-y min-radius))
+  (let ((ink (or background (and filled (or ink +background-ink+)))))
+    (when ink
+      (let* ((cx (/ (+ right left) 2))
+             (cy (/ (+ top bottom) 2))
+             (radius-x (- right  cx))
+             (radius-y (- bottom cy))
+             (radius-x (if circle
+                           (sqrt (+ (* radius-x radius-x)
+                                    (* radius-y radius-y)))
+                           radius-x))
+             (radius-y (if circle radius-x radius-y))
+             (fx (/ radius-x (cos (/ pi 4))))
+             (fy (/ radius-y (sin (/ pi 4))))
+             (fx (max fx (or min-radius-x 0)))
+             (fy (max fy (or min-radius-y 0))) )
+        (when (and shadow shadow-offset)
+          (draw-ellipse* stream (+ cx shadow-offset) (+ cy shadow-offset)
+                         fx 0 0 fy :filled t :ink shadow))
+        (draw-ellipse* stream cx cy fx 0 0 fy
+                       :filled t :ink ink)))))
 
 (defmethod highlight-output-record
     ((record bordered-output-record) stream state)
