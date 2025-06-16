@@ -24,10 +24,6 @@
 ;;; FIXME:
 ;;;  - Various functions which try to accomodate line-thickness do not
 ;;;    attempt to consider possibility of a line-style argument.
-;;;  - In a perfect world we could make the default shadow ink a tranlucent
-;;;    ink, but the CLX backend isn't there yet. A stopgap measure could
-;;;    simply blend against the pane-background.
-;;;  - Using padding to control the rounded rectangles might be the wrong thing.
 
 ;;; Question
 ;;;  Would it make more sense to draw borders as part of replay (with recording
@@ -37,15 +33,13 @@
 ;;;  bounds of the border?
 ;;;
 ;;; Answer
-;;;  After hours of trial and error we know, that only drawing borders doesn't
-;;;  work well. Determining bounding rectangle is not overly hard, but not
-;;;  having border as output record doesn't play well with recomputing extent
-;;;  etc. Accomodating changes in the bounding rectangle of the contents makes a
-;;;  lot of sense also for usual things, like setf-ing inner record position or
-;;;  adjusting table elements. As a solution we take a third path –
-;;;  border-output-record is cleaned on each replay and border output records
-;;;  are recreated then. Thanks to that we have output records *and* we follow
-;;;  inner-record when it changes. --jd
+
+;;;  Decorations are always relative to the enclosed output record. There are
+;;;  two types decorations: borders and outlines (c.f CSS). In short the border
+;;;  is part of the output record tree, while the outline does not take space.
+;;;  To ensure that the border follows a record we recompute it on change. We
+;;;  determine bounds of the border using an ordinary output recording protocol.
+;;;  Currently outlines are not fully implemented. -- jd 2025-06-16
 
 (in-package #:clim-internals)
 
@@ -84,6 +78,10 @@
 (defparameter *border-default-padding* 4)
 (defparameter *border-default-radius*  7)
 (defparameter *drop-shadow-default-offset* 6)
+
+(defun compute-border-shadow-ink (shadow outline-default)
+  (or shadow
+      (compose-in outline-default (make-opacity .4))))
 
 ;;; Defining the border edges directly by the edges of the surrounded
 ;;; output record is wrong in the 'null bounding rectangle' case,
@@ -194,26 +192,19 @@
          (padding-bottom (+ padding-bottom (/ (or line-thickness 0) 2))))
     ,@body))
 
-
 (defmacro define-border-type (shape arglist &body body)
   (check-type arglist list)
   ;; The Franz User guide implies that &key isn't needed.
   (pushnew '&key arglist)
   `(progn
-    (pushnew ',shape *border-types*)
-    (defmethod draw-output-border-over ((shape (eql ',shape)) stream record
-                                        &rest drawing-options)
-      (with-border-edges (stream record)
-        (apply (lambda (,@arglist &allow-other-keys)
-                 ,@body)
-               :stream stream
-               :record record
-               :left left
-               :right right
-               :top top
-               :bottom bottom
-               drawing-options)))))
-
+     (pushnew ',shape *border-types*)
+     (defmethod draw-output-border-over ((shape (eql ',shape)) stream record
+                                         &rest drawing-options)
+       (with-border-edges (stream record)
+         (apply (lambda (,@arglist &allow-other-keys) ,@body)
+                :stream stream :record record
+                :left left :right right :top top :bottom bottom
+                drawing-options)))))
 
 ;;;; Standard border types
 (define-border-type :rectangle (stream left top right bottom
@@ -256,7 +247,6 @@
      (shadow-offset *drop-shadow-default-offset*)
      line-thickness
      &allow-other-keys)
-
   (when (or background filled)
     (with-border-edges (stream record)
       (%%adjusting-padding-for-line-style
@@ -338,6 +328,7 @@
                                   left top right bottom
                                   (filled nil)
                                   (shadow-offset 3)
+                                  shadow
                                   outline-ink
                                   background
                                   (ink (medium-ink stream))
@@ -361,23 +352,17 @@
                        :line-style (%%line-style-for-method)
                        :ink (or outline-ink ink)
                        :filled nil)
-      ;; If the user has (wisely) chosen my more modern "filled"
-      ;; style, we'll simply draw two rectangles, one offset from the
-      ;; other, to provide a solid background color and shadow.  Note
-      ;; that the background keyword implies :filled t.
       (unless (or filled background)
-        (when (< shadow-offset 0)                ; FIXME!
-          (setf shadow-offset 0))
-        (draw-rectangle* stream
-                         right (+ top shadow-offset)
-                         (+ right shadow-offset) bottom
-                         :ink (or outline-ink ink)
-                         :filled t)
-        (draw-rectangle* stream
-                         (+ left shadow-offset) bottom
-                         (+ right shadow-offset) (+ bottom shadow-offset)
-                         :ink (or outline-ink ink)
-                         :filled t)))))
+        (let ((x1 (+ right shadow-offset))
+              (y1 (+ top shadow-offset))
+              (x2 (+ left shadow-offset))
+              (y2 (+ bottom shadow-offset))
+              (ink (compute-border-shadow-ink
+                    shadow (or outline-ink ink +background-ink+))))
+          (draw-polygon* stream
+                         (list right y1 x1 y1 x1 y2 x2 y2 x2 bottom)
+                         :filled nil :closed nil
+                         :ink ink))))))
 
 (defmethod draw-output-border-under
     ((shape (eql :drop-shadow)) stream record &key
@@ -400,7 +385,8 @@
       (%%adjusting-for-padding
         (when (or filled background)
           (let* ((fill-color   (or background +background-ink+))
-                 (shadow-color (or shadow outline-ink ink +background-ink+)))
+                 (shadow-color (compute-border-shadow-ink
+                                shadow (or outline-ink ink +background-ink+))))
             (draw-rectangle* stream
                              (+ shadow-offset left)
                              (+ shadow-offset top)
