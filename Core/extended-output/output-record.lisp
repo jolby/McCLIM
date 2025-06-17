@@ -1123,7 +1123,7 @@ the associated sheet can be determined."
                    (with-sheet-medium (,medium stream)
                      ;; The medium graphics state is set up in :around methods.
                      (with-translation (,medium x-offset y-offset)
-                       (,method-name ,medium ,@arg-names)))))))))))
+                       (,method-name stream ,@arg-names)))))))))))
 
 (defun fix-line-style-unit (graphic medium)
   (let* ((line-style (graphics-state-line-style graphic))
