@@ -21,9 +21,6 @@
 ;;;    If I understand things right, move-cursor t for underlining is usually
 ;;;    the wrong thing.
 
-;;; FIXME:
-;;;  - :DROP-SHADOW should compute the a mask from the child record and use it
-
 ;;; Question
 ;;;  Would it make more sense to draw borders as part of replay (with recording
 ;;;  off, like a displayed record), and letting them effortlessly accomodate
@@ -32,7 +29,6 @@
 ;;;  bounds of the border?
 ;;;
 ;;; Answer
-
 ;;;  Decorations are always relative to the enclosed output record. There are
 ;;;  two types decorations: borders and outlines (c.f CSS). In short the border
 ;;;  is part of the output record tree, while the outline does not take extra
@@ -76,10 +72,6 @@
 (defparameter *border-default-padding* 4)
 (defparameter *border-default-radius*  7)
 (defparameter *drop-shadow-default-offset* 6)
-
-(defun compute-border-shadow-ink (shadow outline-default)
-  (or shadow
-      (compose-in outline-default (make-opacity .4))))
 
 ;;; Defining the border edges directly by the edges of the surrounded
 ;;; output record is wrong in the 'null bounding rectangle' case,

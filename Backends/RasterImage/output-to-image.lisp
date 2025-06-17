@@ -62,6 +62,7 @@
       (setf height (bounding-rectangle-max-y recording-p)))
     (change-space-requirements stream :width width :height height)
     (with-output-recording-options (stream :record nil :draw t)
+      (medium-clear-area stream 0 0 width height)
       (stream-replay stream (stream-output-history stream)))
     (finish-output stream)
     (let ((image (image-mirror-image top-level-sheet)))
