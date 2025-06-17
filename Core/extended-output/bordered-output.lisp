@@ -308,55 +308,51 @@
                 :ink (or background ink +background-ink+)
                 :filled t)))
 
-;;; A filled :drop-shadow is almost identical to :rectangle with a
-;;; :shadow keyword. So, just use :rectangle instead.
-(define-border-type :drop-shadow (stream
-                                  left top right bottom
-                                  (filled nil)
-                                  (shadow-offset 3)
-                                  shadow
-                                  outline-ink
-                                  background
-                                  (ink (medium-ink stream)))
-  (draw-rectangle* stream
-                   left  top
-                   right bottom
-                   :line-style (%%line-style-for-method)
-                   :ink (or outline-ink ink)
-                   :filled nil)
-  (unless (or filled background)
-    (let ((x1 (+ right shadow-offset))
-          (y1 (+ top shadow-offset))
-          (x2 (+ left shadow-offset))
-          (y2 (+ bottom shadow-offset))
-          (ink (compute-border-shadow-ink
-                shadow (or outline-ink ink +background-ink+))))
-      (draw-polygon* stream
-                     (list right y1 x1 y1 x1 y2 x2 y2 x2 bottom)
-                     :filled nil :closed nil
-                     :ink ink))))
+;;; The principle here is that we copy the record tree, change all inks in the
+;;; copy to solid black and replay that into an indexed pattern with specified
+;;; offset. Then we tweak the ink in the indexed pattern to the shadow ink.
+(defun %compose-in! (ink stencil)
+  (loop with array = (slot-value stencil 'array)
+        for i from 0 below (array-total-size array)
+        for stencil-ink = (argb32-to-ink (row-major-aref array i))
+        for blended-ink = (compose-in ink stencil-ink)
+        do (setf (row-major-aref array i) (argb32-from-ink blended-ink))
+        finally (return stencil)))
 
-(define-border-type* :drop-shadow (stream left top right bottom
-                                          (filled nil)
+;;; Generally it works, but raster backend seems to have some issues with text
+;;; metrics. Moreover it tends to be slow for text. -- jd 2025-06-17
+(defun compute-output-record-stencil (stream record ink)
+  (declare (ignore stream))
+  (compose-in ink (copy-bounding-rectangle record))
+  #+not-yet
+  (let ((copy (with-output-to-output-record (stream)
+                (replay-output-record record stream))))
+    (labels ((map-record (self)
+               (when (typep self 'gs-ink-mixin)
+                 (setf (graphics-state-ink self)
+                       (compose-in +black+ (graphics-state-ink self))))
+               (map-over-output-records #'map-record self)))
+      (tree-recompute-extent copy)
+      (map-record copy)
+      (let ((design (make-design-from-output-record copy)))
+        ;; We are not ready for this, but..
+        #+ (or) (compose-in ink design)
+        #- (or) (if (typep design '%rgba-pattern)
+                    (%compose-in! ink design)
+                    (compose-in ink design))))))
+
+(define-border-type :drop-shadow ())
+(define-border-type* :drop-shadow (stream left top
                                           (shadow-offset *drop-shadow-default-offset*)
-                                          background
-                                          outline-ink
-                                          shadow
-                                          (ink +foreground-ink+))
-  (when (or filled background)
-    (let* ((fill-color   (or background +background-ink+))
-           (shadow-color (compute-border-shadow-ink
-                          shadow (or outline-ink ink +background-ink+))))
-      (draw-rectangle* stream
-                       (+ shadow-offset left)
-                       (+ shadow-offset top)
-                       (+ shadow-offset right)
-                       (+ shadow-offset bottom)
-                       :filled t
-                       :ink shadow-color)
-      (draw-rectangle* stream left top right bottom
-                       :filled t
-                       :ink fill-color))))
+                                          outline-ink ink shadow)
+  (let* ((shadow-ink (or shadow (compose-in
+                                 (or outline-ink ink *foreground-ink*)
+                                 (make-opacity .5))))
+         (design (compute-output-record-stencil stream record shadow-ink)))
+    (with-translation (stream shadow-offset shadow-offset)
+     (if (patternp design)
+         (draw-pattern* stream design left top)
+         (draw-design stream (compositum-mask design) :ink (compositum-ink design))))))
 
 (macrolet ((define-shape (shape () &body body)
              `(define-border-type ,shape (stream record (ink (medium-ink stream)))
