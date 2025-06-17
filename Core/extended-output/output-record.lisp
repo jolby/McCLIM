@@ -389,7 +389,13 @@ the associated sheet can be determined."
 ;;; Design sub-protocol (is this all?)
 
 (defmethod make-design-from-output-record ((self basic-output-record))
-  self)
+  (if (find-port :server-path '(:raster))
+      (with-bounding-rectangle* (x1 y1 x2 y2 :width ws :height hs) self
+        (with-output-to-drawing-stream (stream :raster :pattern
+                                               :width ws :height hs
+                                               :background +transparent-ink+)
+          (replay-output-record self stream +everywhere+ (- x1) (- y1))))
+      (copy-bounding-rectangle self)))
 
 (defmethod draw-design (medium (self basic-output-record) &rest drawing-options)
   (with-drawing-options* (medium drawing-options)
