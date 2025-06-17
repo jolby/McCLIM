@@ -321,6 +321,9 @@ Returns a pattern representing this file."
       ;; is exactly 0.5, we get wrong dimensions -- loke 2019-01-06
       (design-ink source-pattern (floor (+ x 0.5)) (floor (+ y 0.5))))))
 
+(defmethod pattern-array ((self transformed-design))
+  (pattern-array (transformed-design-design self)))
+
 
 ;;; Utilities
 

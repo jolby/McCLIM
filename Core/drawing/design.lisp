@@ -357,6 +357,12 @@
       +foreground-ink+
       +transparent-ink+))
 
+(defmethod color-rgba ((design nowhere-mixin))
+  (color-rgba +transparent-ink+))
+
+(defmethod color-rgba ((design everywhere-mixin))
+  (color-rgba +foreground-ink+))
+
 ;;;;
 ;;;; 13.7 Flipping Ink
 ;;;;
@@ -500,6 +506,10 @@
 (defclass uniform-compositum (in-compositum)
   ;; we use this class to represent rgbo values
   ())
+
+(defmethod opacity-value ((ink uniform-compositum))
+  (with-slots (mask) ink
+    (opacity-value mask)))
 
 (defmethod color-rgba ((color uniform-compositum))
   (with-slots (ink mask) color
@@ -723,7 +733,7 @@
   +nowhere+)
 
 (defmethod compose-out ((design design) (mask uniform-compositum))
-  (compose-in design (make-opacity (- 1.0 (compositum-mask (opacity-value mask))))))
+  (compose-in design (make-opacity (- 1.0 (opacity-value (compositum-mask mask))))))
 
 (defmethod compose-out ((design design) (mask standard-opacity))
   (compose-in design (make-opacity (- 1.0 (opacity-value mask)))))
