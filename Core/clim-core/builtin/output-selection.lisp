@@ -20,21 +20,25 @@
 
 (defparameter *mark-text-ink* (compose-in +dark-blue+ (make-opacity 0.2)))
 (defparameter *mark-area-ink* (compose-in +dark-green+ (make-opacity 0.2)))
+(defparameter *mark-record-ink* (compose-in +dark-magenta+ (make-opacity 0.2)))
+
+(defun draw-area-feedback (stream x1 y1 x2 y2)
+  (map-over-output-records-overlapping-region
+   (lambda (record)
+     (with-bounding-rectangle* (x1 y1 x2 y2) record
+       (draw-rectangle* stream x1 y1 x2 y2 :ink *mark-record-ink*)))
+   (stream-output-history stream)
+   (make-rectangle* x1 y1 x2 y2)))
 
 (defun mark-area-feedback (frame from stream x1 y1 x2 y2 state)
   (declare (ignore frame from))
-  (let ((region (make-rectangle* x1 y1 x2 y2)))
-    (ecase state
-      (:highlight
-       (with-output-recording-options (stream :record nil)
-         (draw-design stream region :ink *mark-area-ink*)
-         (map-over-output-records-overlapping-region
-          (lambda (record)
-            (draw-design stream (copy-bounding-rectangle record) :filled nil))
-          (stream-output-history stream)
-          region)))
-      (:unhighlight
-       (dispatch-repaint stream +everywhere+)))))
+  (ecase state
+    (:highlight
+     (updating-output (stream :unique-id :mark-area)
+       (draw-rectangle* stream x1 y1 x2 y2 :ink *mark-area-ink*)
+       (draw-area-feedback stream x1 y1 x2 y2)))
+    (:unhighlight
+     (updating-output (stream :unique-id :mark-area)))))
 
 (define-drag-and-drop-translator mark-area
     (blank-area nil blank-area global-command-table
@@ -49,6 +53,8 @@
        (records record))
      (stream-output-history window)
      (make-rectangle* x y destination-x destination-y))
+    (updating-output (window :unique-id :mark-area)
+      (draw-area-feedback window x y destination-x destination-y))
     (publish-selection window :local-selection (records) '(sequence output-record))))
 
 ;;; FIXME the following functions should respect page and line directions.
@@ -133,27 +139,17 @@
               (funcall function stream record start end)))))))
    top-record))
 
-;;; FIXME we could cache markings to avoid traversing the output history
-;;; repeatedly. Moreover we could repaint only changed areas.
 (defun mark-text-feedback (frame from stream x1 y1 x2 y2 state)
   (declare (ignore frame from))
   (ecase state
     (:highlight
-     (with-output-recording-options (stream :record nil)
-       #+ (or) (draw-rectangle* stream x1 y1 x2 y2 :ink *mark-area-ink*)
+     (updating-output (stream :unique-id :mark-text)
        (map-over-text-texts #'mark-line-feedback
                             stream
                             (stream-output-history stream)
                             x1 y1 x2 y2)))
     (:unhighlight
-     (let ((repaint-region #- (or) +nowhere+
-                           #+ (or) (make-rectangle* x1 y1 x2 y2)))
-       (map-over-text-texts (lambda (stream record start end)
-                              (declare (ignore stream start end))
-                              (region-union-f repaint-region record))
-                            stream (stream-output-history stream)
-                            x1 y1 x2 y2)
-       (dispatch-repaint stream repaint-region)))))
+     (updating-output (stream :unique-id :mark-text)))))
 
 (define-drag-and-drop-translator mark-text
     (blank-area nil blank-area global-command-table
@@ -164,18 +160,22 @@
   (declare (ignore object))
   (with-output-to-string (result-stream)
     (let ((last-parent nil))
-      (map-over-text-texts
-       (lambda (stream record start end)
-         (declare (ignore stream))
-         (let ((parent (output-record-parent record)))
-           (when (and last-parent (not (eql last-parent parent)))
-             (write-char #\newline result-stream))
-           (setf last-parent parent))
-         (write-string (slot-value record 'string)
-                       result-stream :start start :end end))
-       window
-       (stream-output-history window)
-       x y destination-x destination-y))
+      (flet ((collect-text (stream record start end)
+               (declare (ignore stream))
+               (let ((parent (output-record-parent record)))
+                 (when (and last-parent (not (eql last-parent parent)))
+                   (write-char #\newline result-stream))
+                 (setf last-parent parent))
+               (write-string (slot-value record 'string)
+                             result-stream :start start :end end)))
+        (updating-output (window :unique-id :mark-text)
+          (map-over-text-texts
+           (lambda (stream record start end)
+             (collect-text stream record start end)
+             (mark-line-feedback stream record start end))
+           window
+           (stream-output-history window)
+           x y destination-x destination-y))))
     (let ((result (get-output-stream-string result-stream)))
       (publish-selection window :primary result 'string)
       (publish-selection window :local-selection result 'string))))
