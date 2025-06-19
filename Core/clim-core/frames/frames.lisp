@@ -918,4 +918,8 @@ frames and will not have focus.
 
 (defmethod frame-drag-and-drop-highlighting
     ((frame standard-application-frame) to-presentation stream state)
-  (highlight-presentation-1 to-presentation stream state))
+  (funcall-presentation-generic-function highlight-presentation
+                                         (presentation-type to-presentation)
+                                         to-presentation
+                                         stream
+                                         state))

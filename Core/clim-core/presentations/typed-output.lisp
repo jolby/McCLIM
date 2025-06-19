@@ -206,34 +206,3 @@
           (eq (presentation-single-box record) :highlighting))
       (highlight-output-record record stream state)
       (highlight-output-record-tree record stream state)))
-
-;;; Internal function to highlight just one presentation
-
-(defun highlight-presentation-1 (presentation stream state)
-  (when (sheet-grafted-p stream)
-    (with-output-recording-options (stream :record nil)
-      (funcall-presentation-generic-function highlight-presentation
-                                             (presentation-type presentation)
-                                             presentation
-                                             stream
-                                             state))))
-
-(defmethod highlight-output-record-tree (record stream state)
-  (declare (ignore record stream state))
-  (values))
-
-(defmethod highlight-output-record-tree ((record compound-output-record) stream state)
-  (map-over-output-records
-   (lambda (record)
-     (highlight-output-record-tree record stream state))
-   record))
-
-(defmethod highlight-output-record-tree ((record displayed-output-record) stream state)
-  (highlight-output-record record stream state))
-
-#+ (or) ;; certainly interesting, but does it belong /here/? -- jd
-(defmethod highlight-output-record ((record standard-presentation) stream state)
-  (map-over-output-records
-   (lambda (child)
-     (highlight-output-record child stream state))
-   record))

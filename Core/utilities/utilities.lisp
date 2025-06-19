@@ -838,3 +838,8 @@ be forms containing FORM."
   (:method (value (self properties-mixin) indicator)
     (with-slots (properties) self
       (setf (getf properties indicator) value))))
+
+(defgeneric remove-properties (self indicato)
+  (:method ((self properties-mixin) indicator)
+    (with-slots (properties) self
+      (remf properties indicator))))

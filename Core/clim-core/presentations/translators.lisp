@@ -744,11 +744,10 @@ a presentation"
                                                     (presentation-type record)
                                                     record sheet state)))
       (when (or unhighlight-p rehighlight-p)
-        (with-output-recording-options (stream :record nil)
-          (when unhighlight-p
-            (highlight highlighted-presentation highlighted-stream :unhighlight))
-          (when rehighlight-p
-            (highlight presentation stream :highlight)))
+        (when unhighlight-p
+          (highlight highlighted-presentation highlighted-stream :unhighlight))
+        (when rehighlight-p
+          (highlight presentation stream :highlight))
         (setf (frame-highlited-presentation frame)
               (and presentation (cons presentation stream))))))
   presentation)
@@ -760,13 +759,11 @@ a presentation"
               (highl (frame-highlited-presentation frame)))
     (setf (frame-highlited-presentation frame) nil)
     (destructuring-bind (presentation . stream) highl
-      (when (sheet-grafted-p stream)
-        (with-output-recording-options (stream :record nil)
-          (funcall-presentation-generic-function highlight-presentation
-                                                 (presentation-type presentation)
-                                                 presentation
-                                                 stream
-                                                 :unhighlight)))))
+      (funcall-presentation-generic-function highlight-presentation
+                                             (presentation-type presentation)
+                                             presentation
+                                             stream
+                                             :unhighlight)))
   nil)
 
 (defun highlight-applicable-presentation (frame stream input-context

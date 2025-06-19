@@ -4,8 +4,8 @@
 ;;;
 ;;;  (c) copyright 2002 Alexey Dejneka <adejneka@comail.ru>
 ;;;  (c) copyright 2007 Andy Hefner <ahefner@gmail.com>
-;;;  (c) copyright 2017 Daniel Kochmański <daniel@turtleware.eu>
 ;;;  (c) copyright 2021 Jan Moringen <jmoringe@techfak.uni-bielefeld.de>
+;;;  (c) copyright 2017-2025 Daniel Kochmański <daniel@turtleware.eu>
 ;;;
 ;;; ---------------------------------------------------------------------------
 ;;;
@@ -35,9 +35,7 @@
 ;;;  space. To ensure that the border follows a record we recompute it on child
 ;;;  change. Borders are records with a bounding rectangle. -- jd 2025-06-16
 
-(in-package #:clim-internals)
-
-;;;  After hours of trial and error we know, that only drawing borders doesn't
+(in-package "CLIM-INTERNALS")
 
 (defclass bordered-output-record-mixin (standard-sequence-output-record)
   ((stream :reader border-stream :initarg :stream)
@@ -518,12 +516,82 @@
         (draw-ellipse* stream cx cy fx 0 0 fy
                        :filled t :ink ink)))))
 
+
+;;; Support for highlighting.
+
+(defmethod replay-output-record :after ((record basic-output-record) stream
+                                         &optional region x-offset y-offset)
+  (declare (ignore region x-offset y-offset))
+  (when (properties record :highlight)
+    (highlight-output-record record stream :highlight)))
+
+;;; Default OUTPUT-RECORD
+
+;;; FIXME this should be covered by constructing the output record for the
+;;; outline computing the region region from that. In other words introduce
+;;; outline vs border in CLIM II. -- jd 2025-12-16
+(defun highlight-repaint-region (record)
+  ;; We can't "just" draw-rectangle :filled nil because the path lines
+  ;; rounding may get outside the bounding rectangle. -- jd 2019-02-01
+  (multiple-value-bind (x1 y1 x2 y2) (bounding-rectangle* record)
+    (if (or (> (1+ x1) (1- x2))
+            (> (1+ y1) (1- y2)))
+        (bounding-rectangle record)
+        (region-difference
+         (bounding-rectangle record)
+         (make-rectangle* (1+ x1) (1+ y1) (1- x2) (1- y2))))))
+
+(defmethod highlight-output-record
+    ((record basic-output-record) stream state)
+  (cond
+    ((stream-recording-p stream)
+     (ecase state
+       (:highlight
+        (unless (properties record :highlight)
+          (let ((design (highlight-repaint-region record)))
+            (setf (properties record :highlight) design)
+            (dispatch-repaint stream design))))
+       (:unhighlight
+        (when-let ((design (properties record :highlight)))
+          (remove-properties record :highlight)
+          (dispatch-repaint stream design)))))
+    ((stream-drawing-p stream)
+     (ecase state
+       (:highlight
+        (let ((design (or (properties record :highlight)
+                          (highlight-repaint-region record))))
+          (with-identity-transformation (stream)
+            (draw-design stream design :ink +foreground-ink+))))
+       (:unhighlight
+        nil)))))
+
+;;; BORDERED-OUTPUT-RECORD
 (defmethod highlight-output-record
     ((record bordered-output-record) stream state)
   (format *trace-output* "b-o-r ~A ~A ~A~%" record stream state)
   (call-next-method))
 
 (defgeneric highlight-output-record-tree (record stream state))
+
+(defmethod highlight-output-record-tree (record stream state)
+  (declare (ignore record stream state))
+  (values))
+
+(defmethod highlight-output-record-tree ((record compound-output-record) stream state)
+  (map-over-output-records
+   (lambda (record)
+     (highlight-output-record-tree record stream state))
+   record))
+
+(defmethod highlight-output-record-tree ((record displayed-output-record) stream state)
+  (highlight-output-record record stream state))
+
+#+ (or) ;; certainly interesting, but does it belong /here/? -- jd
+(defmethod highlight-output-record ((record standard-presentation) stream state)
+  (map-over-output-records
+   (lambda (child)
+     (highlight-output-record child stream state))
+   record))
 
 ;;; Suppress highlighting of the border decoration itself:
 (defmethod highlight-output-record-tree
@@ -548,12 +616,14 @@
 
 (defmethod highlight-output-record
     ((record highlighting-bordered-output-record) stream state)
+  (unless (stream-recording-p stream)
+    (return-from highlight-output-record (call-next-method)))
   (let ((drawing-options (drawing-options record)))
     (destructuring-bind (&key background
                               outline-ink
                               highlight-background
                               highlight-outline
-                              &allow-other-keys)
+                         &allow-other-keys)
         drawing-options
       (if (and (member state '(:highlight :unhighlight))
                (or highlight-background highlight-outline))

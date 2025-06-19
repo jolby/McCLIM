@@ -107,24 +107,6 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
   (replay-output-record record (encapsulating-stream-stream stream)
                         region x-offset y-offset))
 
-(defmethod highlight-output-record ((record output-record) stream state)
-  (with-identity-transformation (stream)
-    (flet ((compute-region ()
-             ;; We can't "just" draw-rectangle :filled nil because the path lines
-             ;; rounding may get outside the bounding rectangle. -- jd 2019-02-01
-             (multiple-value-bind (x1 y1 x2 y2) (bounding-rectangle* record)
-               (if (or (> (1+ x1) (1- x2))
-                       (> (1+ y1) (1- y2)))
-                   (bounding-rectangle record)
-                   (region-difference
-                    (bounding-rectangle record)
-                    (make-rectangle* (1+ x1) (1+ y1) (1- x2) (1- y2)))))))
-     (ecase state
-       (:highlight
-        (draw-design stream (compute-region) :ink +foreground-ink+))
-       (:unhighlight
-        (dispatch-repaint stream (compute-region)))))))
-
 
 (defclass updating-output-stream-mixin (updating-output-map-mixin)
   ((redisplaying-p
