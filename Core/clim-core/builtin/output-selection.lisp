@@ -22,23 +22,48 @@
 (defparameter *mark-area-ink* (compose-in +dark-green+ (make-opacity 0.2)))
 (defparameter *mark-record-ink* (compose-in +dark-magenta+ (make-opacity 0.2)))
 
-(defun draw-area-feedback (stream x1 y1 x2 y2)
-  (map-over-output-records-overlapping-region
+;;; If we don't want the area and the text selection coexist at the same time,
+;;; then make both unique ids the same symbol.
+(defparameter *mark-area-unique-id* :mark-area)
+(defparameter *mark-text-unique-id* :mark-text)
+
+(defun mark-area-rectangle (stream x1 y1 x2 y2)
+  (with-bounding-rectangle* (sx1 sy1 sx2 sy2) stream
+    (clampf x1 sx1 sx2)
+    (clampf x2 sx1 sx2)
+    (clampf y1 sy1 sy2)
+    (clampf y2 sy1 sy2)
+    (make-rectangle* x1 y1 x2 y2)))
+
+(defun map-over-area-items (function top-record area)
+  (map-over-output-records
+   (lambda (record)
+     (cond
+       ((region-contains-region-p area record)
+        (funcall function record))
+       ((region-intersects-region-p area record)
+        (map-over-area-items function record area))))
+   top-record))
+
+(defun draw-area-feedback (stream top-record area)
+  (map-over-area-items
    (lambda (record)
      (with-bounding-rectangle* (x1 y1 x2 y2) record
        (draw-rectangle* stream x1 y1 x2 y2 :ink *mark-record-ink*)))
-   (stream-output-history stream)
-   (make-rectangle* x1 y1 x2 y2)))
+   top-record area))
 
 (defun mark-area-feedback (frame from stream x1 y1 x2 y2 state)
   (declare (ignore frame from))
   (ecase state
     (:highlight
-     (updating-output (stream :unique-id :mark-area)
-       (draw-rectangle* stream x1 y1 x2 y2 :ink *mark-area-ink*)
-       (draw-area-feedback stream x1 y1 x2 y2)))
+     (updating-output (stream :unique-id *mark-area-unique-id*)
+       (let ((area (mark-area-rectangle stream x1 y1 x2 y2))
+             (history (stream-output-history stream)))
+         (scroll-extent* stream (make-point x2 y2))
+         (draw-design stream area :ink *mark-area-ink*)
+         (draw-area-feedback stream history area))))
     (:unhighlight
-     (updating-output (stream :unique-id :mark-area)))))
+     (updating-output (stream :unique-id *mark-area-unique-id*)))))
 
 (define-drag-and-drop-translator mark-area
     (blank-area nil blank-area global-command-table
@@ -47,25 +72,25 @@
                 :feedback mark-area-feedback)
     (object window x y destination-x destination-y)
   (declare (ignore object))
-  (collect (records)
-    (map-over-output-records-overlapping-region
-     (lambda (record)
-       (records record))
-     (stream-output-history window)
-     (make-rectangle* x y destination-x destination-y))
-    (updating-output (window :unique-id :mark-area)
-      (draw-area-feedback window x y destination-x destination-y))
-    (publish-selection window :local-selection (records) '(sequence output-record))))
+  (let* ((area (make-rectangle* x y destination-x destination-y))
+         (history (stream-output-history window))
+         (records (collect (records)
+                    (map-over-output-records-overlapping-region
+                     (lambda (record) (records record))
+                     history area)
+                    (records))))
+    (updating-output (window :unique-id *mark-area-unique-id*)
+      (draw-area-feedback window history area))
+    (publish-selection window :local-selection records '(sequence output-record))))
 
 ;;; FIXME the following functions should respect page and line directions.
 
 (defun position-from-line-index (stream record index)
-  (let* ((string (slot-value record 'string)) 
-         (origin-x (slot-value record 'origin-x))
-         (origin-y (slot-value record 'origin-y))
-         (text-style (graphics-state-text-style record))
-         (width (text-size stream string :end index :text-style text-style)))
-    (values (+ origin-x width) origin-y)))
+  (multiple-value-bind (x y) (output-record-position record)
+   (let* ((string (slot-value record 'string))
+          (text-style (graphics-state-text-style record))
+          (width (text-size stream string :end index :text-style text-style)))
+     (values (+ x width) y))))
 
 (defun region-from-line-indexes (stream record start end)
   (multiple-value-bind (x1 y1) (position-from-line-index stream record start)
@@ -75,10 +100,9 @@
 (defun line-index-from-position (stream record x y)
   (declare (ignore y))
   (let ((string (slot-value record 'string)) 
-        (origin-x (slot-value record 'origin-x))
-        ;;(origin-y (slot-value record 'origin-y))
+        (record-x (output-record-position record))
         (text-style (graphics-state-text-style record)))
-    (if (<= x origin-x)
+    (if (<= x record-x)
         0
         (or (car (line-breaks string
                               (lambda (string start end)
@@ -86,7 +110,7 @@
                                            :start start :end end
                                            :text-style text-style))
                               :break-strategy nil
-                              :margin (- x origin-x)
+                              :margin (- x record-x)
                               :count 1))
             (length string)))))
 
@@ -142,29 +166,29 @@
   (declare (ignore frame from))
   (ecase state
     (:highlight
-     (updating-output (stream :unique-id :mark-text)
+     (updating-output (stream :unique-id *mark-text-unique-id*)
+       (scroll-extent* stream (make-point x2 y2))
        (map-over-text-texts #'mark-line-feedback
                             stream
                             (stream-output-history stream)
                             x1 y1 x2 y2)))
     (:unhighlight
-     (updating-output (stream :unique-id :mark-text)))))
+     (updating-output (stream :unique-id *mark-text-unique-id*)))))
 
 (defun mark-text-break-line-p (record1 record2)
   ;; Open-coded COMMON-ANCESTOR for records.
-  (when (null record1)
-    (return-from mark-text-break-line-p nil))
-  (loop (cond ((eq record1 record2)
-               (return nil))
-              ((or (not record1)
-                   (not record2))
-               (return t))
-              ((output-record-ancestor-p record1 record2)
-               (if (text-displayed-output-record-p record1)
-                   (return nil)
-                   (return t)))
-              (t
-               (setf record1 (output-record-parent record1))))))
+  (loop (cond
+          ((eq record1 record2)
+           (return nil))
+          ((or (not record1)
+               (not record2))
+           (return t))
+          ((output-record-ancestor-p record1 record2)
+           (if (text-displayed-output-record-p record1)
+               (return nil)
+               (return t)))
+          (t
+           (setf record1 (output-record-parent record1))))))
 
 (define-drag-and-drop-translator mark-text
     (blank-area nil blank-area global-command-table
@@ -177,12 +201,13 @@
     (let ((last-record nil))
       (flet ((collect-text (stream record start end)
                (declare (ignore stream))
-               (when (mark-text-break-line-p last-record record)
+               (when (and last-record
+                          (mark-text-break-line-p last-record record))
                  (write-char #\newline result-stream))
                (setf last-record record)
                (write-string (slot-value record 'string)
                              result-stream :start start :end end)))
-        (updating-output (window :unique-id :mark-text)
+        (updating-output (window :unique-id *mark-text-unique-id*)
           (map-over-text-texts
            (lambda (stream record start end)
              (collect-text stream record start end)
