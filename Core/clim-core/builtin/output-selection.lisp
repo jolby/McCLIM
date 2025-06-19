@@ -110,8 +110,8 @@
 (defun map-over-text-items (function top-record)
   (map-over-output-records
    (lambda (record)
-     (if (text-displayed-output-record-p record)
-         (map-over-output-records function record)
+     (if (typep record 'draw-text-output-record)
+         (funcall function record)
          (map-over-text-items function record)))
    top-record))
 
@@ -121,22 +121,21 @@
     (rotatef sx1 sx2))
   (map-over-text-items
    (lambda (record)
-     (when (typep record 'draw-text-output-record)
-       (with-bounding-rectangle* (rx1 ry1 rx2 ry2) record
-         (declare (ignore rx1 rx2))
-         (cond
-           ((or (<= sy2 ry1) (>= sy1 ry2))) ;outside
-           ((and (<= sy1 ry1) (>= sy2 ry2)) ;inside
-            (funcall function stream record 0 nil))
-           ((and (>= sy1 ry1) (>= sy2 ry2)) ;overlap, extend to the bottom
-            (let ((start (line-index-from-position stream record sx1 sy1)))
-              (funcall function stream record start nil)))
-           ((and (<= sy1 ry1) (<= sy2 ry2)) ;overlap, extend to the top
-            (let ((end (line-index-from-position stream record sx2 sy2)))
-              (funcall function stream record 0 end)))
-           ((multiple-value-bind (start end) ;overlap, only this line
-                (line-indexes-from-region stream record sx1 sy1 sx2 sy2)
-              (funcall function stream record start end)))))))
+     (with-bounding-rectangle* (rx1 ry1 rx2 ry2) record
+       (declare (ignore rx1 rx2))
+       (cond
+         ((or (<= sy2 ry1) (>= sy1 ry2))) ;outside
+         ((and (<= sy1 ry1) (>= sy2 ry2)) ;inside
+          (funcall function stream record 0 nil))
+         ((and (>= sy1 ry1) (>= sy2 ry2)) ;overlap, extend to the bottom
+          (let ((start (line-index-from-position stream record sx1 sy1)))
+            (funcall function stream record start nil)))
+         ((and (<= sy1 ry1) (<= sy2 ry2)) ;overlap, extend to the top
+          (let ((end (line-index-from-position stream record sx2 sy2)))
+            (funcall function stream record 0 end)))
+         ((multiple-value-bind (start end) ;overlap, only this line
+              (line-indexes-from-region stream record sx1 sy1 sx2 sy2)
+            (funcall function stream record start end))))))
    top-record))
 
 (defun mark-text-feedback (frame from stream x1 y1 x2 y2 state)
@@ -151,6 +150,22 @@
     (:unhighlight
      (updating-output (stream :unique-id :mark-text)))))
 
+(defun mark-text-break-line-p (record1 record2)
+  ;; Open-coded COMMON-ANCESTOR for records.
+  (when (null record1)
+    (return-from mark-text-break-line-p nil))
+  (loop (cond ((eq record1 record2)
+               (return nil))
+              ((or (not record1)
+                   (not record2))
+               (return t))
+              ((output-record-ancestor-p record1 record2)
+               (if (text-displayed-output-record-p record1)
+                   (return nil)
+                   (return t)))
+              (t
+               (setf record1 (output-record-parent record1))))))
+
 (define-drag-and-drop-translator mark-text
     (blank-area nil blank-area global-command-table
                 :gesture mark-text
@@ -159,13 +174,12 @@
     (object window x y destination-x destination-y)
   (declare (ignore object))
   (with-output-to-string (result-stream)
-    (let ((last-parent nil))
+    (let ((last-record nil))
       (flet ((collect-text (stream record start end)
                (declare (ignore stream))
-               (let ((parent (output-record-parent record)))
-                 (when (and last-parent (not (eql last-parent parent)))
-                   (write-char #\newline result-stream))
-                 (setf last-parent parent))
+               (when (mark-text-break-line-p last-record record)
+                 (write-char #\newline result-stream))
+               (setf last-record record)
                (write-string (slot-value record 'string)
                              result-stream :start start :end end)))
         (updating-output (window :unique-id :mark-text)
