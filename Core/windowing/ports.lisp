@@ -237,10 +237,11 @@
         (dispatch-event target-sheet new-event))))
 
 ;;; Synthesizing the pointer motion event (a portable method).
-(defmethod synthesize-pointer-motion-event ((port basic-port) (pointer pointer))
+(defmethod synthesize-pointer-motion-event ((port basic-port) (pointer pointer)
+                                            &optional sheet)
+  (orf sheet (pointer-sheet pointer) (find-graft :port port))
   (multiple-value-bind (screen-x screen-y) (pointer-position pointer)
-    (let* ((sheet (or (pointer-sheet pointer) (find-graft :port port)))
-           (graft (or (graft sheet) (setf sheet (find-graft :port port))))
+    (let* ((graft (or (graft sheet) (setf sheet (find-graft :port port))))
            (window (sheet-mirrored-ancestor sheet))
            (graft-transformation (sheet-native-transformation graft))
            (window-transformation (sheet-delta-transformation window graft)))
