@@ -536,9 +536,9 @@
   (multiple-value-bind (x1 y1 x2 y2) (bounding-rectangle* record)
     (if (or (> (1+ x1) (1- x2))
             (> (1+ y1) (1- y2)))
-        (bounding-rectangle record)
+        (copy-bounding-rectangle record)
         (region-difference
-         (bounding-rectangle record)
+         (copy-bounding-rectangle record)
          (make-rectangle* (1+ x1) (1+ y1) (1- x2) (1- y2))))))
 
 (defmethod highlight-output-record
