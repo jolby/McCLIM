@@ -205,13 +205,6 @@
       (rotatef i1 i2))
     (values i1 i2)))
 
-(defun mark-line-feedback (stream record start end)
-  (with-bounding-rectangle* (:y1 ry1 :y2 ry2) record
-    (multiple-value-bind (x1 y1 x2 y2)
-        (region-from-line-indexes stream record start end)
-      (declare (ignore y1 y2))
-      (draw-rectangle* stream x1 ry1 x2 ry2 :ink *mark-text-ink*))))
-
 ;;; We do not narrow the region of mapping because the selection rectangle may
 ;;; not cover the line itself, but it is above and below it, so that line is
 ;;; also highlighted. The item may be an arbitrary record. -- jd 2025-06-13
@@ -245,6 +238,13 @@
               (line-indexes-from-region stream record sx1 sy1 sx2 sy2)
             (funcall function stream record start end))))))
    top-record))
+
+(defun mark-line-feedback (stream record start end)
+  (with-bounding-rectangle* (:y1 ry1 :y2 ry2) record
+    (multiple-value-bind (x1 y1 x2 y2)
+        (region-from-line-indexes stream record start end)
+      (declare (ignore y1 y2))
+      (draw-rectangle* stream x1 ry1 x2 ry2 :ink *mark-text-ink*))))
 
 (defun mark-text-feedback (frame from stream x1 y1 x2 y2 state)
   (declare (ignore frame from))
@@ -294,11 +294,106 @@
         (updating-output (window :unique-id *mark-text-unique-id*)
           (map-over-text-texts
            (lambda (stream record start end)
-             (collect-text stream record start end)
-             (mark-line-feedback stream record start end))
+             (collect-text stream record start end))
            window
            (stream-output-history window)
-           x y destination-x destination-y))))
+           x y destination-x destination-y)
+          (let ((p1 (make-point x y))
+                (p2 (make-point destination-x destination-y)))
+            (present t `(mark-text-gadget ,p1 ,p2) :view +gadget-view+
+                                                   :stream window)))))
     (let ((result (get-output-stream-string result-stream)))
       (publish-selection window :primary result 'string)
       (publish-selection window :local-selection result 'string))))
+
+
+;;; Mark text knobs
+
+(define-presentation-type mark-text-corner (p1 p2 line corner))
+(define-presentation-type mark-text-gadget (p1 p2))
+
+(define-presentation-method present (object (type mark-text-gadget)
+                                     stream (view gadget-view) &rest args)
+  (declare (ignore args))
+  (unless (region-equal p1 p2)
+    (let (x1 y1 h1 x2 y2 h2
+          ax1 ay1 ax2 ay2)
+      (multiple-value-setq (ax1 ay1) (point-position p1))
+      (multiple-value-setq (ax2 ay2) (point-position p2))
+      (with-clipping-region (stream (sheet-region stream))
+        (map-over-text-texts
+         (lambda (stream record start end)
+           (let ((hs (bounding-rectangle-height record)))
+             (unless x1
+               (multiple-value-setq (x1 y1)
+                 (position-from-line-index stream record start))
+               (setf h1 hs))
+             (multiple-value-setq (x2 y2)
+               (position-from-line-index stream record end))
+             (setf h2 hs))
+           (mark-line-feedback stream record start end))
+         stream
+         (stream-output-history stream)
+         ax1 ay1 ax2 ay2)
+        ;; (draw-design stream area :ink *mark-text-ink*)
+        ;; (draw-design stream area :filled nil :line-dashes t :line-thickness 2)
+        (unless x1
+          (return-from present))
+        (let ((p1 (make-point x1 (+ y1 (floor h1 2))))
+              (p2 (make-point x2 (+ y2 (floor h2 2))))
+              (l1 (make-line* x1 y1 x1 (+ y1 h1)))
+              (l2 (make-line* x2 y2 x2 (+ y2 h2))))
+          (present t `(mark-text-corner ,p1 ,p2 ,l1 :p1) :stream stream :view view)
+          (present t `(mark-text-corner ,p1 ,p2 ,l2 :p2) :stream stream :view view))))))
+
+(define-presentation-method present (object (type mark-text-corner)
+                                     stream (view gadget-view) &rest args)
+  (declare (ignore args))
+  (surrounding-output-with-border (stream :move-cursor nil
+                                          :filled t
+                                          :ink +light-green+
+                                          :outline-ink +black+
+                                          :highlight-outline +black+
+                                          :highlight-background +yellow+)
+    (draw-design stream line)))
+
+(defun drag-text-feedback (frame from stream x1 y1 x2 y2 state)
+  (declare (ignore frame x1 y1))
+  (ecase state
+    (:highlight
+     (let ((pk (make-point x2 y2)))
+       (multiple-value-bind (new-p1 new-p2)
+           (with-presentation-type-parameters
+               (mark-text-corner (presentation-type from))
+             (ecase corner
+               (:p1 (values pk p2))
+               (:p2 (values p1 pk))))
+         (updating-output (stream :unique-id *mark-text-unique-id*)
+           (scroll-extent* stream pk)
+           (present t `(mark-text-gadget ,new-p1 ,new-p2) :view +gadget-view+
+                                                  :stream stream)))))
+    (:unhighlight
+     (updating-output (stream :unique-id *mark-text-unique-id*)))))
+
+(define-drag-and-drop-translator mark-text-resize
+    (mark-text-corner nil blank-area global-command-table
+                      :menu nil
+                      :feedback drag-text-feedback)
+    (object presentation window destination-x destination-y)
+  (let ((pk (make-point destination-x destination-y)))
+    (multiple-value-bind (new-p1 new-p2)
+        (with-presentation-type-parameters
+            (mark-text-corner (presentation-type presentation))
+          (ecase corner
+            (:p1 (values pk p2))
+            (:p2 (values p1 pk))))
+      (let ((records (collect (records)
+                       (map-over-output-records-overlapping-region
+                        (lambda (record) (records record))
+                        (stream-output-history window)
+                        (make-rectangle new-p1 new-p2))
+                       (records))))
+        (updating-output (window :unique-id *mark-text-unique-id*)
+          (present t `(mark-text-gadget ,new-p1 ,new-p2) :view +gadget-view+
+                                                         :stream window))
+        (publish-selection window :local-selection records '(sequence output-record))))))
