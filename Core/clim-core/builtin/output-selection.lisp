@@ -80,17 +80,101 @@
                      history area)
                     (records))))
     (updating-output (window :unique-id *mark-area-unique-id*)
-      (draw-area-feedback window history area))
+      (draw-area-feedback window history area)
+      (present t `(mark-area-gadget ,area) :view +gadget-view+ :stream window))
     (publish-selection window :local-selection records '(sequence output-record))))
 
+
+;;; Mark area knobs
+(define-presentation-type mark-area-corner (area corner))
+(define-presentation-type mark-area-gadget (area))
+
+(define-presentation-method present (object (type mark-area-gadget)
+                                     stream (view gadget-view) &rest args)
+  (declare (ignore args))
+  (unless (null-bounding-rectangle-p area)
+    (with-clipping-region (stream (sheet-region stream))
+      (draw-design stream area :ink *mark-area-ink*)
+      (draw-design stream area :filled nil :line-dashes t :line-thickness 2)
+      (present t `(mark-area-corner ,area :tl) :stream stream :view view)
+      (present t `(mark-area-corner ,area :tr) :stream stream :view view)
+      (present t `(mark-area-corner ,area :bl) :stream stream :view view)
+      (present t `(mark-area-corner ,area :br) :stream stream :view view))))
+
+(define-presentation-method present (object (type mark-area-corner)
+                                     stream (view gadget-view) &rest args)
+  (declare (ignore args))
+  (with-bounding-rectangle* (x1 y1 x2 y2) area
+    (surrounding-output-with-border (stream :move-cursor nil
+                                            :padding 7
+                                            :filled t
+                                            :ink +light-blue+
+                                            :outline-ink +black+
+                                            :highlight-outline +black+
+                                            :highlight-background +yellow+)
+      (ecase corner
+        (:tl (draw-point* stream x1 y1))
+        (:tr (draw-point* stream x2 y1))
+        (:bl (draw-point* stream x1 y2))
+        (:br (draw-point* stream x2 y2))))))
+
+(defun drag-area-feedback (frame from stream x1 y1 x2 y2 state)
+  (declare (ignore frame x1 y1))
+  (ecase state
+    (:highlight
+     (updating-output (stream :unique-id *mark-area-unique-id*)
+       (with-presentation-type-parameters
+           (mark-area-corner (presentation-type from))
+         (with-bounding-rectangle* (ax1 ay1 ax2 ay2) area
+           (let ((new-area (ecase corner
+                             (:tl (mark-area-rectangle stream x2 y2 ax2 ay2))
+                             (:tr (mark-area-rectangle stream ax1 y2  x2  ay2))
+                             (:bl (mark-area-rectangle stream x2  ay1 ax2 y2))
+                             (:br (mark-area-rectangle stream ax1 ay1 x2  y2))))
+                 (history (stream-output-history stream)))
+             (scroll-extent* stream (make-point x2 y2))
+             (draw-area-feedback stream history new-area)
+             (present t `(mark-area-gadget ,new-area) :view +gadget-view+
+                                                      :stream stream
+                                                      :sensitive nil))))))
+    (:unhighlight
+     (updating-output (stream :unique-id *mark-area-unique-id*)))))
+
+(define-drag-and-drop-translator mark-area-resize
+    (mark-area-corner nil blank-area global-command-table
+                      :menu nil
+                      :feedback drag-area-feedback)
+    (object presentation window destination-x destination-y)
+  (let* ((new-area (with-presentation-type-parameters
+                       (mark-area-corner (presentation-type presentation))
+                     (let ((x2 destination-x)
+                           (y2 destination-y))
+                       (with-bounding-rectangle* (ax1 ay1 ax2 ay2) area
+                         (ecase corner
+                           (:tl (mark-area-rectangle window x2 y2 ax2 ay2))
+                           (:tr (mark-area-rectangle window ax1 y2  x2  ay2))
+                           (:bl (mark-area-rectangle window x2  ay1 ax2 y2))
+                           (:br (mark-area-rectangle window ax1 ay1 x2  y2)))))))
+         (history (stream-output-history window))
+         (records (collect (records)
+                    (map-over-output-records-overlapping-region
+                     (lambda (record) (records record))
+                     history new-area)
+                    (records))))
+    (updating-output (window :unique-id *mark-area-unique-id*)
+      (draw-area-feedback window history new-area)
+      (present t `(mark-area-gadget ,new-area) :view +gadget-view+ :stream window))
+    (publish-selection window :local-selection records '(sequence output-record))))
+
+
 ;;; FIXME the following functions should respect page and line directions.
 
 (defun position-from-line-index (stream record index)
   (multiple-value-bind (x y) (output-record-position record)
-   (let* ((string (slot-value record 'string))
-          (text-style (graphics-state-text-style record))
-          (width (text-size stream string :end index :text-style text-style)))
-     (values (+ x width) y))))
+    (let* ((string (slot-value record 'string))
+           (text-style (graphics-state-text-style record))
+           (width (text-size stream string :end index :text-style text-style)))
+      (values (+ x width) y))))
 
 (defun region-from-line-indexes (stream record start end)
   (multiple-value-bind (x1 y1) (position-from-line-index stream record start)
