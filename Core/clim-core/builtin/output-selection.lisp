@@ -177,21 +177,23 @@
       (values x1 y1 x2 y2))))
 
 (defun line-index-from-position (stream record x y)
-  (declare (ignore y))
   (let ((string (slot-value record 'string)) 
-        (record-x (output-record-position record))
         (text-style (graphics-state-text-style record)))
-    (if (<= x record-x)
-        0
-        (or (car (line-breaks string
-                              (lambda (string start end)
-                                (text-size stream string
-                                           :start start :end end
-                                           :text-style text-style))
-                              :break-strategy nil
-                              :margin (- x record-x)
-                              :count 1))
-            (length string)))))
+    (with-bounding-rectangle* (x1 y1 x2 y2) record
+      (cond
+        ((< y y1) 0)
+        ((> y y2) (length string))
+        ((< x x1) 0)
+        ((> x x2) (length string))
+        ((or (car (line-breaks string
+                               (lambda (string start end)
+                                 (text-size stream string
+                                            :start start :end end
+                                            :text-style text-style))
+                               :break-strategy nil
+                               :margin (- x x1)
+                               :count 1))
+             (length string)))))))
 
 (defun line-indexes-from-region (stream record x1 y1 x2 y2)
   (let ((i1 (line-index-from-position stream record x1 y1))
