@@ -93,8 +93,9 @@
 
 
 ;;; Mark area knobs
-(define-presentation-type mark-area-corner (area corner))
-(define-presentation-type mark-area-gadget (area))
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (define-presentation-type mark-area-corner (area corner))
+  (define-presentation-type mark-area-gadget (area)))
 
 (define-presentation-method present (object (type mark-area-gadget)
                                      stream (view gadget-view) &rest args)
@@ -293,8 +294,8 @@
 (defun mark-text-finish (stream p1 p2)
   (let ((result (mark-text-collect-string stream p1 p2)))
     (updating-output (stream :unique-id *mark-text-unique-id*)
-      (present t `(mark-text-gadget ,p1 ,p2) :view +gadget-view+
-                                             :stream stream))
+      (present result `(mark-text-gadget ,p1 ,p2) :view +gadget-view+
+                                                  :stream stream))
     (publish-selection stream :primary result 'string)
     (publish-selection stream :local-selection result 'string)))
 
@@ -309,11 +310,17 @@
         (p2 (make-point destination-x destination-y)))
     (mark-text-finish window p1 p2)))
 
+(define-presentation-action copy-text
+    (mark-text-gadget nil global-command-table :gesture nil)
+    (object window)
+  (publish-selection window :clipboard object 'string))
+
 
 ;;; Mark text knobs
 
-(define-presentation-type mark-text-corner (p1 p2 line corner))
-(define-presentation-type mark-text-gadget (p1 p2))
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (define-presentation-type mark-text-corner (p1 p2 line corner))
+  (define-presentation-type mark-text-gadget (p1 p2)))
 
 (define-presentation-method present (object (type mark-text-gadget)
                                      stream (view gadget-view) &rest args)
