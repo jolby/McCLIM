@@ -566,11 +566,6 @@
         nil)))))
 
 ;;; BORDERED-OUTPUT-RECORD
-(defmethod highlight-output-record
-    ((record bordered-output-record) stream state)
-  (format *trace-output* "b-o-r ~A ~A ~A~%" record stream state)
-  (call-next-method))
-
 (defgeneric highlight-output-record-tree (record stream state))
 
 (defmethod highlight-output-record-tree (record stream state)
@@ -631,7 +626,6 @@
                    (setf (drawing-options record) new-drawing-options)
                    (clear-output-record record)
                    (%prepare-bordered-output-record record)
-                   ;; Great, this again..
                    (dispatch-repaint stream record)))
             (ecase state
               (:highlight

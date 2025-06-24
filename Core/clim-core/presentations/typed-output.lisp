@@ -202,7 +202,19 @@
 (define-default-presentation-method highlight-presentation
     (type record stream state)
   (declare (ignore type))
-  (if (or (eq (presentation-single-box record) t)
-          (eq (presentation-single-box record) :highlighting))
-      (highlight-output-record record stream state)
+  (when (eql state :highlight)
+    (draw-design stream (highlight-repaint-region record))))
+
+(defmethod highlight-output-record ((record standard-presentation) stream state)
+  (unless (stream-recording-p stream)
+    (return-from highlight-output-record (call-next-method)))
+  (if (member (presentation-single-box record) '(t :highlighting))
+      (let* ((unique (cons :highlight record))
+             (oldrec (find-cached-output-record stream nil nil
+                                                :unique-id unique
+                                                :unique-id-test #'equal))
+             (region (if oldrec (copy-bounding-rectangle oldrec) +nowhere+))
+             (newrec (updating-output (stream :unique-id unique :id-test #'equal)
+                       (highlight-presentation record stream state))))
+        (dispatch-repaint stream (region-union region newrec)))
       (highlight-output-record-tree record stream state)))

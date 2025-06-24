@@ -42,12 +42,9 @@
   :inherit-from '(integer 0 15))
 
 (define-presentation-method highlight-presentation ((type puzzle-cell) record stream state)
-  (ecase state
-    (:highlight
-     (with-bounding-rectangle* (x1 y1 x2 y2) record
-       (draw-rectangle* stream x1 y1 x2 y2 :ink +flipping-ink+)))
-    (:unhighlight
-     (dispatch-repaint stream record))))
+  (when (eql state :highlight)
+    (with-bounding-rectangle* (x1 y1 x2 y2) record
+      (draw-rectangle* stream x1 y1 x2 y2 :ink +flipping-ink+))))
 
 (defun encode-puzzle-cell (row column)
   (+ (* row 4) column))
@@ -75,7 +72,7 @@
                 (formatting-cell (stream :align-x :right)
                   (unless (zerop value)
                     (with-output-as-presentation
-                        (stream cell-id 'puzzle-cell)
+                        (stream cell-id 'puzzle-cell :single-box t)
                       (format stream "~2D" value))))))))))))
 
 (defun find-open-cell (puzzle)

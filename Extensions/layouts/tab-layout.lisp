@@ -355,23 +355,19 @@ as :PRESENTATION-TYPE to pane creation forms that specify no type themselves."
     (draw-tab-header stream object (if enabledp :selected :inactive))))
 
 (define-presentation-method highlight-presentation
-    ((type tab-page) record stream (state (eql :highlight)))
+    ((type tab-page) record stream state)
   (declare (ignore type))
-  (let* ((page (presentation-object record)))
-    ;; This is slightly tricky: to position the stream cursor
-    ;; correctly before drawing the highlighted header, we obtain the
-    ;; position of the first child output record, corresponding to the
-    ;; filled polygon. This output record has the desired position
-    ;; because it is not offset by the line width of the outline (in
-    ;; contrast to RECORD and its other children).
-    (setf (stream-cursor-position stream)
-          (output-record-position (first-elt (output-record-children record))))
-    (draw-tab-header stream page :highlighted)))
-
-(define-presentation-method highlight-presentation
-    ((type tab-page) record stream (state (eql :unhighlight)))
-  (declare (ignore type))
-  (dispatch-repaint stream (bounding-rectangle record)))
+  (when (eql state :highlight)
+    (let* ((page (presentation-object record)))
+      ;; This is slightly tricky: to position the stream cursor
+      ;; correctly before drawing the highlighted header, we obtain the
+      ;; position of the first child output record, corresponding to the
+      ;; filled polygon. This output record has the desired position
+      ;; because it is not offset by the line width of the outline (in
+      ;; contrast to RECORD and its other children).
+      (setf (stream-cursor-position stream)
+            (output-record-position (first-elt (output-record-children record))))
+      (draw-tab-header stream page :highlighted))))
 
 (defclass tab-layout-pane (tab-layout)
   ((header-pane :accessor tab-layout-header-pane

@@ -729,6 +729,13 @@ a presentation"
                   :modifier-state 0
                   :button +pointer-left-button+)))
 
+;;; This functino should be called at draw-time. For record-time changes see
+;;; HIGHLIGHT-OUTPUT-RECORD.
+(defun highlight-presentation (record stream state)
+  (funcall-presentation-generic-function highlight-presentation
+                                         (presentation-type record)
+                                         record stream state))
+
 (defun set-highlighted-presentation
     (stream presentation &optional (prefer-pointer-window t))
   (declare (ignore prefer-pointer-window))
@@ -740,9 +747,7 @@ a presentation"
          (unhighlight-p (and highlighted-presentation (not same-presentation-p)))
          (rehighlight-p (and presentation (not same-presentation-p))))
     (flet ((highlight (record sheet state)
-             (funcall-presentation-generic-function highlight-presentation
-                                                    (presentation-type record)
-                                                    record sheet state)))
+             (highlight-output-record record sheet state)))
       (when (or unhighlight-p rehighlight-p)
         (when unhighlight-p
           (highlight highlighted-presentation highlighted-stream :unhighlight))
@@ -759,11 +764,7 @@ a presentation"
               (highl (frame-highlited-presentation frame)))
     (setf (frame-highlited-presentation frame) nil)
     (destructuring-bind (presentation . stream) highl
-      (funcall-presentation-generic-function highlight-presentation
-                                             (presentation-type presentation)
-                                             presentation
-                                             stream
-                                             :unhighlight)))
+      (highlight-output-record presentation stream :unhighlight)))
   nil)
 
 (defun highlight-applicable-presentation (frame stream input-context

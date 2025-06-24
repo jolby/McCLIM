@@ -428,8 +428,9 @@
     (restart-case
         (multiple-value-bind (redisplayp clearp)
             (pane-needs-redisplay pane-object)
-          (when (or force-p clearp)
-            (unhighlight-highlighted-presentation pane))
+          (if (or force-p clearp)
+              (unhighlight-highlighted-presentation pane)
+              (highlight-applicable-presentation frame pane *input-context*))
           (when (or force-p redisplayp)
             (do-redisplay-pane pane-object #'call-next-method clearp)
             (unless (or (eq redisplayp :command-loop) (eq redisplayp :no-clear))
@@ -918,8 +919,4 @@ frames and will not have focus.
 
 (defmethod frame-drag-and-drop-highlighting
     ((frame standard-application-frame) to-presentation stream state)
-  (funcall-presentation-generic-function highlight-presentation
-                                         (presentation-type to-presentation)
-                                         to-presentation
-                                         stream
-                                         state))
+  (highlight-output-record to-presentation stream state))
