@@ -165,62 +165,11 @@
     (mark-area-finish window area)))
 
 
-;;; FIXME the following functions should respect page and line directions.
-
-(defun position-from-line-index (stream record index)
-  (multiple-value-bind (x y) (output-record-position record)
-    (let* ((string (slot-value record 'string))
-           (text-style (graphics-state-text-style record))
-           (width (text-size stream string :end index :text-style text-style)))
-      (values (+ x width) y))))
-
-(defun region-from-line-indexes (stream record start end)
-  (multiple-value-bind (x1 y1) (position-from-line-index stream record start)
-    (multiple-value-bind (x2 y2) (position-from-line-index stream record end)
-      (values x1 y1 x2 y2))))
-
-(defun line-index-from-position (stream record x y)
-  (let ((string (slot-value record 'string)) 
-        (text-style (graphics-state-text-style record)))
-    (with-bounding-rectangle* (x1 y1 x2 y2) record
-      (cond
-        ((< y y1) 0)
-        ((> y y2) (length string))
-        ((< x x1) 0)
-        ((> x x2) (length string))
-        ((or (car (line-breaks string
-                               (lambda (string start end)
-                                 (text-size stream string
-                                            :start start :end end
-                                            :text-style text-style))
-                               :break-strategy nil
-                               :margin (- x x1)
-                               :count 1))
-             (length string)))))))
-
-(defun line-indexes-from-region (stream record x1 y1 x2 y2)
-  (let ((i1 (line-index-from-position stream record x1 y1))
-        (i2 (line-index-from-position stream record x2 y2)))
-    (when (> i1 i2)
-      (rotatef i1 i2))
-    (values i1 i2)))
-
-;;; We do not narrow the region of mapping because the selection rectangle may
-;;; not cover the line itself, but it is above and below it, so that line is
-;;; also highlighted. The item may be an arbitrary record. -- jd 2025-06-13
-(defun map-over-text-items (function top-record)
-  (map-over-output-records
-   (lambda (record)
-     (if (typep record 'draw-text-output-record)
-         (funcall function record)
-         (map-over-text-items function record)))
-   top-record))
-
 (defun map-over-text-texts (function stream top-record sx1 sy1 sx2 sy2)
   (when (> sy1 sy2)
     (rotatef sy1 sy2)
     (rotatef sx1 sx2))
-  (map-over-text-items
+  (map-over-strings
    (lambda (record)
      (with-bounding-rectangle* (rx1 ry1 rx2 ry2) record
        (declare (ignore rx1 rx2))
