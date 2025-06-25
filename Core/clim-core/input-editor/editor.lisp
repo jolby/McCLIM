@@ -181,16 +181,16 @@
 
 (define-input-editor-command (ie-select-object :type :motion)
     (;; :select ; <- support named gesturs to copy their specs?
-     (:pointer-button-press :left t)
+     (:pointer-button-press :left)
      (:keyboard #\space :control)))
 
 (define-input-editor-command (ie-release-object :type :motion)
-    ((:pointer-button-release :left t)))
+    ((:pointer-button-release :left)))
 
 ;;; The dragged object may be either a selected region or the edit cursor
 ;;; modifying the selected region.
 (define-input-editor-command (ie-select-region :type :motion)
-    ((:pointer-motion :left t)))
+    ((:pointer-motion :left)))
 
 (define-input-editor-command (ie-context-menu :type :motion)
     ((:pointer-button-press :right)))
