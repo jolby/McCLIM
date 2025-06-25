@@ -18,6 +18,12 @@
 (define-gesture-name mark-text :pointer-button-press (:left :shift))
 (define-gesture-name mark-area :pointer-button-press (:right :shift))
 
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (define-presentation-type mark-area-corner (area corner))
+  (define-presentation-type mark-area-gadget (area))
+  (define-presentation-type mark-text-corner (p1 p2 line corner))
+  (define-presentation-type mark-text-gadget (p1 p2)))
+
 (defparameter *mark-text-ink* (compose-in +dark-blue+ (make-opacity 0.2)))
 (defparameter *mark-area-ink* (compose-in +dark-green+ (make-opacity 0.2)))
 (defparameter *mark-record-ink* (compose-in +dark-magenta+ (make-opacity 0.2)))
@@ -93,10 +99,6 @@
 
 
 ;;; Mark area knobs
-(eval-when (:compile-toplevel :load-toplevel :execute)
-  (define-presentation-type mark-area-corner (area corner))
-  (define-presentation-type mark-area-gadget (area)))
-
 (define-presentation-method present (object (type mark-area-gadget)
                                      stream (view gadget-view) &rest args)
   (declare (ignore args))
@@ -317,10 +319,6 @@
 
 
 ;;; Mark text knobs
-
-(eval-when (:compile-toplevel :load-toplevel :execute)
-  (define-presentation-type mark-text-corner (p1 p2 line corner))
-  (define-presentation-type mark-text-gadget (p1 p2)))
 
 (define-presentation-method present (object (type mark-text-gadget)
                                      stream (view gadget-view) &rest args)
