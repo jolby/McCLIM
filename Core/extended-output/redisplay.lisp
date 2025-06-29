@@ -256,16 +256,20 @@ in an equalp hash table")
 ;;; FIXME these are implemented without puting much thought into it. Sorry!
 (progn
   (defmethod find-child-output-record
-      ((cache updating-output-map-mixin) use-old-elements record-type
+      ((cache updating-output-map-mixin) use-old-records record-type
        &key unique-id unique-id-test)
-    (declare (ignore use-old-elements record-type))
-    (get-from-map cache unique-id unique-id-test))
+    (flet ((try (record)
+             (when (typep record record-type)
+               (return-from find-child-output-record record))))
+      (if unique-id
+          (try (get-from-map cache unique-id unique-id-test))
+          (map-over-updating-output* #'try cache use-old-records))))
 
   (defmethod find-cached-output-record
-      ((cache updating-output-map-mixin) use-old-elements record-type
-       &key unique-id unique-id-test &allow-other-keys)
-    (declare (ignore use-old-elements record-type))
-    (get-from-map cache unique-id unique-id-test))
+      ((cache updating-output-map-mixin) use-old-records record-type
+       &rest args &key unique-id unique-id-test &allow-other-keys)
+    (declare (ignore unique-id unique-id-test))
+    (apply #'find-child-output-record cache use-old-records record-type args))
 
   (defmethod output-record-contents-ok ((record updating-output-record))
     ;; This is the test we actually use in INVOKE-UPDATING-OUTPUT. Note that we

@@ -2135,6 +2135,26 @@ the associated sheet can be determined."
     (declare (ignore function record use-old-records))
     nil))
 
+;;; This function is different from the above in that it maps over all records
+;;; recursively, but taking into account whether we seek old or new records.
+(defgeneric map-over-updating-output* (function root use-old-records)
+  (:method (function (record standard-updating-output-record) use-old-records)
+    (funcall function record)
+    (let ((children (cond (use-old-records
+                           (when (slot-boundp record 'old-children)
+                             (old-children record)))
+                          (t (sub-record record)))))
+      (when children
+        (map-over-updating-output* function children use-old-records))))
+  (:method (function (record compound-output-record) use-old-records)
+    (funcall function record)
+    (flet ((mapper (r) (map-over-updating-output* function r use-old-records)))
+      (declare (dynamic-extent #'mapper))
+      (map-over-output-records #'mapper record)))
+  (:method (function record use-old-records)
+    (declare (ignore use-old-records))
+    (funcall function record)))
+
 ;;; Encode an important invariant that updating output record has at most one
 ;;; child.
 (defmethod add-output-record :before
