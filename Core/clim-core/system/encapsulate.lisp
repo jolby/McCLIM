@@ -200,6 +200,9 @@
 (def-stream-method text-size ((stream standard-encapsulating-stream) string
                               &key text-style start end))
 
+(def-stream-method text-bounding-rectangle*
+    ((stream standard-encapsulating-stream) string &key text-style start end))
+
 (def-stream-method text-style-ascent (text-style (stream standard-encapsulating-stream)))
 
 (def-stream-method text-style-descent (text-style (stream standard-encapsulating-stream)))
@@ -540,6 +543,15 @@
 
 (def-stream-method redisplay-output-record
     (record (stream standard-encapsulating-stream) &optional check-overlapping))
+
+(def-stream-method find-child-output-record
+    ((stream standard-encapsulating-stream) use-old-records record-type &rest args))
+
+(def-stream-method find-cached-output-record
+    ((stream standard-encapsulating-stream) use-old-records record-type &rest args))
+
+(def-stream-method id-map
+    ((stream standard-encapsulating-stream)))
 
 ;;; Selections
 (def-stream-method publish-selection ((stream standard-encapsulating-stream)

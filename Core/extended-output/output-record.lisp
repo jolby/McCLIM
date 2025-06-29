@@ -1841,23 +1841,6 @@ the associated sheet can be determined."
 ;;; not cover the line itself, but it is above and below it, so that line is
 ;;; also highlighted. The item may be an arbitrary record. -- jd 2025-06-13
 
-;;; Maps over the first found text displayed output record, then terminats.
-(defun map-over-text-items (function top-record)
-  (labels ((mapper (record)
-             (if (text-displayed-output-record-p top-record)
-                 (return-from map-over-text-items
-                   (map-over-output-records function record))
-                 (map-over-output-records #'mapper record))))
-    (map-over-output-records #'mapper top-record)))
-
-#+ (or)
-;; Maps recursively over all text displayed output records.
-(defun map-over-text-items* (function top-record)
-  (flet ((cont (record) (map-over-text-items* function record)))
-    (when (text-displayed-output-record-p top-record)
-      (map-over-output-records function top-record))
-    (map-over-output-records #'cont top-record)))
-
 (defun map-over-strings (function top-record)
   (map-over-output-records
    (lambda (record)
