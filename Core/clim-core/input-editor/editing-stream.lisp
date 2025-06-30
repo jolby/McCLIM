@@ -209,9 +209,6 @@
   (assert (not peek-p))
   (let ((scan-cursor (find-cursor stream :scan)))
     (flet ((handle-real-gesture ()
-             ;; There may be new noise strings in the buffer or the last gesture
-             ;; could have been a motion gesture and we need to redraw a cursor.
-             (redraw-input-buffer stream)
              (multiple-value-bind (gesture unavailable-reason)
                  (if (%stream-rescanning-p stream)
                      (progn
@@ -232,7 +229,11 @@
                  ;; would be lost (like :POSSIBILITIES). -- jd 2025-03-04
                  ((not (stream-process-gesture stream gesture (type-of gesture)))
                   (unless (typep gesture 'pointer-event) ;for now(?)
-                    (return-from stream-read-gesture (values nil unavailable-reason)))))))
+                    (return-from stream-read-gesture (values nil unavailable-reason))))
+                 (t
+                  ;; There may be new noise strings in the buffer or the last gesture
+                  ;; could have been a motion gesture and we need to redraw a cursor.
+                  (redraw-input-buffer stream)))))
            (handle-scan-gesture ()
              (let ((gesture (smooth-forward-item scan-cursor)))
                (cond
