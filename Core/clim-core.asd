@@ -111,9 +111,9 @@
                  (:file "views"            :depends-on ("protocol"))
                  (:file "text-cursor"      :depends-on ("protocol"))
                  ;; Output streams and records:
-                 (:file "output-buffer"    :depends-on ("protocol" "utilities" "text-cursor"))
-                 (:file "output-record"    :depends-on ("protocol" "utilities" "text-cursor" "output-buffer"))
-                 (:file "record-stream"    :depends-on ("protocol" "output-record"))
+                 (:file "output-record"    :depends-on ("protocol" "utilities" "text-cursor"))
+                 (:file "output-buffer"    :depends-on ("protocol" "utilities" "text-cursor" "output-record"))
+                 (:file "record-stream"    :depends-on ("protocol" "output-record" "output-buffer"))
                  (:file "redisplay"        :depends-on ("protocol" "output-record" "record-stream"))
                  (:file "output-stream"    :depends-on ("protocol" "utilities" "views" "text-cursor" "record-stream"))
                  ;; Formatting:

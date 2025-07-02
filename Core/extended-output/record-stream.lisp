@@ -430,129 +430,13 @@ add output recording facilities. It is not instantiable."))
 (defun stream-advance-one-page (stream cursor)
   (setf (cursor-position cursor) (stream-cursor-initial-position stream)))
 
-;;; FIXME merge both methods(?)
-(defgeneric %rewrap-text-output-record-chunk (stream cursor record chunk)
-  (:method (stream cursor record (chunk output-record))
-    (let* ((break-line-p (member (stream-end-of-line-action stream) '(:wrap :wrap*)))
-           (break-page-p (member (stream-end-of-page-action stream) '(:wrap :wrap*)))
-           (fresh-line-p (zerop (stream-text-offset stream cursor)))
-           (fresh-page-p (zerop (stream-page-offset stream cursor))))
-      (tagbody
-         (go :start-line)
-       :break-page
-         (stream-advance-one-page stream cursor)
-         (setf fresh-page-p t)
-         (setf fresh-line-p t)
-         (go :start-line)
-       :break-line
-         (stream-advance-one-line stream cursor t)
-         (setf fresh-line-p t)
-         (go :start-line)
-       :start-line
-         (multiple-value-bind (dx dy fx fy bx by ex ey eol-p eop-p)
-             (stream-cursor-motion stream cursor chunk)
-           (when (and eop-p break-page-p (not fresh-page-p))
-             (go :break-page))
-           (when (and eol-p break-line-p (not fresh-line-p))
-             (go :break-line))
-           (set-output-record-origin* chunk dx dy)
-           (add-output-record chunk record)
-           (setf (cursor-position cursor) (values fx fy)
-                 (cursor-offset cursor) (values bx by)
-                 (cursor-extent cursor) (values ex ey))))))
-  (:method (stream cursor record (chunk draw-text-output-record))
-    (let* ((break-line-p (member (stream-end-of-line-action stream) '(:wrap :wrap*)))
-           (break-page-p (member (stream-end-of-page-action stream) '(:wrap :wrap*)))
-           (fresh-page-p (zerop (stream-page-offset stream cursor)))
-           (string (slot-value chunk 'string))
-           (text-style (graphics-state-text-style chunk))
-           (ink (graphics-state-ink chunk))
-           (start 0)
-           (end (length string))
-           (split end))
-      (tagbody
-         (go :start-line)
-       :break-page
-         (stream-advance-one-page stream cursor)
-         (setf fresh-page-p t)
-         (go :start-line)
-       :break-line
-         (stream-advance-one-line stream cursor t)
-         (setf start split split end)
-         (go :start-line)
-       :start-line
-         (multiple-value-bind (dx dy fx fy bx by ex ey eol-p eop-p)
-             (stream-cursor-motion stream cursor string :start start :end end
-                                                        :text-style text-style)
-           (when (and eop-p break-page-p (not fresh-page-p))
-             (go :break-page))
-           (when (and eol-p break-line-p)
-             (setf split (stream-text-break stream cursor text-style
-                                            string start end)))
-           (let* ((sub-string (create-string string start split))
-                  (sub-record (make-draw-text-output-record stream sub-string dx dy
-                                                            text-style ink)))
-             (add-output-record sub-record record))
-           (setf (cursor-position cursor) (values fx fy)
-                 (cursor-offset cursor) (values bx by)
-                 (cursor-extent cursor) (values ex ey))
-           (when (and split (/= split end))
-             (setf fresh-page-p nil)
-             (go :break-line)))))))
-
-;;; This function updates the cursor as if we had written a part of the text
-;;; output record denoted by absolute indices START and END.
-#+not-used
-(defun fixup-text-record-cursor (stream record cursor &key (start 0) end)
-  (let ((total-pos 0)
-        (start-pos nil)
-        (final-pos nil)
-        (chunks (text-output-record-chunks record)))
-    (flet ((chunk-len (chunk)
-             (typecase chunk
-               (draw-text-output-record
-                (length (slot-value chunk 'string)))
-               (otherwise
-                1)))
-           (update-cursor (chunk)
-             (multiple-value-bind (dx dy fx fy bx by ex ey)
-                 (if (typep chunk 'gs-text-style-mixin)
-                     (stream-cursor-motion stream cursor chunk
-                                           :start start-pos :end final-pos
-                                           :text-style
-                                           (graphics-state-text-style chunk))
-                     (stream-cursor-motion stream cursor chunk))
-               (declare (ignore dx dy))
-               (setf (cursor-position cursor) (values fx fy)
-                     (cursor-offset cursor) (values bx by)
-                     (cursor-extent cursor) (values ex ey))))
-           (update-bounds (chunk-len)
-             (if (null start-pos)
-                 (when (and (<= total-pos start)
-                            (< start (+ total-pos chunk-len)))
-                   (setf start-pos (- start total-pos)))
-                 (setf start-pos 0))
-             (unless (null end)
-               (if (null final-pos)
-                   (when (<= end (+ total-pos chunk-len))
-                     (setf final-pos (- (+ total-pos chunk-len) end)))
-                   (return-from fixup-text-record-cursor)))))
-      (domap (chunk chunks)
-        (let ((chunk-len (chunk-len chunk)))
-          (update-bounds chunk-len)
-          (incf total-pos chunk-len)
-          (when start-pos
-            (update-cursor chunk)))))))
-
 ;;; This function takes TEXT-OUTPUT-RECORD-CHUNKS and depending on the record's
 ;;; start position, stream margins and overflow actions splits them into parts
 ;;; that are replayed onto the stream. These parts are added to the text output
 ;;; record as children. The end cursor position is updated. -- jd 2024-11-15
 (defun rewrap-text-output-record (stream record)
-  (let ((cursor (record-text-cursor record))
-        (chunks (text-output-record-chunks record)))
-    (domap (chunk chunks)
-      (%rewrap-text-output-record-chunk stream cursor record chunk))))
+  (let ((cursor (record-text-cursor record)))
+    (stream-rewrap-text-record stream cursor record)))
 
 ;;; This function either creates a new one, or reopens the last output record.
 ;;; Currently we simply create a new one.

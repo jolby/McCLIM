@@ -1849,6 +1849,34 @@ the associated sheet can be determined."
          (map-over-strings function record)))
    top-record))
 
+;;; FIXME implement FROM-END?
+;;;
+;;; The 4th argument index is the index of the chunk beginning, so a real
+;;; current index is (+ index beg).
+(defun map-over-text-chunks (function text-record &key (start 0) end)
+  (let ((index 0))
+    (domap (chunk (text-output-record-chunks text-record))
+      (when (and end (>= index end))
+        (return-from map-over-text-chunks))
+      (let ((len (if (typep chunk 'draw-text-output-record)
+                     (length (slot-value chunk 'string))
+                     1)))
+        (unless (>= start (+ index len))
+          (let* ((beg (max 0 (- start index)))
+                 (fin (and end (min len (- end index)))))
+            (funcall function chunk beg fin index)))
+        (incf index len)))))
+
+(defun map-over-text-items (function text-record &key (start 0) end)
+  (map-over-text-chunks
+   (lambda (chunk beg fin off)
+     (if (typep chunk 'draw-text-output-record)
+         (loop with str = (slot-value chunk 'string)
+               for i from beg below (or fin (length str))
+               do (funcall function (char str i) (+ off i)))
+         (funcall function chunk off)))
+   text-record :start start :end end))
+
 
 (defclass clipping-output-record (standard-tree-output-record)
   ((clipping-region :initarg :clipping-region :type region
