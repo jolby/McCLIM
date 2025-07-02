@@ -2262,4 +2262,16 @@ the associated sheet can be determined."
               (ink1 (compose-in +red+ (make-opacity .1)))
               (ink2 +black+))
           (draw-design stream rect :filled t :ink ink1)
+          (draw-design stream rect :filled nil :ink ink2 :line-thickness .5)))))
+
+  (defmethod replay-output-record :after
+      ((record standard-text-displayed-output-record) stream
+       &optional region (x-offset 0) (y-offset 0))
+    (declare (ignore region))
+    (with-identity-transformation (stream)
+      (with-translation (stream x-offset y-offset)
+        (let ((rect (copy-bounding-rectangle record))
+              (ink1 (compose-in +purple+ (make-opacity .1)))
+              (ink2 +black+))
+          (draw-design stream rect :filled t :ink ink1)
           (draw-design stream rect :filled nil :ink ink2 :line-thickness .5))))))
