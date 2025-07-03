@@ -121,7 +121,13 @@ STREAM in the direction DIRECTION."
                (return (values limit :emergency))
                (return (values opportunity :soft)))))
 
-(defun bisect (start end predicate-fn &optional predicament-fn)
+(defun %bisect/next (last-good last-bad)
+  (let ((predicament (floor (+ last-good last-bad) 2)))
+    (and (/= predicament last-good)
+         (/= predicament last-bad)
+         predicament)))
+
+(defun bisect (start end predicate-fn &optional (predicament-fn #'%bisect/next))
   "Finds the rightmost index meeting the PREDICATE-FN between START and END. It
 is assumed that START meets the predicate while END doesn't. These indexes are
 *not* tested.
@@ -134,12 +140,6 @@ PREDICAMENT-FN INDEX-1 INDEX-2
 Returns next index between its arguments for test.  If there is nothing more to
 test must return NIL. When not supplied default function looks always for an
 index being halfway between INDEX-1 and INDEX-2."
-  (unless predicament-fn
-    (setf predicament-fn (lambda (last-good last-bad)
-                           (let ((predicament (floor (+ last-good last-bad) 2)))
-                             (and (/= predicament last-good)
-                                  (/= predicament last-bad)
-                                  predicament)))))
   (loop
      with last-good = start
      with last-bad = end
