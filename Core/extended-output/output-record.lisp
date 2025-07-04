@@ -1701,6 +1701,9 @@ the associated sheet can be determined."
    (closed
     :accessor text-output-record-closed
     :initform nil)
+   (length
+    :accessor text-output-record-length
+    :initform 0)
    ;; All objects making the output record.
    (records
     :accessor text-output-record-chunks
@@ -1741,6 +1744,7 @@ the associated sheet can be determined."
   (setf (text-output-record-closed self) t))
 
 (defun add-object-to-text-record (self object)
+  (incf (text-output-record-length self))
   (vector-push-extend object (text-output-record-chunks self)))
 
 (defmethod add-character-output-to-text-record
@@ -1755,6 +1759,7 @@ the associated sheet can be determined."
      string start end text-style width height baseline)
   (declare (ignore width height baseline))
   (orf end (length string))
+  (incf (text-output-record-length self) (- end start))
   (let* ((chunks (text-output-record-chunks self))
          (stream (text-output-record-stream self))
          (last-object (unless (emptyp chunks)

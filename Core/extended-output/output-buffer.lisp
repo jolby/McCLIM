@@ -379,38 +379,33 @@
 
 
 ;;; FIXME plug UAX-14 here.
-;;; FIXME do bisection instead of n(n-1)/2 (n^2).
 ;;; FIXME trailing spaces should not count to the size.
 (defun stream-text-break (sheet cursor record start)
   (let ((margin (stream-line-margin sheet))
         (offset (stream-text-offset sheet cursor))
+        (length (text-output-record-length record))
         (direction (stream-line-direction sheet))
-        (end-of-line (stream-end-of-line-action sheet))
-        (opportunity nil)
-        (emergencyop (1+ start)))
-    (flet ((process (elt index)
-             ;; We work with the bounding indice after the element (end). That's
-             ;; why we increment INDEX before the body.
-             (incf index)
-             (cond
-               ((multiple-value-bind (ws hs after below dx dy)
-                    (text-metrics sheet record :start start :end index)
-                  (declare (ignore ws hs after below))
-                  (ecase direction
-                    ((:left-to-right :right-to-left)
-                     (> (+ offset dx) margin))
-                    ((:top-to-bottom :bottom-to-top)
-                     (> (+ offset dy) margin))))
-                (return-from stream-text-break
-                  (or opportunity
-                      (if (zerop offset) emergencyop start))))
-               ((ecase end-of-line
-                  (:wrap t)
-                  (:wrap* (eql elt #\space)))
-                (setf opportunity index))
-               (t
-                (setf emergencyop index)))))
-      (map-over-text-items #'process record :start start))))
+        (end-of-line (stream-end-of-line-action sheet)))
+    (flet ((process (index)
+             (multiple-value-bind (ws hs after below dx dy)
+                 (text-metrics sheet record :start start :end index)
+               (declare (ignore ws hs after below))
+               (ecase direction
+                 ((:left-to-right :right-to-left)
+                  (<= (+ offset dx) margin))
+                 ((:top-to-bottom :bottom-to-top)
+                  (<= (+ offset dy) margin))))))
+      (let ((char-end (bisect start length #'process)))
+        (when (and (zerop offset) (= char-end start))
+          ;; Emergency break.
+          (return-from stream-text-break (1+ char-end)))
+        (when (eql end-of-line :wrap*)
+          (map-over-text-items
+           (lambda (elt index)
+             (when (eql elt #\space)
+               (setf char-end (1+ index))))
+           record :start start :end char-end))
+        char-end))))
 
 ;;; This function computes the cursor change after inserting the element while
 ;;; taking into account margins and the line and the page directions.
