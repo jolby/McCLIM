@@ -184,14 +184,14 @@
           (let ((end (line-index-from-position stream record sx2 sy2)))
             (funcall function stream record 0 end)))
          ((multiple-value-bind (start end) ;overlap, only this line
-              (line-indexes-from-region stream record sx1 sy1 sx2 sy2)
+              (line-bounds-from-region stream record sx1 sy1 sx2 sy2)
             (funcall function stream record start end))))))
    top-record))
 
 (defun mark-line-feedback (stream record start end)
   (with-bounding-rectangle* (:y1 ry1 :y2 ry2) record
     (multiple-value-bind (x1 y1 x2 y2)
-        (region-from-line-indexes stream record start end)
+        (region-from-line-bounds stream record start end)
       (declare (ignore y1 y2))
       (draw-rectangle* stream x1 ry1 x2 ry2 :ink *mark-text-ink*))))
 

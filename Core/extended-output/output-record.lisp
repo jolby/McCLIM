@@ -1803,39 +1803,39 @@ the associated sheet can be determined."
 ;;; LINE infix represents a single DRAW-TEXT-OUTPUT-RECORD while TEXT infix
 ;;; represents a TEXT-DISPLAYED-OUTPUT-RECORD. The latter accumulates index from
 ;;; its first record. -- jd 2025-06-24
+;;;
+;;; It is important to keep in mind a distinction between indexes and bounds.
+;;; The index denotes an element, while bound is before or after the element.
 
+;;; Returns a cursor position before an item indicated by INDEX.
 (defun position-from-line-index (stream record index)
   (multiple-value-bind (x y) (output-record-position record)
-    (let* ((string (slot-value record 'string))
-           (text-style (graphics-state-text-style record))
-           (width (text-size stream string :end index :text-style text-style)))
-      (values (+ x width) y))))
+    (multiple-value-bind (ws hs after below dx dy)
+        (text-metrics stream record :end index)
+      (declare (ignore ws hs after below))
+      (values (+ x dx) (+ y dy)))))
 
-(defun region-from-line-indexes (stream record start end)
+;;; Returns INDEX of the last that starts before the position. When the end of
+;;; the record fits before the position, then we return LENGTH.
+(defun line-index-from-position (stream record x y)
+  (let* ((string (slot-value record 'string))
+         (length (length string)))
+    (with-bounding-rectangle* (x1 y1 x2 y2) record
+      (cond
+        ((< y y1) 0)
+        ((> y y2) length)
+        ((< x x1) 0)
+        ((> x x2) length)
+        ((bisect 0 (1+ length)
+                 (lambda (i)
+                   (<= (position-from-line-index stream record i) x))))))))
+
+(defun region-from-line-bounds (stream record start end)
   (multiple-value-bind (x1 y1) (position-from-line-index stream record start)
     (multiple-value-bind (x2 y2) (position-from-line-index stream record end)
       (values x1 y1 x2 y2))))
 
-(defun line-index-from-position (stream record x y)
-  (let ((string (slot-value record 'string))
-        (text-style (graphics-state-text-style record)))
-    (with-bounding-rectangle* (x1 y1 x2 y2) record
-      (cond
-        ((< y y1) 0)
-        ((> y y2) (length string))
-        ((< x x1) 0)
-        ((> x x2) (length string))
-        ((or (car (line-breaks string
-                               (lambda (string start end)
-                                 (text-size stream string
-                                            :start start :end end
-                                            :text-style text-style))
-                               :break-strategy nil
-                               :margin (- x x1)
-                               :count 1))
-             (length string)))))))
-
-(defun line-indexes-from-region (stream record x1 y1 x2 y2)
+(defun line-bounds-from-region (stream record x1 y1 x2 y2)
   (let ((i1 (line-index-from-position stream record x1 y1))
         (i2 (line-index-from-position stream record x2 y2)))
     (when (> i1 i2)
@@ -1881,6 +1881,85 @@ the associated sheet can be determined."
                do (funcall function (char str i) (+ off i)))
          (funcall function chunk off)))
    text-record :start start :end end))
+
+(defun position-from-text-index (stream record text-index)
+  (check-type text-index array-index)
+  (let ((index 0)
+        (last-text-record nil))
+    (labels ((push-record (part-record)
+               ;; FIXME line direction.
+               (typecase part-record
+                 (draw-text-output-record
+                  (let* ((string (slot-value part-record 'string))
+                         (length (length string)))
+                    ;; (when (< text-index index)
+                    ;;   (break "oof"))
+                    (if (<= text-index (+ index length))
+                        (return-from position-from-text-index
+                          (position-from-line-index stream part-record
+                                                    (- text-index index)))
+                        (incf index length))))
+                 (otherwise
+                  (if (= index text-index)
+                      (return-from position-from-text-index
+                        (output-record-position part-record))
+                      (incf index)))))
+             (map-texts (text-record)
+               (cond
+                 ((not (text-displayed-output-record-p text-record))
+                  (return-from map-texts
+                    (map-over-output-records #'map-texts text-record)))
+                 ((and (not (zerop index)) (= index text-index))
+                  (return-from position-from-text-index
+                    (output-record-position record)))
+                 ((and last-text-record (not (eql last-text-record text-record)))
+                  ;; KLUDGE hard line break creates a new text record and we
+                  ;; need to account for it.
+                  (incf index)))
+               (map-over-output-records #'push-record text-record)
+               (setf last-text-record text-record)))
+      (map-texts record))))
+
+;;; KLUDGE _unlike_ LINE-INDEX-FROM-POSITION this function returns the indice
+;;; after the element, not before.
+(defun text-index-from-position (stream record x y)
+  (let ((index 0)
+        (last-text-record nil))
+    (labels ((push-record (part-record)
+               ;; CAUTION subsequent records may partially overlap, because
+               ;; text metrics and output record metrics are not the same.
+               ;; FIXME line direction.
+               (with-bounding-rectangle* (x1 y1 x2 y2) part-record
+                 (declare (ignore x2))
+                 (when (or (< y y1)
+                           (and (< x x1) (<= y y2)))
+                   (return-from text-index-from-position index)))
+               (typecase part-record
+                 (draw-text-output-record
+                  (let ((len (length (slot-value part-record 'string)))
+                        (idx (line-index-from-position stream part-record x y)))
+                    (incf index idx)
+                    (when (< idx len)
+                      (return-from text-index-from-position (1+ index)))))
+                 (otherwise
+                  (incf index)
+                  (when (region-contains-position-p part-record x y)
+                    (return-from text-index-from-position index)))))
+             (map-texts (text-record)
+               (cond
+                 ((not (text-displayed-output-record-p text-record))
+                  (return-from map-texts
+                    (map-over-output-records #'map-texts text-record)))
+                 ((> (bounding-rectangle-min-y text-record) y)
+                  (return-from text-index-from-position index))
+                 ((and last-text-record (not (eql last-text-record text-record)))
+                  ;; KLUDGE hard line break creates a new text record and we
+                  ;; need to account for it.
+                  (incf index)))
+               (map-over-output-records #'push-record text-record)
+               (setf last-text-record text-record)))
+      (map-texts record)
+      index)))
 
 
 (defclass clipping-output-record (standard-tree-output-record)
