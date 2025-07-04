@@ -85,13 +85,14 @@
 (defmethod redraw-input-buffer
     ((stream standard-input-editing-stream) &optional (start-position 0))
   (let ((self stream))
-    (setf (%stream-editing-record self)
-          (updating-output (stream :unique-id self :fixed-position t)
+    (updating-output (stream :unique-id self :fixed-position t)
+      (setf (%stream-editing-record self)
             (updating-output (stream :unique-id :editor)
-              (replay-input-buffer self start-position))
-            (terpri stream)
-            (updating-output (stream :unique-id :typeout)
-              (replay-typeout self))))))
+              (replay-input-buffer self start-position)))
+      (terpri stream)
+      (updating-output (stream :unique-id :typeout)
+        (replay-typeout self))
+      (replay-input-cursor self))))
 
 (defmethod erase-input-buffer
     ((stream standard-input-editing-stream) &optional (start-position 0))
@@ -114,15 +115,10 @@
   (declare (ignore start-position))
   (let* ((sp (stream-scan-pointer stream))
          (scan (find-cursor stream :scan 0))
-         (edit (find-cursor stream :edit))
-         (ts (medium-text-style stream))
-         ;; KLUDGE when we use full dimensions, then prompt exceeds line size(?)
-         (above (- (text-style-ascent ts stream) 1))
-         (below (text-style-descent ts stream))
-         (inner-stream (encapsulating-stream-stream stream))
-         (editing-cursor (editing-cursor stream)))
+         (inner-stream (encapsulating-stream-stream stream)))
     (labels ((replay-noise-object (item)
-               (surrounding-output-with-border (inner-stream :ink +light-green+ :filled t :padding 0)
+               (surrounding-output-with-border (inner-stream :ink +light-green+
+                                                             :filled t :padding 0)
                  (apply #'format inner-stream
                         (noise-string-format-string item)
                         (noise-string-format-args item))))
@@ -130,7 +126,8 @@
                ;; We can replay the accept result in two ways:
                ;; - PRESENT the object anew using saved parameters
                ;; - Use a cached value (vector or string) that may preserve the source string
-               (surrounding-output-with-border (inner-stream :ink +light-pink+ :filled t :padding 0)
+               (surrounding-output-with-border (inner-stream :ink +light-pink+
+                                                             :filled t :padding 0)
                  (present (accept-result-object item)
                           (accept-result-type item)
                           :view (accept-result-view item)
@@ -141,20 +138,40 @@
                  (character (stream-write-char inner-stream item))
                  (noise-string (replay-noise-object item))
                  (accept-result (replay-value-object item))
-                 (otherwise (stream-write-string inner-stream (present-to-string item))))))
-      (tagbody
-       :next
-         (when (and (cursor= scan edit)
-                    (cursor-visibility editing-cursor))
-           (with-room-for-graphics (inner-stream :move-cursor nil)
-             (setf (cursor-offset editing-cursor) (values 0 below))
-             (setf (cursor-extent editing-cursor) (values 0 above))
-             (draw-design inner-stream editing-cursor)))
-         (unless (cluffer:end-of-buffer-p scan)
-           (let ((item (smooth-forward-item scan)))
-             (write-item item))
-           (go :next))))
-    (smooth-set-position scan sp)))
+                 (otherwise (stream-write-string inner-stream
+                                                 (present-to-string item))))))
+      ;; Ensure that the record is created even when there is no input.
+      (when (cluffer:end-of-buffer-p scan)
+        (write-item " "))
+      (loop until (cluffer:end-of-buffer-p scan)
+            for item = (smooth-forward-item scan)
+            do (write-item item)
+            finally (smooth-set-position scan sp)))))
+
+(defun replay-input-cursor (stream)
+  (multiple-value-bind (x y)
+      (position-from-text-index stream
+                                (%stream-editing-record stream)
+                                (stream-insertion-pointer stream))
+    (when x
+      (let* ((ts (medium-text-style stream))
+             (above (text-style-ascent ts stream))
+             (below (text-style-descent ts stream))
+             (inner-stream (encapsulating-stream-stream stream))
+             (editing-cursor (editing-cursor stream)))
+        (setf (cursor-position editing-cursor)  (values x (+ y above)))
+        (setf (cursor-offset editing-cursor) (values 0 above))
+        (setf (cursor-extent editing-cursor) (values 0 below))
+        (draw-design inner-stream editing-cursor)
+        ;; This shows the current index below the cursor.
+        #+ (or)
+        (progn
+          (draw-circle* stream x (+ y above below 20) 20 :ink +light-yellow+)
+          (draw-circle* stream x (+ y above below 20) 20 :filled nil)
+          (draw-text* stream (format nil "~s"
+                                     (stream-insertion-pointer stream))
+                      x (+ y above below 20) :align-x :center :align-y :center
+                      :text-size :normal))))))
 
 
 ;;; Specialized methods for the input editor.
@@ -163,23 +180,14 @@
                              (event pointer-event)
                              numeric-argument)
   (declare (ignore numeric-argument))
-  (call-next-method)
-  #+ (or)
-  (multiple-value-bind (rec-x rec-y)
-      (output-record-start-cursor-position (%stream-editing-record self))
-    (let* ((abs-x (pointer-event-x event))
-           (abs-y (pointer-event-y event))
-           (rel-x (- abs-x rec-x))
-           (rel-y (- abs-y rec-y))
-           (edit-cursor (edit-cursor self))
-           (select-slide (find-slide self :select edit-cursor)))
-      (updating-output (self :unique-id :marks)
-        (draw-circle* self abs-x abs-y 3 :filled t :ink +red+)
-        (draw-circle* self rel-x rel-y 3 :filled t :ink +blue+)
-        (draw-circle* self rec-x rec-y 3 :filled t))
-      (multiple-value-bind (line position)
-          (edward-cursor-position-from-coordinates self rel-x rel-y)
-        (smooth-set-position edit-cursor line position))
+  (let* ((x (pointer-event-x event))
+         (y (pointer-event-y event))
+         (r (%stream-editing-record self))
+         (i (text-index-from-position self r x y))
+         (edit-cursor (edit-cursor self)))
+    (smooth-set-position edit-cursor i)
+    #+ (or)
+    (let ((select-slide (find-slide self :select edit-cursor)))
       (setf (getf (mark-properties select-slide) :active) t))))
 
 
