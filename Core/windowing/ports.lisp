@@ -473,7 +473,7 @@
     (setf (port-event-process port)
           (clim-sys:make-process
            (climi::curry #'port-io-loop port)
-           :name (format nil "~S's I/O process." port))))
+           :name (format nil "~A's I/O process." port))))
   t)
 
 (defmethod destroy-port ((port basic-port))
