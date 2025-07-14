@@ -45,7 +45,7 @@
 (defmacro gesture-case (event &body cases)
   (once-only (event)
     (flet ((make-match (match body)
-             `((event-matches-gesture-name-p ,event ,match) ,@body)))
+             `((event-matches-gesture-name-p ,event ',match) ,@body)))
       `(cond ,@(loop for (match . body) in cases
                      appending (if (atom match)
                                    (list (if (member match '(otherwise t))
