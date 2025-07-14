@@ -77,6 +77,8 @@
   (reset-stream-cursor stream (stream-text-cursor stream)))
 
 
+;;; cf. WITH-DEFERRED-STREAM-CHANGES.
+
 ;;; FIXME SCROLL-EXTENT is specified and implemented as an immediate action, but
 ;;; it needs to be synchronized with the repaint loop. For that reason we need
 ;;; to have an around method that will queue/+batch the scroll in the repaint
