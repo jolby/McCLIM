@@ -77,14 +77,41 @@
   (reset-stream-cursor stream (stream-text-cursor stream)))
 
 
+;;; FIXME SCROLL-EXTENT is specified and implemented as an immediate action, but
+;;; it needs to be synchronized with the repaint loop. For that reason we need
+;;; to have an around method that will queue/+batch the scroll in the repaint
+;;; queue, and in the repaint phase scroll the sheet.
+;;;
+;;; Then there is output recording to consider. SEOS-UPDATE-SCROLL is called by
+;;; SEOS-FINISH-OUTPUT and inhibits scrolling until we finish output. In that
+;;; case we need to explicitly set STREAM-DRAWING-P for SCROLL-EXTENT to take
+;;; effect (for the same reason as in the previous paragraph). -- jd 2025-07-14
 (defun seos-update-scroll (stream)
   (let ((lscroll (eq (stream-end-of-line-action stream) :scroll))
         (pscroll (eq (stream-end-of-page-action stream) :scroll))
         (cursor (stream-text-cursor stream)))
-    (cond
-      ((and lscroll pscroll) (scroll-extent* stream cursor))
-      (lscroll               (scroll-extent/line stream cursor))
-      (pscroll               (scroll-extent/page stream cursor)))))
+    (when (and (null lscroll)
+               (null pscroll))
+      (return-from seos-update-scroll))
+    ;; KLUDGE ensure that SCROLL-EXTENT performs the action.
+    (with-output-recording-options (stream :draw t)
+      (cond
+        ((and lscroll pscroll) (scroll-extent* stream cursor))
+        (lscroll               (scroll-extent/line stream cursor))
+        (pscroll               (scroll-extent/page stream cursor))))))
+
+;;; KLUDGE redisplay wraps the display function in CHANGING-SPACE-REQUIREMENTS
+;;; to batch resizes. That means that subsequent SCROLL-EXTENT will be clamped
+;;; to the old value. This function ensures that layout is performed immedietely
+;;; for the sheet to enable correct scrolling. This should go away when we pivot
+;;; to a repaint queue where everything is batched. -- jd 2025-07-14
+(defun seos-update-layout (stream)
+  (if *changing-space-requirements*
+      (let ((*changing-space-requirements* nil))
+        (setf (cdr *changed-space-requirements*)
+              (remove stream (cdr *changed-space-requirements*)))
+        (change-space-requirements stream))
+      (change-space-requirements stream)))
 
 (defgeneric seos-finish-output (stream)
   (:method :around ((stream immediate-repainting-mixin))
@@ -99,7 +126,7 @@
               (needs-scroll-p stream) nil
               region (stream-pop-dirty-region stream)))
       (when layout-p
-        (change-space-requirements stream))
+        (seos-update-layout stream))
       (when scroll-p
         (seos-update-scroll stream))
       (unless (region-equal region +nowhere+)

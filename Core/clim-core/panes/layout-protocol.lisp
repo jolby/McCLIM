@@ -486,7 +486,7 @@ during the current execution of CHANGING-SPACE-REQUIREMENTS.")
                    (layout-frame frame))
                   (layout
                    (with-bounding-rectangle* (:width width :height height)
-                                             (frame-top-level-sheet frame)
+                       (frame-top-level-sheet frame)
                      (layout-frame frame width height)))
                   (t
                    (note-space-requirements-changed (sheet-parent pane) pane)))))))))))
