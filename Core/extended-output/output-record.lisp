@@ -1826,7 +1826,8 @@ the associated sheet can be determined."
         ((> y y2) length)
         ((< x x1) 0)
         ((> x x2) length)
-        ((bisect 0 (1+ length)
+        ((bisect 0
+                 (1+ length)
                  (lambda (i)
                    (<= (position-from-line-index stream record i) x))))))))
 

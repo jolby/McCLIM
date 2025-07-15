@@ -171,21 +171,10 @@
     (rotatef sx1 sx2))
   (map-over-strings
    (lambda (record)
-     (with-bounding-rectangle* (rx1 ry1 rx2 ry2) record
-       (declare (ignore rx1 rx2))
-       (cond
-         ((or (<= sy2 ry1) (>= sy1 ry2))) ;outside
-         ((and (<= sy1 ry1) (>= sy2 ry2)) ;inside
-          (funcall function stream record 0 nil))
-         ((and (>= sy1 ry1) (>= sy2 ry2)) ;overlap, extend to the bottom
-          (let ((start (line-index-from-position stream record sx1 sy1)))
-            (funcall function stream record start nil)))
-         ((and (<= sy1 ry1) (<= sy2 ry2)) ;overlap, extend to the top
-          (let ((end (line-index-from-position stream record sx2 sy2)))
-            (funcall function stream record 0 end)))
-         ((multiple-value-bind (start end) ;overlap, only this line
-              (line-bounds-from-region stream record sx1 sy1 sx2 sy2)
-            (funcall function stream record start end))))))
+     (multiple-value-bind (start end)
+         (line-bounds-from-region stream record sx1 sy1 sx2 sy2)
+       (when (< start end)
+         (funcall function stream record start end))))
    top-record))
 
 (defun mark-line-feedback (stream record start end)
