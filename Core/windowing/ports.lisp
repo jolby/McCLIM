@@ -335,8 +335,8 @@
          ;; is non-NIL since we can get such events with the current
          ;; pointer sheet being NIL and the pointer position being
          ;; outside of the top-level sheet's region due to grabbing.
-         (when old-pointer-sheet
-           (update-pointer-sheet (compute-pointer-event-sheet event))))))
+         (when-let ((new-sheet (compute-pointer-event-sheet event)))
+           (update-pointer-sheet new-sheet)))))
 
     ;; Second phase: synthesize and dispatch boundary events.
     (flet ((should-synthesize-for-sheet-p (sheet)
@@ -372,8 +372,9 @@
   (dispatch-event (event-sheet event) event))
 
 (defmethod distribute-event ((port basic-port) (event keyboard-event))
-  (when-let ((focused (port-keyboard-input-focus port)))
-    (dispatch-event-copy focused event)))
+  (if-let ((focused (port-keyboard-input-focus port)))
+    (dispatch-event-copy focused event)
+    (dispatch-event (event-sheet event) event)))
 
 ;;; We focus a sheet in the CLIM thread.
 (defmethod handle-event ((sheet top-level-sheet-mixin)
