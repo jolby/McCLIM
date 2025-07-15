@@ -394,10 +394,10 @@ add output recording facilities. It is not instantiable."))
 ;;; 16.4.3. Text Output Recording
 (defmethod stream-text-output-record
     ((stream standard-output-recording-stream) text-style)
-  (declare (ignore text-style))
+  (orf text-style (medium-text-style stream))
   (or (stream-current-text-output-record stream)
       (setf (stream-current-text-output-record stream)
-            (stream-open-text-output-record stream))))
+            (stream-open-text-output-record stream text-style))))
 
 (defun stream-advance-one-line (stream cursor soft-newline-p)
   (nest
@@ -440,8 +440,14 @@ add output recording facilities. It is not instantiable."))
 
 ;;; This function either creates a new one, or reopens the last output record.
 ;;; Currently we simply create a new one.
-(defgeneric stream-open-text-output-record (stream)
-  (:method ((stream standard-output-recording-stream))
+(defgeneric stream-open-text-output-record (stream text-style)
+  (:method ((stream standard-output-recording-stream) text-style)
+    (let ((cursor (stream-text-cursor stream)))
+      (multiple-value-bind (dx dy fx fy bx by ex ey)
+          (stream-cursor-motion stream cursor " ")
+        (declare (ignore dx dy fx fy))
+        (setf (cursor-offset cursor) (values bx by)
+              (cursor-extent cursor) (values ex ey))))
     (make-instance 'standard-text-displayed-output-record :stream stream)))
 
 (defmethod stream-close-text-output-record ((stream standard-output-recording-stream))
