@@ -102,7 +102,12 @@
 (defun replay-typeout (stream)
   (when-let ((drawer (typeout-drawer stream)))
     (fresh-line stream)
-    (surrounding-output-with-border (stream :filled t :ink *default-pointer-documentation-background*)
+    ;; We open the record in advance and reset the cursor, so that it does not
+    ;; impose a default baseline on us. -- jd 2025-07-16
+    (stream-text-output-record stream nil)
+    (empty-stream-cursor stream (stream-text-cursor stream))
+    (surrounding-output-with-border
+        (stream :filled t :ink *default-pointer-documentation-background*)
       (with-drawing-options (stream :ink *default-pointer-documentation-foreground*)
         (funcall drawer stream)))
     (fresh-line stream)))

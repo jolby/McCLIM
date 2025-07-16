@@ -1919,7 +1919,8 @@ the associated sheet can be determined."
                   (incf index)))
                (map-over-output-records #'push-record text-record)
                (setf last-text-record text-record)))
-      (map-texts record))))
+      (map-texts record)
+      (output-record-end-cursor-position last-text-record))))
 
 ;;; KLUDGE _unlike_ LINE-INDEX-FROM-POSITION this function returns the indice
 ;;; after the element, not before.
