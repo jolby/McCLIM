@@ -127,7 +127,12 @@
         (new-parent (stream-current-output-record stream)))
     (unless (eq old-parent new-parent)
       (delete-output-record record old-parent)
-      (add-output-record record new-parent))))
+      (add-output-record record new-parent)))
+  ;; The cache may be redisplayed too, so always ensure the element to its map.
+  (add-to-map (parent-cache record)
+              record
+              (output-record-unique-id record)
+              (output-record-id-test record)))
 
 (defun compute-new-output-records/invoke-displayer (record stream)
   "Like compute-new-output-records with an explicit displayer function."
