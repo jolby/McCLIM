@@ -13,8 +13,8 @@
 (in-package #:clim-internals)
 
 (defclass internal-buffer (cluffer-standard-buffer:buffer)
-  ((timestamp
-    :accessor internal-buffer-timestamp
+  ((string-timestamp
+    :accessor internal-buffer-string-timestamp
     :initform -1)
    (string
     :reader %internal-buffer-string
@@ -40,8 +40,8 @@
 (defun internal-buffer-string (buffer)
   (let ((string (%internal-buffer-string buffer))
         (time (cluffer-standard-buffer::current-time buffer)))
-    (unless (= (internal-buffer-timestamp buffer) time)
-      (setf (internal-buffer-timestamp buffer) time)
+    (unless (= (internal-buffer-string-timestamp buffer) time)
+      (setf (internal-buffer-string-timestamp buffer) time)
       (setf (fill-pointer string) 0)
       (with-output-to-string (stream string)
         (flet ((add-line (line)
@@ -206,8 +206,7 @@
           (cluffer:attach-cursor cursor line (- new-position position))
           (return-from cursor-linear-position
             (cluffer:cursor-position cursor))
-        do (incf position (1+ (cluffer:item-count line)))
-        finally (error "~s points beyond the buffer!" new-position)))
+        do (incf position (1+ (cluffer:item-count line)))))
 
 ;;; "Smooth" operations glide over line boundaries as if we had a linear buffer.
 

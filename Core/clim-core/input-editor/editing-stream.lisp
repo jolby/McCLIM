@@ -15,7 +15,8 @@
                                          standard-input-editing-mixin
                                          standard-encapsulating-stream
                                          input-editing-stream)
-  ((rescanning-p :accessor %stream-rescanning-p :initform nil)
+  ((display-timestamp :accessor input-editor-display-timestamp :initform -1)
+   (rescanning-p :accessor %stream-rescanning-p :initform nil)
    (rescan-queued-p :accessor %stream-rescan-queued-p :initform nil)
    (editing-record :accessor %stream-editing-record :initform nil)))
 
@@ -87,7 +88,10 @@
   (let ((self stream))
     (updating-output (stream :unique-id self :fixed-position t)
       (setf (%stream-editing-record self)
-            (updating-output (stream :unique-id :editor)
+            (updating-output (stream :unique-id :editor
+                                     :cache-test #'eql
+                                     :cache-value (cluffer-standard-buffer::current-time
+                                                   (input-editor-buffer self)))
               (replay-input-buffer self start-position)))
       (terpri stream)
       (updating-output (stream :unique-id :typeout)
@@ -112,15 +116,38 @@
         (funcall drawer stream)))
     (fresh-line stream)))
 
-(defun erase-typeout (self)
-  (setf (typeout-drawer self) nil)
-  (redraw-input-buffer self))
+(defun erase-typeout (stream)
+  (setf (typeout-drawer stream) nil)
+  (redraw-input-buffer stream))
 
 (defun replay-input-buffer (stream &optional (start-position 0))
   (declare (ignore start-position))
-  (let* ((sp (stream-scan-pointer stream))
-         (scan (find-cursor stream :scan 0))
-         (inner-stream (encapsulating-stream-stream stream)))
+  (let ((self stream)
+        (sp (stream-scan-pointer stream))
+        (scan (find-cursor stream :scan))
+        (ibuf (input-editor-buffer stream))
+        (time (input-editor-display-timestamp stream))
+        (plan (make-array 0 :adjustable t :fill-pointer 0)))
+    ;; We keep track only of modified lines, everything else creates itself by
+    ;; means of the incremental redisplay magic.
+    (flet ((sync (line)   (declare (ignore line)))
+           (skip (n)      (declare (ignore n)))
+           (modify (line) (vector-push-extend line plan))
+           (create (line) (declare (ignore line))))
+      (setf (input-editor-display-timestamp stream)
+            (cluffer:update ibuf time #'sync #'skip #'modify #'create)))
+    (map-over-lines (lambda (line)
+                      (updating-output (stream :unique-id line
+                                               :cache-test (constantly t)
+                                               :all-new (find line plan))
+                        (replay-input-line self line)))
+                    ibuf)
+    (smooth-set-position scan sp)))
+
+(defun replay-input-line (stream line)
+  (let ((scan (find-cursor stream :scan))
+        (inner-stream (encapsulating-stream-stream stream)))
+    (smooth-set-position scan line 0)
     (labels ((replay-noise-object (item)
                (surrounding-output-with-border (inner-stream :ink +light-green+
                                                              :filled t :padding 0)
@@ -145,13 +172,10 @@
                  (accept-result (replay-value-object item))
                  (otherwise (stream-write-string inner-stream
                                                  (present-to-string item))))))
-      ;; Ensure that the record is created even when there is no input.
-      (when (cluffer:end-of-buffer-p scan)
-        (write-item " "))
-      (loop until (cluffer:end-of-buffer-p scan)
+      (loop until (cluffer:end-of-line-p scan)
             for item = (smooth-forward-item scan)
             do (write-item item)
-            finally (smooth-set-position scan sp)))))
+            finally (write-item #\newline)))))
 
 (defun replay-input-cursor (stream)
   (multiple-value-bind (x y)

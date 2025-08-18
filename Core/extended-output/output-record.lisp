@@ -1903,8 +1903,9 @@ the associated sheet can be determined."
                (incf index length)))
          (setf lastr r))
        record)
-      (position-from-text-index stream lastr
-                                 (output-record-text-length lastr))))
+      (when lastr
+        (position-from-text-index stream lastr
+                                  (output-record-text-length lastr)))))
   (:method (stream (record text-displayed-output-record) text-index)
     (assert (<= 0 text-index))
     (cond
