@@ -19,10 +19,10 @@
 (define-gesture-name mark-area :pointer-button-press (:right :shift))
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
-  (define-presentation-type mark-area-corner (area corner))
-  (define-presentation-type mark-area-gadget (area))
-  (define-presentation-type mark-text-corner (p1 p2 line corner))
-  (define-presentation-type mark-text-gadget (p1 p2)))
+  (define-presentation-type mark-area-corner (record area corner))
+  (define-presentation-type mark-area-gadget (record area))
+  (define-presentation-type mark-text-corner (record p1 p2 line corner))
+  (define-presentation-type mark-text-gadget (record p1 p2)))
 
 (defparameter *mark-text-ink* (compose-in +dark-blue+ (make-opacity 0.2)))
 (defparameter *mark-area-ink* (compose-in +dark-green+ (make-opacity 0.2)))
@@ -64,26 +64,26 @@
     (:highlight
      (updating-output (stream :unique-id *mark-area-unique-id*)
        (let ((area (mark-area-rectangle stream x1 y1 x2 y2))
-             (history (stream-output-history stream)))
+             (record (stream-output-history stream)))
          (scroll-extent* stream (make-point x2 y2))
          (draw-design stream area :ink *mark-area-ink*)
-         (draw-area-feedback stream history area))))
+         (draw-area-feedback stream record area))))
     (:unhighlight
      (updating-output (stream :unique-id *mark-area-unique-id*)))))
 
-(defun mark-area-collect-records (stream area)
+(defun mark-area-collect-records (stream top-record area)
+  (declare (ignore stream))
   (collect (records)
     (map-over-area-items
-     (lambda (record) (records record))
-     (stream-output-history stream)
-     area)
+     (lambda (record) (records record)) top-record area)
     (records)))
 
-(defun mark-area-finish (stream area)
-  (let ((records (mark-area-collect-records stream area)))
+(defun mark-area-finish (stream record area)
+  (let ((records (mark-area-collect-records stream record area))
+        (ptype `(mark-area-gadget ,record ,area)))
     (updating-output (stream :unique-id *mark-area-unique-id*)
-      (draw-area-feedback stream (stream-output-history stream) area)
-      (present t `(mark-area-gadget ,area) :view +gadget-view+ :stream stream))
+      (draw-area-feedback stream record area)
+      (present t ptype :view +gadget-view+ :stream stream))
     #+ (or) (publish-selection stream :primary (format nil "~a" records) 'string)
     (publish-selection stream :local-selection records '(sequence output-record))))
 
@@ -94,8 +94,9 @@
                 :feedback mark-area-feedback)
     (object window x y destination-x destination-y)
   (declare (ignore object))
-  (let ((area (make-rectangle* x y destination-x destination-y)))
-    (mark-area-finish window area)))
+  (let ((record (stream-output-history window))
+        (area (make-rectangle* x y destination-x destination-y)))
+    (mark-area-finish window record area)))
 
 
 ;;; Mark area knobs
@@ -106,10 +107,10 @@
     (with-clipping-region (stream (sheet-region stream))
       (draw-design stream area :ink *mark-area-ink*)
       (draw-design stream area :filled nil :line-dashes t :line-thickness 2)
-      (present t `(mark-area-corner ,area :tl) :stream stream :view view)
-      (present t `(mark-area-corner ,area :tr) :stream stream :view view)
-      (present t `(mark-area-corner ,area :bl) :stream stream :view view)
-      (present t `(mark-area-corner ,area :br) :stream stream :view view))))
+      (present t `(mark-area-corner ,record ,area :tl) :stream stream :view view)
+      (present t `(mark-area-corner ,record ,area :tr) :stream stream :view view)
+      (present t `(mark-area-corner ,record ,area :bl) :stream stream :view view)
+      (present t `(mark-area-corner ,record ,area :br) :stream stream :view view))))
 
 (define-presentation-method present (object (type mark-area-corner)
                                      stream (view gadget-view) &rest args)
@@ -133,6 +134,7 @@
       (mark-area-corner (presentation-type corner))
     (with-bounding-rectangle* (ax1 ay1 ax2 ay2) area
       (values
+       record
        (ecase corner
          (:tl (mark-area-rectangle stream x2 y2 ax2 ay2))
          (:tr (mark-area-rectangle stream ax1 y2  x2  ay2))
@@ -145,13 +147,13 @@
   (ecase state
     (:highlight
      (updating-output (stream :unique-id *mark-area-unique-id*)
-       (multiple-value-bind (new-area pk)
+       (multiple-value-bind (record new-area pk)
            (drag-area-new-range stream from x2 y2)
          (scroll-extent* stream pk)
-         (draw-area-feedback stream (stream-output-history stream) new-area)
-         (present t `(mark-area-gadget ,new-area) :view +gadget-view+
-                                                  :stream stream
-                                                  :sensitive nil))))
+         (draw-area-feedback stream record new-area)
+         (present t `(mark-area-gadget ,record ,new-area) :view +gadget-view+
+                                                          :stream stream
+                                                          :sensitive nil))))
     (:unhighlight
      (updating-output (stream :unique-id *mark-area-unique-id*)))))
 
@@ -160,12 +162,13 @@
                       :menu nil
                       :feedback drag-area-feedback)
     (object presentation window destination-x destination-y)
-  (let ((area (drag-area-new-range window presentation
-                                   destination-x destination-y)))
-    (mark-area-finish window area)))
+  (multiple-value-bind (record area)
+      (drag-area-new-range window presentation
+                           destination-x destination-y)
+    (mark-area-finish window record area)))
 
 
-(defun map-over-text-texts (function stream top-record sx1 sy1 sx2 sy2)
+(defun map-over-text-texts (function stream record sx1 sy1 sx2 sy2)
   (when (> sy1 sy2)
     (rotatef sy1 sy2)
     (rotatef sx1 sx2))
@@ -175,7 +178,7 @@
          (line-bounds-from-region stream record sx1 sy1 sx2 sy2)
        (when (< start end)
          (funcall function stream record start end))))
-   top-record))
+   record))
 
 (defun mark-line-feedback (stream record start end)
   (with-bounding-rectangle* (:y1 ry1 :y2 ry2) record
@@ -189,11 +192,9 @@
   (ecase state
     (:highlight
      (updating-output (stream :unique-id *mark-text-unique-id*)
-       (scroll-extent* stream (make-point x2 y2))
-       (map-over-text-texts #'mark-line-feedback
-                            stream
-                            (stream-output-history stream)
-                            x1 y1 x2 y2)))
+       (let ((record (stream-output-history stream)))
+         (scroll-extent* stream (make-point x2 y2))
+         (map-over-text-texts #'mark-line-feedback stream record x1 y1 x2 y2))))
     (:unhighlight
      (updating-output (stream :unique-id *mark-text-unique-id*)))))
 
@@ -212,7 +213,7 @@
           (t
            (setf record1 (output-record-parent record1))))))
 
-(defun mark-text-collect-string (stream p1 p2)
+(defun mark-text-collect-string (stream top-record p1 p2)
   (with-output-to-string (result-stream)
     (let ((last-record nil))
       (flet ((collect-text (stream record start end)
@@ -227,15 +228,15 @@
          (lambda (stream record start end)
            (collect-text stream record start end))
          stream
-         (stream-output-history stream)
+         top-record
          (point-x p1) (point-y p1)
          (point-x p2) (point-y p2))))))
 
-(defun mark-text-finish (stream p1 p2)
-  (let ((result (mark-text-collect-string stream p1 p2)))
+(defun mark-text-finish (stream record p1 p2)
+  (let ((result (mark-text-collect-string stream record p1 p2)))
     (updating-output (stream :unique-id *mark-text-unique-id*)
-      (present result `(mark-text-gadget ,p1 ,p2) :view +gadget-view+
-                                                  :stream stream))
+      (present result `(mark-text-gadget ,record ,p1 ,p2) :view +gadget-view+
+                                                          :stream stream))
     (publish-selection stream :primary result 'string)
     (publish-selection stream :local-selection result 'string)))
 
@@ -246,9 +247,10 @@
                 :feedback mark-text-feedback)
     (object window x y destination-x destination-y)
   (declare (ignore object))
-  (let ((p1 (make-point x y))
+  (let ((record (stream-output-history window))
+        (p1 (make-point x y))
         (p2 (make-point destination-x destination-y)))
-    (mark-text-finish window p1 p2)))
+    (mark-text-finish window record p1 p2)))
 
 (define-presentation-action copy-text
     (mark-text-gadget nil global-command-table :gesture nil)
@@ -279,18 +281,20 @@
              (setf h2 hs))
            (mark-line-feedback stream record start end))
          stream
-         (stream-output-history stream)
+         record
          ax1 ay1 ax2 ay2)
         ;; (draw-design stream area :ink *mark-text-ink*)
         ;; (draw-design stream area :filled nil :line-dashes t :line-thickness 2)
         (unless x1
           (return-from present))
-        (let ((p1 (make-point x1 (+ y1 (floor h1 2))))
-              (p2 (make-point x2 (+ y2 (floor h2 2))))
-              (l1 (make-line* x1 y1 x1 (+ y1 h1)))
-              (l2 (make-line* x2 y2 x2 (+ y2 h2))))
-          (present t `(mark-text-corner ,p1 ,p2 ,l1 :p1) :stream stream :view view)
-          (present t `(mark-text-corner ,p1 ,p2 ,l2 :p2) :stream stream :view view))))))
+        (let* ((p1 (make-point x1 (+ y1 (floor h1 2))))
+               (p2 (make-point x2 (+ y2 (floor h2 2))))
+               (l1 (make-line* x1 y1 x1 (+ y1 h1)))
+               (l2 (make-line* x2 y2 x2 (+ y2 h2)))
+               (ptype1 `(mark-text-corner ,record ,p1 ,p2 ,l1 :p1))
+               (ptype2 `(mark-text-corner ,record ,p1 ,p2 ,l2 :p2)))
+          (present t ptype1 :stream stream :view view)
+          (present t ptype2 :stream stream :view view))))))
 
 (define-presentation-method present (object (type mark-text-corner)
                                      stream (view gadget-view) &rest args)
@@ -309,19 +313,19 @@
     (with-presentation-type-parameters
         (mark-text-corner (presentation-type corner))
       (ecase corner
-        (:p1 (values pk p2 pk))
-        (:p2 (values p1 pk pk))))))
+        (:p1 (values record pk p2 pk))
+        (:p2 (values record p1 pk pk))))))
 
 (defun drag-text-feedback (frame from stream x1 y1 x2 y2 state)
   (declare (ignore frame x1 y1))
   (ecase state
     (:highlight
-     (multiple-value-bind (new-p1 new-p2 pk)
+     (multiple-value-bind (record new-p1 new-p2 pk)
          (drag-text-new-range stream from x2 y2)
        (updating-output (stream :unique-id *mark-text-unique-id*)
          (scroll-extent* stream pk)
-         (present t `(mark-text-gadget ,new-p1 ,new-p2) :view +gadget-view+
-                                                        :stream stream))))
+         (present t `(mark-text-gadget ,record ,new-p1 ,new-p2) :view +gadget-view+
+                                                                :stream stream))))
     (:unhighlight
      (updating-output (stream :unique-id *mark-text-unique-id*)))))
 
@@ -330,6 +334,6 @@
                       :menu nil
                       :feedback drag-text-feedback)
     (object presentation window destination-x destination-y)
-  (multiple-value-bind (p1 p2)
+  (multiple-value-bind (record p1 p2)
       (drag-text-new-range window presentation destination-x destination-y)
-    (mark-text-finish window p1 p2)))
+    (mark-text-finish window record p1 p2)))

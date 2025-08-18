@@ -202,6 +202,24 @@
                       x (+ y above below 20) :align-x :center :align-y :center
                       :text-size :normal))))))
 
+(defun replay-input-select (stream slide)
+  (unless (mark-attached-p slide)
+    (return-from replay-input-select))
+  (nest
+   (let ((lpos (cursor-linear-position (lcursor slide)))
+         (rpos (cursor-linear-position (rcursor slide)))
+         (record (%stream-editing-record stream))))
+   (multiple-value-bind (x1 y1) (position-from-text-index stream record lpos))
+   (multiple-value-bind (x2 y2) (position-from-text-index stream record rpos)
+     (mark-text-finish stream record (make-point x1 y1) (make-point x2 y2)))))
+
+(defun update-cursor-position (cursor stream event)
+  (let* ((x (pointer-event-x event))
+         (y (pointer-event-y event))
+         (r (%stream-editing-record stream))
+         (i (text-index-from-position stream r x y)))
+    (smooth-set-position cursor i)))
+
 
 ;;; Specialized methods for the input editor.
 (defmethod ie-select-object ((self standard-input-editing-stream)
@@ -209,15 +227,44 @@
                              (event pointer-event)
                              numeric-argument)
   (declare (ignore numeric-argument))
-  (let* ((x (pointer-event-x event))
-         (y (pointer-event-y event))
-         (r (%stream-editing-record self))
-         (i (text-index-from-position self r x y))
-         (edit-cursor (edit-cursor self)))
-    (smooth-set-position edit-cursor i)
-    #+ (or)
-    (let ((select-slide (find-slide self :select edit-cursor)))
-      (setf (getf (mark-properties select-slide) :active) t))))
+  (let* ((edit-cursor (edit-cursor self))
+         (slide (find-slide self :select)))
+    (update-cursor-position edit-cursor self event)
+    (move-buffer-slide slide edit-cursor)
+    (setf (getf (mark-properties slide) :active) t)))
+
+(defmethod ie-release-object ((self standard-input-editing-stream)
+                              (buffer cluffer:buffer)
+                              (event pointer-event)
+                              numeric-argument)
+  (declare (ignore numeric-argument))
+  (let ((edit-cursor (edit-cursor self))
+        (slide (find-slide self :select)))
+    (update-cursor-position edit-cursor self event)
+    (replay-input-select self slide)
+    (remf (mark-properties slide) :active)))
+
+(defmethod ie-select-region ((self standard-input-editing-stream)
+                             (buffer cluffer:buffer)
+                             (event pointer-event)
+                             numeric-argument)
+  (declare (ignore numeric-argument))
+  (let ((edit-cursor (edit-cursor self))
+        (slide (find-slide self :select)))
+    (update-cursor-position edit-cursor self event)
+    (unless (and (mark-attached-p slide)
+                 (getf (mark-properties slide) :active))
+      (move-buffer-slide slide edit-cursor)
+      (setf (getf (mark-properties slide) :active) t))
+    (replay-input-select self slide)))
+
+(defmethod note-input-editor-command-executed :after
+    ((self standard-input-editing-stream) last)
+  (let ((slide (find-slide self :select)))
+    (when (not (mark-attached-p slide))
+      (let ((record (stream-output-history self))
+            (point (make-point 0 0)))
+        (mark-text-finish self record point point)))))
 
 
 (defmethod stream-process-gesture
