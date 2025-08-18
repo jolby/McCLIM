@@ -422,6 +422,10 @@
           (smooth-replace-input slide string)
           (smooth-insert-input (edit-cursor sheet) string)))))
 
+;;; By virtue of being a command it aborts the current selection.
+(defmethod ie-abort ((sheet edward-mixin) (buffer cluffer:buffer) event numarg)
+  (declare (ignore sheet buffer event numarg)))
+
 ;;; Editing
 
 (defmethod ie-clear-input-buffer

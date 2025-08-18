@@ -10,6 +10,8 @@
 ;;;   (end-of-line-action :initarg :end-of-line-action)
 ;;;   (end-of-page-action :initarg :end-of-page-action)
 ;;;
+;;; FIXME a lot of functionality here duplicates computations for editing
+;;; streams. Consider making generic gadgets also clim stream panes.
 
 (defclass text-editing-gadget (edward-mixin text-editor)
   ((allow-line-breaks
@@ -171,50 +173,54 @@
   (declare (ignore region))
   (let* ((edit-cursor (edit-cursor sheet))
          (text-style (medium-text-style sheet))
+         (text-above (text-style-ascent text-style sheet))
          (line-height (text-style-height text-style sheet))
-         (current-x 0)
          (current-y 0)
-         current-text)
-    (labels ((fix-cursor (line text cursor)
+         ;; Selection
+         (select-slide (find-slide sheet :select))
+         select-i0 select-i1)
+    (if (mark-attached-p select-slide)
+        (setf select-i0 (cluffer:cursor-position (lcursor select-slide))
+              select-i1 (cluffer:cursor-position (rcursor select-slide)))
+        (setf select-slide nil))
+    (labels ((fix-cursor (line text)
                ;; Update the cursor.
-               (when (and (eq line (cluffer:line cursor))
-                          (cursor-active cursor))
-                 (let ((pos (cluffer:cursor-position cursor)))
-                   (setf (cursor-position cursor)
+               (when (and (cursor-active edit-cursor)
+                          (eq line (cluffer:line edit-cursor)))
+                 (let ((pos (cluffer:cursor-position edit-cursor)))
+                   (setf (cursor-position edit-cursor)
                          (values (nth-value 2 (text-size sheet text :end pos))
-                                 current-y))
-                   pos)))
-             (draw-line (line start end slides)
-               (when (zerop start)
-                 (setf current-x 0
-                       current-text (line-string line))
-                 ;; FIXME treat the cursor as a slide in butcher-line.
-                 ;; Update cursors.
-                 (fix-cursor line current-text edit-cursor))
-               (multiple-value-bind (mx my dx dy)
-                   (text-size sheet current-text :start start :end end)
-                 (declare (ignorable mx my dx dy))
-                 #+ (or)
-                 (format *debug-io*
-                         "[~3d ~3d ~3d] ~3d~%"
-                         (cluffer:line-number line)
-                         start end dx)
-                 (when (remove-if-not #'mark-visible-p slides)
-                   (draw-rectangle* sheet
-                                    current-x current-y
-                                    (+ current-x dx) (+ current-y line-height)
-                                    :ink +light-blue+))
-                 (draw-text* sheet current-text current-x current-y
-                             :align-x :left :align-y :top
-                             :start start :end end)
-                 (if (= end (length current-text))
-                     (setf current-y (+ current-y line-height))
-                     (setf current-x (+ current-x dx))))))
+                                 (+ current-y text-above)))
+                   pos)
+                 (draw-design sheet edit-cursor)
+                 (setf edit-cursor nil)))
+             (fix-select (line text)
+               (case (slide-compare select-slide line)
+                 (-3 #| [ ] L |#)
+                 (-2 #| [ L ] L |#
+                  (draw-rect text 0 select-i1))
+                 (-1 #| [ L ] |#
+                  (draw-rect text 0 (cluffer:item-count line)))
+                 (0  #| [L] |#
+                  (draw-rect text 0 (cluffer:item-count line)))
+                 (+1 #| L [ ] L |#
+                  (draw-rect text select-i0 select-i1))
+                 (+2 #| L [ L ] |#
+                  (draw-rect text select-i0 (cluffer:item-count line)))
+                 (+3 #| L [ ] |#)))
+             (draw-rect (string i0 i1)
+               (let ((x1 (text-size sheet string :start 0 :end i0))
+                     (x2 (text-size sheet string :start 0 :end i1))
+                     (y2 (+ current-y line-height)))
+                 (draw-rectangle* sheet x1 current-y x2 y2 :ink +light-blue+)))
+             (draw-line (line)
+               (let ((string (line-string line)))
+                 (and select-slide (fix-select line string))
+                 (draw-text* sheet string 0 current-y :align-x :left :align-y :top)
+                 (and edit-cursor  (fix-cursor line string)))
+               (incf current-y line-height)))
       (declare (dynamic-extent (function draw-line)))
-      (map-over-lines-with-slides #'draw-line
-                                  (input-editor-buffer sheet)
-                                  (alexandria:hash-table-values (slides sheet)))
-      (draw-design sheet edit-cursor))))
+      (map-over-lines #'draw-line (input-editor-buffer sheet)))))
 
 (defmethod compose-space ((sheet text-editing-gadget) &key width height)
   (declare (ignore width height))

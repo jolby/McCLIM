@@ -440,13 +440,11 @@
 ;;; [-2] - s1 starts before s2 and ends inside s2
 ;;; [-1] - s1 starts before s2 and ends after s2 (contains)
 ;;; [ 0] - s1 and s2 denote the same region
-;;; [+1] - s2 contains s1
-;;; [+2] - s2 weakly precedes s1
-;;; [+3] - s2 strict precedes s1
+;;; [+1] - s1 is contained in s2
+;;; [+2] - s1 starts inside s2 and ends after s2
+;;; [+3] - s1 strict after s2
 ;;;
-;;; If the beginning of one slide is at the same position as the ending of
-;;; another then it is no overlap. This functions seems to be correct but I've
-;;; never actually used it. Oh well - here goes my 2h on Saturday. -- jd
+;;; This function is used by text gadgets (as of 2025-08-18).
 (defun slide-compare (s1 s2 &aux free)
   (flet ((get-position (obj)
            (etypecase obj
@@ -458,23 +456,24 @@
                      (lcursor (lcursor slide))
                      (rcursor (rcursor slide)))
                 (push slide free)
-                (setf (cluffer:cursor-position lcursor) count)
+                (setf (cluffer:cursor-position lcursor) 0
+                      (cluffer:cursor-position rcursor) count)
                 (values lcursor rcursor)))))
          (strict= (q x y z)
            (if (and (cursor= q y) (cursor= x z))
                0
                nil))
          (inside= (q x y z)
-           (cond ((and (<= q y) (<= z x)) -1) ; [q {y z] x}
-                 ((and (<= y q) (<= x z)) +1) ; {y [q x] z}
+           (cond ((and (cursor<= q y) (cursor<= z x)) -1) ; [q {y z} x]
+                 ((and (cursor<= y q) (cursor<= x z)) +1) ; {y [q x] z}
                  (t nil)))
          (strict< (q x y z)
-           (cond ((<= x y) -3)          ; {q x} [y z]
-                 ((<= z q) +3)          ; [y z] {q x}
+           (cond ((cursor<= x y) -3)          ; {q x} [y z]
+                 ((cursor<= z q) +3)          ; [y z] {q x}
                  (nil)))
          (inside< (q x y z)
-           (cond ((and (<= q y) (<= x z)) -2) ; {q [y x} z]
-                 ((and (<= y q) (<= z x)) +2) ; [y {q z] x}
+           (cond ((and (cursor<= q y) (cursor<= x z)) -2) ; {q [y x} z]
+                 ((and (cursor<= y q) (cursor<= z x)) +2) ; [y {q z] x}
                  (nil))))
     (multiple-value-bind   (a b) (get-position s1)
       (multiple-value-bind (c d) (get-position s2)
