@@ -140,7 +140,11 @@
                       (updating-output (stream :unique-id line
                                                :cache-test (constantly t)
                                                :all-new (find line plan))
-                        (replay-input-line self line)))
+                        (replay-input-line self line)
+                        (if (cluffer:last-line-p line)
+                            (when (zerop (cluffer:item-count line))
+                              (write-char #\space self))
+                            (terpri self))))
                     ibuf)
     (smooth-set-position scan sp)))
 
@@ -174,33 +178,31 @@
                                                  (present-to-string item))))))
       (loop until (cluffer:end-of-line-p scan)
             for item = (smooth-forward-item scan)
-            do (write-item item)
-            finally (write-item #\newline)))))
+            do (write-item item)))))
 
 (defun replay-input-cursor (stream)
   (multiple-value-bind (x y)
       (position-from-text-index stream
                                 (%stream-editing-record stream)
                                 (stream-insertion-pointer stream))
-    (when (and x y)
-      (let* ((ts (medium-text-style stream))
-             (above (text-style-ascent ts stream))
-             (below (text-style-descent ts stream))
-             (inner-stream (encapsulating-stream-stream stream))
-             (editing-cursor (editing-cursor stream)))
-        (setf (cursor-position editing-cursor)  (values x (+ y above)))
-        (setf (cursor-offset editing-cursor) (values 0 above))
-        (setf (cursor-extent editing-cursor) (values 0 below))
-        (draw-design inner-stream editing-cursor)
-        ;; This shows the current index below the cursor.
-        #+ (or)
-        (progn
-          (draw-circle* stream x (+ y above below 20) 20 :ink +light-yellow+)
-          (draw-circle* stream x (+ y above below 20) 20 :filled nil)
-          (draw-text* stream (format nil "~s"
-                                     (stream-insertion-pointer stream))
-                      x (+ y above below 20) :align-x :center :align-y :center
-                      :text-size :normal))))))
+    (let* ((ts (medium-text-style stream))
+           (above (text-style-ascent ts stream))
+           (below (text-style-descent ts stream))
+           (inner-stream (encapsulating-stream-stream stream))
+           (editing-cursor (editing-cursor stream)))
+      (setf (cursor-position editing-cursor)  (values x (+ y above)))
+      (setf (cursor-offset editing-cursor) (values 0 above))
+      (setf (cursor-extent editing-cursor) (values 0 below))
+      (draw-design inner-stream editing-cursor)
+      ;; This shows the current index below the cursor.
+      #+ (or)
+      (progn
+        (draw-circle* stream x (+ y above below 20) 20 :ink +light-yellow+)
+        (draw-circle* stream x (+ y above below 20) 20 :filled nil)
+        (draw-text* stream (format nil "~s"
+                                   (stream-insertion-pointer stream))
+                    x (+ y above below 20) :align-x :center :align-y :center
+                    :text-size :normal)))))
 
 (defun replay-input-select (stream slide)
   (unless (mark-attached-p slide)
