@@ -1818,6 +1818,41 @@ the associated sheet can be determined."
          (map-over-strings function record)))
    top-record))
 
+(defun map-over-area-strings (function stream record sx1 sy1 sx2 sy2)
+  (when (> sy1 sy2)
+    (rotatef sy1 sy2)
+    (rotatef sx1 sx2))
+  (map-over-strings
+   (lambda (record)
+     (multiple-value-bind (start end)
+         (line-bounds-from-region stream record sx1 sy1 sx2 sy2)
+       (when (< start end)
+         (funcall function stream record start end))))
+   record))
+
+;;; This maps over displayed records that constitue the text.
+(defun map-over-text-records (function record &key (start 0) end)
+  (let ((index 0))
+    (flet ((call-record (chunk)
+             (when (and end (>= index end))
+               (return-from map-over-text-records))
+             (let ((len (if (typep chunk 'draw-text-output-record)
+                            (length (slot-value chunk 'string))
+                            1)))
+               (unless (>= start (+ index len))
+                 (let* ((beg (max 0 (- start index)))
+                        (fin (and end (min len (- end index)))))
+                   (funcall function chunk beg fin index)))
+               (incf index len))))
+      (labels ((descend (r)
+                 (if (text-displayed-output-record-p r)
+                     (progn
+                       (map-over-output-records #'call-record r)
+                       (when (text-output-record-closed r)
+                         (incf index)))
+                     (map-over-output-records #'descend r))))
+        (descend record)))))
+
 ;;; FIXME implement FROM-END?
 ;;;
 ;;; The 4th argument index is the index of the chunk beginning, so a real
@@ -1858,11 +1893,12 @@ the associated sheet can be determined."
 (defun region-from-line-bounds (stream record start end)
   (multiple-value-bind (x1 y1) (position-from-line-index stream record start)
     (multiple-value-bind (x2 y2) (position-from-line-index stream record end)
+      (incf y2 (bounding-rectangle-height record))
       (values x1 y1 x2 y2))))
 
 (defun line-bounds-from-region (stream record x1 y1 x2 y2)
-  (let ((i1 (text-index-from-position stream record x1 y1))
-        (i2 (text-index-from-position stream record x2 y2)))
+  (let ((i1 (line-index-from-position stream record x1 y1))
+        (i2 (line-index-from-position stream record x2 y2)))
     (when (> i1 i2)
       (rotatef i1 i2))
     (values i1 i2)))
@@ -1921,7 +1957,8 @@ the associated sheet can be determined."
        (output-record-start-cursor-position record))
       ((>= text-index (output-record-text-length record))
        (output-record-end-cursor-position record))
-      ((let ((index 0))
+      (t
+       (let ((index 0))
          (map-over-output-records
           (lambda (r)
             (let ((line-length (output-record-line-length r)))
@@ -1930,7 +1967,8 @@ the associated sheet can be determined."
                     (return-from position-from-text-index
                       (position-from-line-index stream r i)))
                   (incf index line-length))))
-          record)))))
+          record))
+       (output-record-end-cursor-position record))))
   (:method (stream (record draw-text-output-record) text-index)
     (assert (<= 0 text-index (output-record-text-length record)))
     (position-from-line-index stream record text-index))

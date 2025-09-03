@@ -168,24 +168,10 @@
     (mark-area-finish window record area)))
 
 
-(defun map-over-text-texts (function stream record sx1 sy1 sx2 sy2)
-  (when (> sy1 sy2)
-    (rotatef sy1 sy2)
-    (rotatef sx1 sx2))
-  (map-over-strings
-   (lambda (record)
-     (multiple-value-bind (start end)
-         (line-bounds-from-region stream record sx1 sy1 sx2 sy2)
-       (when (< start end)
-         (funcall function stream record start end))))
-   record))
-
 (defun mark-line-feedback (stream record start end)
-  (with-bounding-rectangle* (:y1 ry1 :y2 ry2) record
-    (multiple-value-bind (x1 y1 x2 y2)
-        (region-from-line-bounds stream record start end)
-      (declare (ignore y1 y2))
-      (draw-rectangle* stream x1 ry1 x2 ry2 :ink *mark-text-ink*))))
+  (multiple-value-bind (x1 y1 x2 y2)
+      (region-from-line-bounds stream record start end)
+    (draw-rectangle* stream x1 y1 x2 y2 :ink *mark-text-ink*)))
 
 (defun mark-text-feedback (frame from stream x1 y1 x2 y2 state)
   (declare (ignore frame from))
@@ -194,7 +180,7 @@
      (updating-output (stream :unique-id *mark-text-unique-id*)
        (let ((record (stream-output-history stream)))
          (scroll-extent* stream (make-point x2 y2))
-         (map-over-text-texts #'mark-line-feedback stream record x1 y1 x2 y2))))
+         (map-over-area-strings #'mark-line-feedback stream record x1 y1 x2 y2))))
     (:unhighlight
      (updating-output (stream :unique-id *mark-text-unique-id*)))))
 
@@ -214,6 +200,8 @@
            (setf record1 (output-record-parent record1))))))
 
 (defun mark-text-collect-string (stream top-record p1 p2)
+  (when (region-equal p1 p2)
+    (return-from mark-text-collect-string nil))
   (with-output-to-string (result-stream)
     (let ((last-record nil))
       (flet ((collect-text (stream record start end)
@@ -224,7 +212,7 @@
                (setf last-record record)
                (write-string (slot-value record 'string)
                              result-stream :start start :end end)))
-        (map-over-text-texts
+        (map-over-area-strings
          (lambda (stream record start end)
            (collect-text stream record start end))
          stream
@@ -237,8 +225,9 @@
     (updating-output (stream :unique-id *mark-text-unique-id*)
       (present result `(mark-text-gadget ,record ,p1 ,p2) :view +gadget-view+
                                                           :stream stream))
-    (publish-selection stream :primary result 'string)
-    (publish-selection stream :local-selection result 'string)))
+    (when result
+      (publish-selection stream :primary result 'string)
+      (publish-selection stream :local-selection result 'string))))
 
 (define-drag-and-drop-translator mark-text
     (blank-area nil blank-area global-command-table
@@ -263,38 +252,39 @@
 (define-presentation-method present (object (type mark-text-gadget)
                                      stream (view gadget-view) &rest args)
   (declare (ignore args))
-  (unless (region-equal p1 p2)
-    (let (x1 y1 h1 x2 y2 h2
-          ax1 ay1 ax2 ay2)
-      (multiple-value-setq (ax1 ay1) (point-position p1))
-      (multiple-value-setq (ax2 ay2) (point-position p2))
-      (with-clipping-region (stream (sheet-region stream))
-        (map-over-text-texts
-         (lambda (stream record start end)
-           (let ((hs (bounding-rectangle-height record)))
-             (unless x1
-               (multiple-value-setq (x1 y1)
-                 (position-from-line-index stream record start))
-               (setf h1 hs))
-             (multiple-value-setq (x2 y2)
-               (position-from-line-index stream record end))
-             (setf h2 hs))
-           (mark-line-feedback stream record start end))
-         stream
-         record
-         ax1 ay1 ax2 ay2)
-        ;; (draw-design stream area :ink *mark-text-ink*)
-        ;; (draw-design stream area :filled nil :line-dashes t :line-thickness 2)
-        (unless x1
-          (return-from present))
-        (let* ((p1 (make-point x1 (+ y1 (floor h1 2))))
-               (p2 (make-point x2 (+ y2 (floor h2 2))))
-               (l1 (make-line* x1 y1 x1 (+ y1 h1)))
-               (l2 (make-line* x2 y2 x2 (+ y2 h2)))
-               (ptype1 `(mark-text-corner ,record ,p1 ,p2 ,l1 :p1))
-               (ptype2 `(mark-text-corner ,record ,p1 ,p2 ,l2 :p2)))
-          (present t ptype1 :stream stream :view view)
-          (present t ptype2 :stream stream :view view))))))
+  (when (region-equal p1 p2)
+    (return-from present))
+  (let (x1 y1 h1 x2 y2 h2
+        ax1 ay1 ax2 ay2)
+    (multiple-value-setq (ax1 ay1) (point-position p1))
+    (multiple-value-setq (ax2 ay2) (point-position p2))
+    (with-clipping-region (stream (sheet-region stream))
+      (map-over-area-strings
+       (lambda (stream record start end)
+         (let ((hs (bounding-rectangle-height record)))
+           (unless x1
+             (multiple-value-setq (x1 y1)
+               (position-from-line-index stream record start))
+             (setf h1 hs))
+           (multiple-value-setq (x2 y2)
+             (position-from-line-index stream record end))
+           (setf h2 hs))
+         (mark-line-feedback stream record start end))
+       stream
+       record
+       ax1 ay1 ax2 ay2)
+      ;; (draw-design stream area :ink *mark-text-ink*)
+      ;; (draw-design stream area :filled nil :line-dashes t :line-thickness 2)
+      (unless x1
+        (return-from present))
+      (let* ((p1 (make-point x1 (+ y1 (floor h1 2))))
+             (p2 (make-point x2 (+ y2 (floor h2 2))))
+             (l1 (make-line* x1 y1 x1 (+ y1 h1)))
+             (l2 (make-line* x2 y2 x2 (+ y2 h2)))
+             (ptype1 `(mark-text-corner ,record ,p1 ,p2 ,l1 :p1))
+             (ptype2 `(mark-text-corner ,record ,p1 ,p2 ,l2 :p2)))
+        (present t ptype1 :stream stream :view view)
+        (present t ptype2 :stream stream :view view)))))
 
 (define-presentation-method present (object (type mark-text-corner)
                                      stream (view gadget-view) &rest args)

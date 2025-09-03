@@ -208,14 +208,17 @@
 
 (defun replay-input-select (stream slide)
   (unless (mark-attached-p slide)
+    (updating-output (stream :unique-id slide))
     (return-from replay-input-select))
-  (nest
-   (let ((lpos (cursor-linear-position (lcursor slide)))
-         (rpos (cursor-linear-position (rcursor slide)))
-         (record (%stream-editing-record stream))))
-   (multiple-value-bind (x1 y1) (position-from-text-index stream record lpos))
-   (multiple-value-bind (x2 y2) (position-from-text-index stream record rpos)
-     (mark-text-finish stream record (make-point x1 y1) (make-point x2 y2)))))
+  (let ((record (%stream-editing-record stream))
+        (start (cursor-linear-position (lcursor slide)))
+        (end (cursor-linear-position (rcursor slide))))
+    (updating-output (stream :unique-id slide)
+      (map-over-text-records
+       (lambda (record start end absolute-index)
+         (declare (ignore absolute-index))
+         (mark-line-feedback stream record start end))
+       record :start start :end end))))
 
 (defun update-cursor-position (cursor stream event)
   (let* ((x (pointer-event-x event))
@@ -245,8 +248,7 @@
   (let ((edit-cursor (edit-cursor self))
         (slide (find-slide self :select)))
     (update-cursor-position edit-cursor self event)
-    (replay-input-select self slide)
-    (remf (mark-properties slide) :active)))
+    (setf (getf (mark-properties slide) :active) nil)))
 
 (defmethod ie-select-region ((self standard-input-editing-stream)
                              (buffer cluffer:buffer)
@@ -256,8 +258,7 @@
   (let ((edit-cursor (edit-cursor self))
         (slide (find-slide self :select)))
     (update-cursor-position edit-cursor self event)
-    (unless (and (mark-attached-p slide)
-                 (getf (mark-properties slide) :active))
+    (unless (getf (mark-properties slide) :active)
       (move-buffer-slide slide edit-cursor)
       (setf (getf (mark-properties slide) :active) t))
     (replay-input-select self slide)))
@@ -265,10 +266,7 @@
 (defmethod note-input-editor-command-executed :after
     ((self standard-input-editing-stream) last)
   (let ((slide (find-slide self :select)))
-    (when (not (mark-attached-p slide))
-      (let ((record (stream-output-history self))
-            (point (make-point 0 0)))
-        (mark-text-finish self record point point)))))
+    (replay-input-select self slide)))
 
 
 (defmethod stream-process-gesture

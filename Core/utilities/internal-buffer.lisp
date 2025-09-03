@@ -133,6 +133,18 @@
    (rcursor :initarg :rcursor :reader rcursor)
    (%anchor :initarg :%anchor :accessor %anchor)))
 
+(defmethod print-object ((self buffer-slide) stream)
+  (print-unreadable-object (self stream :type nil :identity nil)
+    (if (mark-attached-p self)
+        (let ((lcursor (lcursor self))
+              (rcursor (rcursor self)))
+          (format stream "SLIDE ~a:~a ~a:~a"
+                  (cluffer:line-number (cluffer:line lcursor))
+                  (cluffer:cursor-position lcursor)
+                  (cluffer:line-number (cluffer:line rcursor))
+                  (cluffer:cursor-position rcursor)))
+        (format stream "SLIDE (inactive)"))))
+
 (defun make-buffer-slide (&optional anchor)
   (let ((c1 (make-buffer-cursor :lsticky))
         (c2 (make-buffer-cursor :rsticky)))
