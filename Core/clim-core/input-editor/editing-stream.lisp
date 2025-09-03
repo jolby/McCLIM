@@ -185,6 +185,8 @@
       (position-from-text-index stream
                                 (%stream-editing-record stream)
                                 (stream-insertion-pointer stream))
+    (unless (and x y)
+      (return-from replay-input-cursor))
     (let* ((ts (medium-text-style stream))
            (above (text-style-ascent ts stream))
            (below (text-style-descent ts stream))

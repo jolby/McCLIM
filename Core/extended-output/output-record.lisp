@@ -1867,6 +1867,11 @@ the associated sheet can be determined."
       (rotatef i1 i2))
     (values i1 i2)))
 
+(defun output-record-line-length (record)
+  (if (typep record 'draw-text-output-record)
+      (length (slot-value record 'string))
+      1))
+
 (defgeneric output-record-text-length (record)
   (:method ((record compound-output-record))
     (let ((index 0))
@@ -1919,26 +1924,36 @@ the associated sheet can be determined."
       ((let ((index 0))
          (map-over-output-records
           (lambda (r)
-            (if (<= text-index (+ index (output-record-text-length r)))
-                (let ((i (- text-index index)))
-                  (return-from position-from-text-index
-                    (position-from-text-index stream r i)))
-                (incf index (output-record-text-length r))))
+            (let ((line-length (output-record-line-length r)))
+              (if (< text-index (+ index line-length))
+                  (let ((i (- text-index index)))
+                    (return-from position-from-text-index
+                      (position-from-line-index stream r i)))
+                  (incf index line-length))))
           record)))))
   (:method (stream (record draw-text-output-record) text-index)
     (assert (<= 0 text-index (output-record-text-length record)))
-    (multiple-value-bind (x y) (output-record-position record)
-      (multiple-value-bind (ws hs after below dx dy)
-          (text-metrics stream record :end text-index)
-        (declare (ignore ws hs after below))
-        (values (+ x dx) (+ y dy)))))
+    (position-from-line-index stream record text-index))
   (:method (stream (record basic-output-record) text-index)
     (assert (<= 0 text-index 1))
-    (multiple-value-bind (x y) (output-record-position record)
-      (multiple-value-bind (ws hs after below dx dy)
-          (text-metrics stream record :end text-index)
-        (declare (ignore ws hs after below))
-        (values (+ x dx) (+ y dy))))))
+    (position-from-line-index stream record text-index)))
+
+(defun line-index-from-position (stream record x y)
+  (let ((index 0)
+        (length (output-record-line-length record)))
+    (cond
+      ((< y (bounding-rectangle-min-y record)))
+      ((> y (bounding-rectangle-max-y record))
+       (setf index length))
+      ((< x (bounding-rectangle-min-x record)))
+      ((> x (bounding-rectangle-max-x record))
+       (setf index length))
+      ((setf index
+             (bisect 0
+                     (1+ length)
+                     (lambda (i)
+                       (<= (position-from-line-index stream record i) x))))))
+    index))
 
 ;;; Returns INDEX of the last that starts before the position. When the end of
 ;;; the record fits before the position, then we return LENGTH. When the text
@@ -1962,35 +1977,13 @@ the associated sheet can be determined."
         ((> x (bounding-rectangle-max-x record))
          (setf index (text-output-record-length record)))
         ((map-over-output-records
-          (lambda (r) (incf index (text-index-from-position stream r x y)))
+          (lambda (r) (incf index (line-index-from-position stream r x y)))
           record)))
       index))
   (:method (stream (record draw-text-output-record) x y)
-    (let ((index 0))
-      (symbol-macrolet ((length (length (slot-value record 'string))))
-        (cond
-          ((< y (bounding-rectangle-min-y record)))
-          ((> y (bounding-rectangle-max-y record))
-           (setf index length))
-          ((< x (bounding-rectangle-min-x record)))
-          ((> x (bounding-rectangle-max-x record))
-           (setf index length))
-          ((setf index
-                 (bisect 0
-                         (1+ length)
-                         (lambda (i)
-                           (<= (position-from-line-index stream record i) x)))))))
-      index))
+    (line-index-from-position stream record x y))
   (:method (stream (record basic-output-record) x y)
-    (let ((index 0))
-      (cond
-        ((< y (bounding-rectangle-min-y record)))
-        ((> y (bounding-rectangle-max-y record))
-         (setf index 1))
-        ((< x (bounding-rectangle-min-x record)))
-        ((> x (bounding-rectangle-max-x record))
-         (setf index 1)))
-      index)))
+    (line-index-from-position stream record x y)))
 
 
 (defclass clipping-output-record (standard-tree-output-record)
