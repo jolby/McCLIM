@@ -317,8 +317,7 @@
                   (unless (typep gesture 'pointer-event) ;for now(?)
                     (return-from stream-read-gesture (values nil unavailable-reason))))
                  (t
-                  ;; There may be new noise strings in the buffer or the last gesture
-                  ;; could have been a motion gesture and we need to redraw a cursor.
+                  ;; Processing succeeded, so something might have changed.
                   (redraw-input-buffer stream)))))
            (handle-scan-gesture ()
              (let ((gesture (smooth-forward-item scan-cursor)))
@@ -373,7 +372,8 @@
 ;;; and accept results that may be arbitrary objects with a presentation type.
 
 (defun input-editor-insert (stream object)
-  (smooth-insert-item (find-cursor stream :scan) object))
+  (smooth-insert-item (find-cursor stream :scan) object)
+  (redraw-input-buffer stream))
 
 (defclass accept-result ()
   ((object :initarg :object :reader accept-result-object)
