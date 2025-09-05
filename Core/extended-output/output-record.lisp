@@ -2421,4 +2421,22 @@ the associated sheet can be determined."
               (ink1 (compose-in +purple+ (make-opacity .1)))
               (ink2 +black+))
           (draw-design stream rect :filled t :ink ink1)
-          (draw-design stream rect :filled nil :ink ink2 :line-thickness .5))))))
+          (draw-design stream rect :filled nil :ink ink2 :line-thickness .5)))))
+
+  (defmethod replay-output-record :after
+      ((record bordered-output-record) stream
+       &optional region (x-offset 0) (y-offset 0))
+    (declare (ignore region))
+    (with-identity-transformation (stream)
+      (with-translation (stream x-offset y-offset)
+        (with-bounding-rectangle* (x1 y1) record
+          (multiple-value-bind (x0 y0) (output-record-offset record)
+            (let ((x (+ x1 x0))
+                  (y (+ y1 y0)))
+              (draw-circle* stream x y 16 :ink (compose-in +purple+ (make-opacity .4)))
+              (draw-circle* stream x y 4)
+              (multiple-value-bind (px py)
+                  (position-from-line-index stream record 1)
+                (draw-line* stream x y px py :line-thickness 2)))))))))
+
+
