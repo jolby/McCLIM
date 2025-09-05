@@ -1962,7 +1962,8 @@ the associated sheet can be determined."
          (map-over-output-records
           (lambda (r)
             (let ((line-length (output-record-line-length r)))
-              (if (< text-index (+ index line-length))
+              ;; <= to allow positioning cursor at the end of the line.
+              (if (<= text-index (+ index line-length))
                   (let ((i (- text-index index)))
                     (return-from position-from-text-index
                       (position-from-line-index stream r i)))
