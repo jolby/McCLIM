@@ -374,6 +374,9 @@
 (def-stream-method (setf stream-end-of-page-action)
     (action (stream standard-encapsulating-stream)))
 
+(def-stream-method stream-line-direction ((stream standard-encapsulating-stream)))
+(def-stream-method stream-page-direction ((stream standard-encapsulating-stream)))
+
 (def-stream-method medium-buffering-output-p
     ((stream standard-encapsulating-stream)))
 
