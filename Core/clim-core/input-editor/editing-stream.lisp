@@ -106,7 +106,8 @@
                                      :cache-value (cluffer-standard-buffer::current-time
                                                    (input-editor-buffer self)))
               (replay-input-buffer self start-position)))
-      (terpri stream)
+      (fresh-line stream)
+      (increment-cursor-position (stream-text-cursor stream) 0 10)
       (updating-output (stream :unique-id :typeout)
         (replay-typeout self))
       (replay-input-cursor self))))
