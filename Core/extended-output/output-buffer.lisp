@@ -241,8 +241,8 @@
   ;; Here we may decide on padding in the future.
   (with-bounding-rectangle* (:x2 x2 :y2 y2 :width w :height h) record
     (multiple-value-bind (x0 y0) (output-record-offset record)
-      (let ((after (- x2 x0))
-            (below (- y2 y0)))
+      (let ((after (- w x0))
+            (below (- h y0)))
         (if (properties record :move-cursor t)
             (values w h after below after below)
             (values w h after below 0 0))))))
