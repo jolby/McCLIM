@@ -481,13 +481,9 @@
              input)
            (handle-command (command)
              (ensure-complete-command command command-table stream)))
-      (with-input-context (type)
-          (object type event options)
-          (if-let ((command (funcall *command-parser* command-table stream)))
-            (values (maybe-replace-input (handle-command command) '()) type)
-            (simple-parse-error "Empty command"))
-        (command
-         (values (maybe-replace-input (handle-command object) options) type))))))
+      (if-let ((command (funcall *command-parser* command-table stream)))
+        (values (maybe-replace-input (handle-command command) '()) type)
+        (simple-parse-error "Empty command")))))
 
 ;;; A presentation type for empty input at the command line; something for
 ;;; read-command to supply as a default.  The command is defined in
@@ -508,17 +504,16 @@
     (&key (command-table (frame-command-table *application-frame*)))
   :inherit-from t)
 
-;;; What's the deal with this use of with-input-context inside of
-;;; accept? When this accept method is called, we want to accept both
-;;; commands and forms via mouse clicks, both before and after the
-;;; command dispatch character is typed. But command translators to
-;;; command or form won't be applicable... translators from command or
-;;; form to command-or-form won't help either because translators aren't
-;;; applied more than once.
+;;; What's the deal with this use of with-input-context inside of accept? When
+;;; this accept method is called, we want to accept both commands and forms via
+;;; mouse clicks, both before and after the command dispatch character is
+;;; typed. But command translators to command or form won't be applicable...
+;;; translators from command or form to command-or-form won't help either
+;;; because translators aren't applied more than once.
 ;;;
-;;; By calling the input context continuation directly -- which was
-;;; established by the call to (accept 'command-or-form ...) -- we let it do
-;;; all the cleanup like replacing input, etc.
+;;; By calling the input context continuation directly -- which was established
+;;; by the call to (accept 'command-or-form ...) -- we let it do all the cleanup
+;;; like replacing input, etc.
 
 (define-presentation-method accept
     ((type command-or-form) stream (view textual-view) &key default default-type)
