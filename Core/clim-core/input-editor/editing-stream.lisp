@@ -37,6 +37,14 @@
           (gethash :fill (cursors stream)) fill-cursor
           (gethash :replace (slides stream)) replace-slide)))
 
+(defmethod close :after ((stream standard-input-editing-stream) &key abort)
+  (declare (ignore abort))
+  (let ((cursor (stream-text-cursor stream)))
+    (empty-stream-cursor stream cursor)
+    (setf (cursor-position cursor)
+          (output-record-end-cursor-position (%stream-editing-record stream)))
+    (fresh-line stream))  )
+
 
 ;;; 24.1.1 The Input Editing Stream Protocol
 
@@ -203,6 +211,8 @@
       (setf (cursor-offset editing-cursor) (values 0 above))
       (setf (cursor-extent editing-cursor) (values 0 below))
       (draw-design inner-stream editing-cursor)
+      ;; Update the stream cursor to avoid scrolling to the end.
+      (update-cursor (stream-text-cursor stream) editing-cursor)
       ;; This shows the current index below the cursor.
       #+ (or)
       (progn
