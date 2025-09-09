@@ -37,6 +37,11 @@
           (gethash :fill (cursors stream)) fill-cursor
           (gethash :replace (slides stream)) replace-slide)))
 
+(defmethod close :before ((stream standard-input-editing-stream) &key abort)
+  (declare (ignore abort))
+  ;; Don't inhibit redrawing when we close the stream.
+  (setf (%stream-rescanning-p stream) nil))
+
 (defmethod close :after ((stream standard-input-editing-stream) &key abort)
   (declare (ignore abort))
   (let ((cursor (stream-text-cursor stream)))
