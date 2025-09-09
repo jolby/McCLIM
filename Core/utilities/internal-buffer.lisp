@@ -268,7 +268,7 @@
       (cluffer:split-line cursor)
       (cluffer:insert-item cursor item)))
 
-(defun smooth-delete-item (cursor)
+(defun %smooth-delete-item (cursor)
   (cond ((cluffer:end-of-buffer-p cursor)
          (beep)
          nil)
@@ -280,7 +280,7 @@
            (cluffer:delete-item cursor)
            item))))
 
-(defun smooth-erase-item (cursor)
+(defun %smooth-erase-item (cursor)
   (cond ((cluffer:beginning-of-buffer-p cursor)
          (beep)
          nil)
@@ -291,6 +291,14 @@
          (let ((item (cluffer:item-before-cursor cursor)))
            (cluffer:erase-item cursor)
            item))))
+
+(defun smooth-delete-item (cursor)
+  (loop for item = (%smooth-delete-item cursor)
+        while (noise-record-p item)))
+
+(defun smooth-erase-item (cursor)
+  (loop for item = (%smooth-erase-item cursor)
+        while (noise-record-p item)))
 
 (defun smooth-set-position (cursor destination &optional position)
   (etypecase destination
