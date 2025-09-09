@@ -1928,7 +1928,11 @@ the associated sheet can be determined."
     (multiple-value-bind (ws hs after below dx dy)
         (text-metrics stream record :end index)
       (declare (ignore ws hs after below))
-      (values (+ x dx) (+ y dy)))))
+      (ecase (stream-line-direction stream)
+        ((:left-to-right :right-to-left)
+         (values (+ x dx) y))
+        ((:top-to-bottom :bototm-to-top)
+         (values x (+ y dy)))))))
 
 (defgeneric position-from-text-index (stream record text-index)
   (:method (stream (record compound-output-record) text-index)
