@@ -325,6 +325,10 @@
              (let ((gesture (smooth-forward-item scan-cursor)))
                (cond
                  ((noise-record-p gesture))
+                 ;; We don't want to signal accelerator gestures during rescan.
+                 ;; For example a newline may be an activation gesture, but the
+                 ;; user typed it with C-j that should not activate the stream.
+                 #+ (or)
                  ((accelerator-gesture-p gesture)
                   (smooth-backward-item scan-cursor)
                   (signal 'accelerator-gesture :event gesture)
