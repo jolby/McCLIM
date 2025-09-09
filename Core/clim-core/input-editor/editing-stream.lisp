@@ -180,19 +180,21 @@
             for item = (smooth-forward-item scan)
             do (write-item item)))))
 
+;;; FIXME this works only for lines that have the same metrics as the current
+;;; text style. That means - no higher output records nor varying text size.
+;;; Keep in mind that there may be multiple lines after wrapping and each could
+;;; have possibly a different baseline. -- jd 2025-09-09
 (defun replay-input-cursor (stream)
   (multiple-value-bind (x y)
       (position-from-text-index stream
                                 (%stream-editing-record stream)
                                 (stream-insertion-pointer stream))
-    (unless (and x y)
-      (return-from replay-input-cursor))
     (let* ((ts (medium-text-style stream))
            (above (text-style-ascent ts stream))
            (below (text-style-descent ts stream))
            (inner-stream (encapsulating-stream-stream stream))
            (editing-cursor (editing-cursor stream)))
-      (setf (cursor-position editing-cursor)  (values x (+ y above)))
+      (setf (cursor-position editing-cursor) (values x (+ y above)))
       (setf (cursor-offset editing-cursor) (values 0 above))
       (setf (cursor-extent editing-cursor) (values 0 below))
       (draw-design inner-stream editing-cursor)
