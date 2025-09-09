@@ -52,8 +52,7 @@
                 (case (decf nmatches)
                   (0 (princ "." stream))
                   (1 (princ " and " stream))
-                  (otherwise (princ ", " stream)))))))))
-  (redraw-input-buffer stream))
+                  (otherwise (princ ", " stream))))))))))
 
 ;; (define-presentation-type possibility ()
 ;;   :inherit-from t)
@@ -158,7 +157,6 @@
                                                     *delimiter-gestures*
                                                     *standard-activation-gestures*)
                                             :override t)
-                  (redraw-input-buffer stream)
                   (let ((gesture (read-gesture :stream stream)))
                     (if activated
                         (progn
@@ -166,9 +164,7 @@
                           (return-from complete-input
                             (apply #'values activated)))
                         (when (characterp gesture)
-                          (vector-push-extend gesture so-far))))
-
-                  (redraw-input-buffer stream))))))))))
+                          (vector-push-extend gesture so-far)))))))))))))
 
 ;;; Here we can decide whether we the character case matters.
 (defparameter *match-test* #'char-equal)

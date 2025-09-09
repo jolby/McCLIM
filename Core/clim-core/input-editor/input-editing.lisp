@@ -74,7 +74,8 @@
               (lambda (stream)
                 (funcall old stream)
                 (funcall continuation stream))
-              continuation))))
+              continuation)))
+  (redraw-input-buffer self))
 
 (defmacro with-input-editing ((&optional (stream t)
                                &rest args
