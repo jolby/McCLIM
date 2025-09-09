@@ -18,6 +18,7 @@
   ((display-timestamp :accessor input-editor-display-timestamp :initform -1)
    (rescanning-p :accessor %stream-rescanning-p :initform nil)
    (rescan-queued-p :accessor %stream-rescan-queued-p :initform nil)
+   (redraw-queued-p :accessor %stream-redraw-queued-p :initform nil)
    (editing-record :accessor %stream-editing-record :initform nil)))
 
 (defmethod initialize-instance :after ((stream standard-input-editing-stream) &key)
@@ -85,6 +86,10 @@
 
 (defmethod redraw-input-buffer
     ((stream standard-input-editing-stream) &optional (start-position 0))
+  (if (stream-rescanning-p stream)
+      (return-from redraw-input-buffer
+        (setf (%stream-redraw-queued-p stream) t))
+      (setf (%stream-redraw-queued-p stream) nil))
   (let ((self stream))
     (updating-output (stream :unique-id self :fixed-position t)
       (setf (%stream-editing-record self)
@@ -301,6 +306,8 @@
                  (if (%stream-rescanning-p stream)
                      (progn
                        (setf (%stream-rescanning-p stream) nil)
+                       (when (%stream-redraw-queued-p stream)
+                         (redraw-input-buffer stream))
                        (or (stream-activator stream)
                            (apply #'call-next-method stream :peek-p nil args)))
                      (apply #'call-next-method stream :peek-p nil args))
