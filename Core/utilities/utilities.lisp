@@ -827,19 +827,17 @@ be forms containing FORM."
 (defclass properties-mixin ()
   ((properties :initarg :properties :initform nil)))
 
-(defgeneric properties (self indicator &optional default)
-  (:method (self indicator &optional default)
-    default)
+(defgeneric get-property (self indicator &optional default)
   (:method ((self properties-mixin) indicator &optional default)
     (with-slots (properties) self
       (getf properties indicator default))))
 
-(defgeneric (setf properties) (value self indicator)
-  (:method (value (self properties-mixin) indicator)
+(defgeneric set-property (self indicator value)
+  (:method ((self properties-mixin) indicator value)
     (with-slots (properties) self
       (setf (getf properties indicator) value))))
 
-(defgeneric remove-properties (self indicato)
+(defgeneric rem-property (self indicator)
   (:method ((self properties-mixin) indicator)
     (with-slots (properties) self
       (remf properties indicator))))

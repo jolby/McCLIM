@@ -114,7 +114,7 @@
                       (with-local-coordinates (stream width height)
                         (funcall cont stream))))))
     (stream-write-object stream record)
-    (setf (properties record :move-cursor) move-cursor)
+    (set-property record :move-cursor move-cursor)
     (stream-cursor-position stream)))
 
 ;;; This macro is badly specified in CLIM II. McCLIM implements it for extended

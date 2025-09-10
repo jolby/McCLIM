@@ -243,7 +243,7 @@
     (multiple-value-bind (x0 y0) (output-record-offset record)
       (let ((after (- w x0))
             (below (- h y0)))
-        (if (properties record :move-cursor t)
+        (if (get-property record :move-cursor t)
             (values w h after below after below)
             (values w h after below 0 0))))))
 

@@ -53,7 +53,7 @@
 ;;;;
 ;;;; sheet protocol class
 
-(defclass basic-sheet (sheet)
+(defclass basic-sheet (properties-mixin sheet)
   ((region :type region
            :initarg :region
            :initform (make-bounding-rectangle 0 0 100 100)

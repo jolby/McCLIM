@@ -12,7 +12,8 @@
 
 (defvar *original-stream* nil)
 
-(defclass standard-encapsulating-stream (encapsulating-stream
+(defclass standard-encapsulating-stream (properties-mixin
+                                         encapsulating-stream
                                          fundamental-character-input-stream
                                          fundamental-character-output-stream)
   ((stream :reader encapsulating-stream-stream :initarg :stream)))

@@ -522,7 +522,7 @@
 (defmethod replay-output-record :after ((record basic-output-record) stream
                                          &optional region x-offset y-offset)
   (declare (ignore region x-offset y-offset))
-  (when (properties record :highlight)
+  (when (get-property record :highlight)
     (highlight-output-record record stream :highlight)))
 
 ;;; Default OUTPUT-RECORD
@@ -547,18 +547,18 @@
     ((stream-recording-p stream)
      (ecase state
        (:highlight
-        (unless (properties record :highlight)
+        (unless (get-property record :highlight)
           (let ((design (highlight-repaint-region record)))
-            (setf (properties record :highlight) design)
+            (set-property record :highlight design)
             (dispatch-repaint stream design))))
        (:unhighlight
-        (when-let ((design (properties record :highlight)))
-          (remove-properties record :highlight)
+        (when-let ((design (get-property record :highlight)))
+          (rem-property record :highlight)
           (dispatch-repaint stream design)))))
     ((stream-drawing-p stream)
      (ecase state
        (:highlight
-        (let ((design (or (properties record :highlight)
+        (let ((design (or (get-property record :highlight)
                           (highlight-repaint-region record))))
           (with-identity-transformation (stream)
             (draw-design stream design :ink +foreground-ink+))))
