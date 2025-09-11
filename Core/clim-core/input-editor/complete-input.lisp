@@ -68,14 +68,13 @@
   (check-type stream input-editing-stream)
   (with-partial-completion-gestures (partial-completers :override t)
     (symbol-macrolet ((possibilities-displayed-p
-                        (get-property stream :show-possibilities)))
+                        (ref-property stream :show-possibilities)))
       (let ((activated nil)
             (so-far (create-string "" 0 0)))
        (loop
          (block process-gesture
-           (labels ((toggle-possibilities (&optional
-                                             (val (not possibilities-displayed-p)))
-                      (unless (set-property stream :show-possibilities val)
+           (labels ((toggle-possibilities ()
+                      (unless (notf (ref-property stream :show-possibilities))
                         (erase-typeout stream)))
                     (update-possibilities ()
                       (if possibilities-displayed-p
@@ -90,7 +89,8 @@
                           (funcall function so-far action)
                         (if (string= string so-far)
                             (when (> nmatches 1)
-                              (toggle-possibilities t))
+                              (unless possibilities-displayed-p
+                                (toggle-possibilities)))
                             (progn
                               (replace-input stream string)
                               (replace-string so-far string)))
@@ -144,9 +144,17 @@
                              (accept-input-string :complete))))))
                     (handle-abort (c)
                       (signal c)
-                      (return-from complete-input (values nil nil nil))))
-             (handler-bind ((accelerator-gesture #'handle-accelerator)
-                            (abort-gesture #'handle-abort))
+                      (return-from complete-input (values nil nil nil)))
+                    ;; We conditionally interrupt a rescan if the accelerator
+                    ;; yielded successful completion.
+                    (handle-rescan (c)
+                      (when activated
+                        (return-from complete-input
+                          (apply #'values activated)))
+                      (signal c)))
+             (handler-bind* ((rescan-condition #'handle-rescan)
+                             (accelerator-gesture #'handle-accelerator)
+                             (abort-gesture #'handle-abort))
                (with-accelerator-gestures ((append *help-gestures*
                                                    *possibilities-gestures*
                                                    *completion-gestures*
@@ -156,13 +164,12 @@
                                            :override t)
                  (update-possibilities)
                  (let ((gesture (read-gesture :stream stream)))
-                   (if activated
-                       (progn
-                         (stream-unread-gesture stream gesture)
-                         (return-from complete-input
-                           (apply #'values activated)))
-                       (when (characterp gesture)
-                         (vector-push-extend gesture so-far)))))))))))))
+                   (when activated
+                     (stream-unread-gesture stream gesture)
+                     (return-from complete-input
+                       (apply #'values activated)))
+                   (when (characterp gesture)
+                     (vector-push-extend gesture so-far))))))))))))
 
 ;;; Here we can decide whether we the character case matters.
 (defparameter *match-test* #'char-equal)
