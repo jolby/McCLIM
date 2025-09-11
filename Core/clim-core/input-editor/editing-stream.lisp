@@ -401,7 +401,9 @@
 ;;; and accept results that may be arbitrary objects with a presentation type.
 
 (defun input-editor-insert (stream object)
-  (smooth-insert-item (find-cursor stream :scan) object)
+  (let ((cursor (find-cursor stream :scan)))
+    (smooth-insert-item cursor object)
+    (smooth-forward-item cursor))
   (redraw-input-buffer stream))
 
 (defclass accept-result ()
