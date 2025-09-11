@@ -104,6 +104,12 @@
                                       (function ,case-cont)
                                       ,type ,@args))))))
 
+(defmacro with-null-input-context (() &body body)
+  `(with-input-context ('null :override t)
+       ()
+       (progn ,@body)
+     (t (error "Impossible clause."))))
+
 (define-presentation-generic-function %presentation-default-processor
     presentation-default-processor
     (type-key parameters default type &key default-type))

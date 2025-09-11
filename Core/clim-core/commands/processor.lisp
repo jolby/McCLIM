@@ -76,8 +76,8 @@
           ;; command composition. When the argument's type is COMMAND, then a new
           ;; context will be estabilished by the parser and it will be possible to
           ;; select commands. -- jd 2020-09-03
-          (with-input-context ('null :override t) ()
-              (parse-command command-name #'arg-parser #'del-parser stream))))
+          (with-null-input-context ()
+            (parse-command command-name #'arg-parser #'del-parser stream))))
       (cons command-name (command-args)))))
 
 (defun command-line-command-unparser (command-table stream command &rest args)
