@@ -159,11 +159,12 @@
                         (setf (stream-delimiter editing-stream) gesture))
                        ((activation-gesture-p gesture)
                         (setf (stream-activator editing-stream) gesture))))))
-          (handler-bind
-              ((rescan-condition #'handle-rescan-condition)
-               (abort-gesture #'handle-abort-gesture)
-               (parse-error #'handle-parse-error)
-               (accelerator-gesture #'handle-accelerator-gesture))
+          ;; We nest PARSE-ERROR below RESCAN-CONDITION to ensure that
+          ;; rescanning from inside it will work.
+          (handler-bind* ((rescan-condition #'handle-rescan-condition)
+                          (abort-gesture #'handle-abort-gesture)
+                          (accelerator-gesture #'handle-accelerator-gesture)
+                          (parse-error #'handle-parse-error))
             ;; Before rescan we deactivate the stream. This is to ensure that
             ;; pressing an activation gesture before the gesture that terminates
             ;; the continuation does not cause the activation -- jd 2025-06-10.

@@ -454,6 +454,13 @@ sequence.  The iteration is then \"stepped\" by the specified number."
                    `(progn ,@body))))
       (bind binding-list body))))
 
+(defmacro handler-bind* (clauses &body body)
+  (if (null clauses)
+      `(progn ,@body)
+      (destructuring-bind (clause-1 . clause-*) clauses
+        `(handler-bind (,clause-1)
+           (handler-bind* ,clause-* ,@body)))))
+
 (defun evaluate-constant (name new test)
   (if (boundp name)
       (let ((old (symbol-value name)))
@@ -826,6 +833,9 @@ be forms containing FORM."
 
 (defclass properties-mixin ()
   ((properties :initarg :properties :initform nil)))
+
+(defmacro ref-property (self indicator)
+  `(getf (slot-value ,self 'properties) ,indicator))
 
 (defgeneric get-property (self indicator &optional default)
   (:method ((self properties-mixin) indicator &optional default)
