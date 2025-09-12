@@ -122,7 +122,8 @@
        ;; A presentation was clicked on, or something.
        (t
         (setf accepted-object object
-              accepted-type (or object-type type))
+              accepted-type (or object-type type)
+              (stream-activator stream) event)
         (when (and replace-input
                    (getf options :echo t)
                    (not (stream-rescanning-p stream)))
