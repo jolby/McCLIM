@@ -44,16 +44,14 @@
     (collect (command-args)
       (with-delimiter-gestures (*command-argument-delimiters* :override t)
         (flet ((arg-parser (stream ptype &rest args
-                            &key (mentioned-default nil md-p)
+                            &key (mentioned-default nil mentioned-default-p)
                             &allow-other-keys)
-                 ;; :DOCUMENTATION is supposed to be used only in parsers
-                 ;; for the sake of providing hints for the operator.
+                 ;; :DOCUMENTATION is supposed to be used only in parsers for
+                 ;; the sake of providing hints for the operator.
                  (with-keywords-removed (args (:documentation :mentioned-default))
-                   (let ((result
-                           (apply #'accept ptype :stream stream
-                                  (if (null md-p)
-                                      args
-                                      (list* :default mentioned-default args)))))
+                   (when mentioned-default-p
+                     (setf args (list* :default mentioned-default args)))
+                   (let ((result (apply #'accept ptype :stream stream args)))
                      (command-args result)
                      result)))
                (del-parser (stream type)
@@ -222,7 +220,7 @@
                  (position *unsupplied-argument-marker* command))
         command)))
 
-(defun read-command (command-table
+(defun read-command (command-table &rest args
                      &key (stream *standard-input*)
                           (command-parser *command-parser*)
                           (command-unparser *command-unparser*)
@@ -235,8 +233,10 @@
            (with-command-table-keystrokes (keystrokes command-table)
              (read-command-using-keystrokes command-table keystrokes
                                             :stream stream)))
-          ((or (typep stream 'interactor-pane)
-               (typep stream 'input-editing-stream))
+          ((typep stream 'interactor-pane)
+           (with-input-editing (stream)
+             (apply #'read-command command-table :stream stream args)))
+          ((typep stream 'input-editing-stream)
            (handler-case
                (multiple-value-bind (command ptype)
                    (accept `(command :command-table ,command-table)
@@ -247,7 +247,7 @@
                  (if (eq ptype 'null-command)
                      nil
                      (ensure-complete-command command command-table stream)))
-             ((or simple-parse-error input-not-of-required-type)  (c)
+             ((or simple-parse-error input-not-of-required-type) (c)
                (beep)
                (fresh-line *query-io*)
                (princ c *query-io*)

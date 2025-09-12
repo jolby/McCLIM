@@ -24,8 +24,8 @@
         (make-instance 'standard-text-cursor
                        :sheet (encapsulating-stream-stream self))))
 
-(defun stream-activated-p (editing-stream)
-  (or (stream-delimiter editing-stream)
+(defun stream-activated-p (editing-stream &optional (delimited-too t))
+  (or (and delimited-too (stream-delimiter editing-stream))
       (stream-activator editing-stream)))
 
 (defmethod interactive-stream-p ((stream standard-input-editing-mixin))
@@ -108,10 +108,10 @@
 ;;; the rescan will be signaled. Otherwise we wait until the stream is activated
 ;;; and fix the scan pointer to the position immedietely after the continuation
 ;;; returned. It is necessary to not confused the caller in recursive edit.
-(defun stream-read-until-activated-p (editing-stream)
+(defun stream-read-until-activated-p (editing-stream &optional (delimited-too t))
   (letf (((stream-scan-pointer editing-stream)
           (stream-fill-pointer editing-stream)))
-    (loop until (stream-activated-p editing-stream)
+    (loop until (stream-activated-p editing-stream delimited-too)
           do (stream-read-gesture editing-stream))))
 
 (defun input-editing-rescan-loop (editing-stream continuation initial-contents)
@@ -191,7 +191,8 @@
                                   :input-sensitizer input-sensitizer
                                   :initial-contents initial-contents
                                   :class class)
-               (funcall continuation editing-stream))
+               (multiple-value-prog1 (funcall continuation editing-stream)
+                 (stream-read-until-activated-p editing-stream nil)))
           (close editing-stream)))
       (funcall continuation stream)))
 
