@@ -131,7 +131,8 @@
       (block rescan
         (labels
             ((handle-rescan-condition (c)
-               (signal c)
+               (when (<= (stream-insertion-pointer editing-stream) sp)
+                 (signal c))
                (reset-scan-pointer editing-stream sp)
                (return-from rescan nil))
              (handle-abort-gesture (c)
