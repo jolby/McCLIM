@@ -157,7 +157,8 @@
                (let ((gesture (accelerator-gesture-event c)))
                  (cond ((delimiter-gesture-p gesture)
                         (setf (stream-delimiter editing-stream) gesture))
-                       ((activation-gesture-p gesture)
+                       ((and (activation-gesture-p gesture)
+                             (not (stream-rescanning-p editing-stream)))
                         (setf (stream-activator editing-stream) gesture))))))
           ;; We nest PARSE-ERROR below RESCAN-CONDITION to ensure that
           ;; rescanning from inside it will work.
