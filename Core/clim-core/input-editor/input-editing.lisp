@@ -382,10 +382,13 @@ STREAM-READ-GESTURE."
                    ((and (not click-only) (characterp gesture))
                     (if (eql gesture #\")
                         (cond (first-char
+                               (setf gesture nil)
                                (setq in-quotes t))
                               (in-quotes
+                               (setf gesture nil)
                                (setq in-quotes nil))
-                              (t (vector-push-extend gesture result)))
+                              (t
+                               (vector-push-extend gesture result)))
                         (vector-push-extend gesture result)))
                    (t nil))
           finally (progn
