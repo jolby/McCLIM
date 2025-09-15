@@ -196,7 +196,7 @@
                  (otherwise (stream-write-string inner-stream
                                                  (present-to-string item))))))
       (loop until (cluffer:end-of-line-p scan)
-            for item = (smooth-forward-item scan)
+            for item = (%smooth-forward-item scan)
             do (write-item item)))))
 
 ;;; FIXME this works only for lines that have the same metrics as the current
@@ -305,13 +305,11 @@
 
 (defmethod stream-read-gesture :around
     ((stream standard-input-editing-stream) &rest args &key peek-p &allow-other-keys)
-  (if (and peek-p (stream-rescanning-p stream))
-      (smooth-next-item (find-cursor stream :scan))
-      (when-let ((gesture (with-accelerator-gestures (nil :override peek-p)
-                            (apply #'call-next-method stream :peek-p nil args))))
-        (when peek-p
-          (stream-unread-gesture stream gesture))
-        gesture)))
+  (when-let ((gesture (with-accelerator-gestures (nil :override peek-p)
+                        (apply #'call-next-method stream :peek-p nil args))))
+    (when peek-p
+      (stream-unread-gesture stream gesture))
+    gesture))
 
 (defmethod stream-read-gesture
     ((stream standard-input-editing-stream) &rest args &key peek-p &allow-other-keys)
@@ -347,7 +345,6 @@
            (handle-scan-gesture ()
              (let ((gesture (smooth-forward-item scan-cursor)))
                (cond
-                 ((noise-record-p gesture))
                  ((accelerator-gesture-p gesture)
                   (smooth-backward-item scan-cursor)
                   (signal 'accelerator-gesture :event gesture)
@@ -361,35 +358,13 @@
                 (handle-scan-gesture))))))
 
 (defmethod stream-unread-gesture ((stream standard-input-editing-stream) gesture)
-  ;; INV activation gestures are not processed, but the client may want to
-  ;; unread the activation gesture so that later code sees it. -- jd 2025-04-23
-  (let ((cursor (find-cursor stream :scan)))
-    (cond
-      ((stream-rescanning-p stream)
-       (assert (eql (smooth-prev-item cursor) gesture))
-       (smooth-backward-item cursor))
-      ((eql gesture (stream-activator stream))
-       (setf (%stream-rescanning-p stream) t))
-      ((eql (smooth-prev-item cursor) gesture)
-       (smooth-backward-item cursor)
-       (setf (%stream-rescanning-p stream) t))
-      (t
-       (cerror "Unread into encapsulated stream."
-               "~s is not the last read gesture from ~s."
-               gesture stream)
-       (stream-unread-gesture (encapsulating-stream-stream stream) gesture)))))
+  (if (stream-rescanning-p stream)
+      (smooth-backward-item (find-cursor stream :scan))
+      (call-next-method)))
 
 (defmethod stream-discard-gesture ((stream standard-input-editing-stream) gesture)
-  (if (stream-rescanning-p stream)
-      ;; INV activation gestures are not processed, but the client may want to
-      ;; unread the activation gesture for some other code, that's why we
-      ;; unread the gesture into the encapsulated stream and avoid removal of
-      ;; some unrelated gestures in the input buffer.
-      (when (eql (smooth-next-item (find-cursor stream :scan)) gesture)
-        (smooth-delete-item (find-cursor stream :scan))
-        (redraw-input-buffer stream))
-      (with-accelerator-gestures (nil :override t)
-        (stream-read-gesture (encapsulating-stream-stream stream)))))
+  (with-accelerator-gestures (nil :override t)
+    (stream-read-gesture stream)))
 
 
 ;;; The input editor may hold objects that are not characters. Most notably it
@@ -399,7 +374,7 @@
 (defun input-editor-insert (stream object)
   (let ((cursor (find-cursor stream :scan)))
     (smooth-insert-item cursor object)
-    (smooth-forward-item cursor))
+    (%smooth-forward-item cursor))
   (redraw-input-buffer stream))
 
 (defclass accept-result ()

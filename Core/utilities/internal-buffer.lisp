@@ -222,23 +222,7 @@
 
 ;;; "Smooth" operations glide over line boundaries as if we had a linear buffer.
 
-(defun smooth-prev-item (cursor)
-  (cond ((cluffer:beginning-of-buffer-p cursor)
-         nil)
-        ((cluffer:beginning-of-line-p cursor)
-         #\newline)
-        (t
-         (cluffer:item-before-cursor cursor))))
-
-(defun smooth-next-item (cursor)
-  (cond ((cluffer:end-of-buffer-p cursor)
-         nil)
-        ((cluffer:end-of-line-p cursor)
-         #\newline)
-        (t
-         (cluffer:item-after-cursor cursor))))
-
-(defun smooth-forward-item (cursor)
+(defun %smooth-forward-item (cursor)
   (cond ((cluffer:end-of-buffer-p cursor)
          (beep))
         ((cluffer:end-of-line-p cursor)
@@ -250,7 +234,7 @@
          (cluffer:forward-item cursor)
          (cluffer:item-before-cursor cursor))))
 
-(defun smooth-backward-item (cursor)
+(defun %smooth-backward-item (cursor)
   (cond ((cluffer:beginning-of-buffer-p cursor)
          (beep))
         ((cluffer:beginning-of-line-p cursor)
@@ -262,11 +246,6 @@
         (t
          (cluffer:backward-item cursor)
          (cluffer:item-after-cursor cursor))))
-
-(defun smooth-insert-item (cursor item)
-  (if (eql item #\newline)
-      (cluffer:split-line cursor)
-      (cluffer:insert-item cursor item)))
 
 (defun %smooth-delete-item (cursor)
   (cond ((cluffer:end-of-buffer-p cursor)
@@ -292,13 +271,30 @@
            (cluffer:erase-item cursor)
            item))))
 
+(defun smooth-forward-item (cursor)
+  (loop for item = (%smooth-forward-item cursor)
+        while (noise-record-p item)
+        finally (return item)))
+
+(defun smooth-backward-item (cursor)
+  (loop for item = (%smooth-backward-item cursor)
+        while (noise-record-p item)
+        finally (return item)))
+
 (defun smooth-delete-item (cursor)
   (loop for item = (%smooth-delete-item cursor)
-        while (noise-record-p item)))
+        while (noise-record-p item)
+        finally (return item)))
 
 (defun smooth-erase-item (cursor)
   (loop for item = (%smooth-erase-item cursor)
-        while (noise-record-p item)))
+        while (noise-record-p item)
+        finally (return item)))
+
+(defun smooth-insert-item (cursor item)
+  (if (eql item #\newline)
+      (cluffer:split-line cursor)
+      (cluffer:insert-item cursor item)))
 
 (defun smooth-set-position (cursor destination &optional position)
   (etypecase destination
