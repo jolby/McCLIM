@@ -314,7 +314,8 @@
 (defmethod stream-read-gesture
     ((stream standard-input-editing-stream) &rest args &key peek-p &allow-other-keys)
   (assert (not peek-p))
-  (let ((scan-cursor (find-cursor stream :scan)))
+  (let ((scan-cursor (find-cursor stream :scan))
+        (edit-cursor (find-cursor stream :edit)))
     (flet ((handle-real-gesture ()
              (multiple-value-bind (gesture unavailable-reason)
                  (if (%stream-rescanning-p stream)
@@ -341,7 +342,8 @@
                     (return-from stream-read-gesture (values nil unavailable-reason))))
                  (t
                   ;; Processing succeeded, so something might have changed.
-                  (redraw-input-buffer stream)))))
+                  (redraw-input-buffer stream)
+                  (immediate-rescan stream)))))
            (handle-scan-gesture ()
              (let ((gesture (smooth-forward-item scan-cursor)))
                (cond
@@ -353,7 +355,7 @@
                  (t
                   (return-from stream-read-gesture gesture))))))
       (loop (rescan-if-necessary stream) ;escapes
-            (if (cluffer:end-of-buffer-p scan-cursor)
+            (if (cursor<= edit-cursor scan-cursor)
                 (handle-real-gesture)
                 (handle-scan-gesture))))))
 
