@@ -112,7 +112,7 @@
                            (declare (ignore presentation context))
                            (when (typep trans 'drag-n-drop-translator)
                              (collect-translator trans)))
-                         from-presentation (list context-type) frame
+                         from-presentation (list (list context-type)) frame
                          window x y
                          :modifier-state (and (null event) 0)
                          :event event)
