@@ -75,6 +75,11 @@
 
 (defmethod reset-scan-pointer
     ((stream standard-input-editing-stream) &optional (scan-pointer 0))
+  (let ((scan (find-cursor stream :scan scan-pointer)))
+    (loop until (cluffer:end-of-buffer-p scan)
+          for item = (%smooth-forward-item scan)
+          when (noise-record-p item)
+            do (cluffer:erase-item scan)))
   (setf (stream-scan-pointer stream) scan-pointer)
   (setf (%stream-rescanning-p stream) t))
 
