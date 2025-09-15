@@ -79,11 +79,6 @@
   (setf (%stream-rescanning-p stream) t))
 
 (defmethod immediate-rescan ((stream standard-input-editing-stream))
-  (let ((scan (find-cursor stream :scan (stream-zero-pointer stream))))
-    (loop until (cluffer:end-of-buffer-p scan)
-          for item = (smooth-forward-item scan)
-          when (noise-record-p item)
-            do (cluffer:erase-item scan)))
   (signal 'rescan-condition))
 
 (defmethod queue-rescan ((stream standard-input-editing-stream))
