@@ -92,8 +92,7 @@
                  `(funcall ,delimiter-parser ,stream ,what)))
         ;; collect information for required arguments
         (when req-arg-desc
-          (pos-process (make-del :pos)
-                       (make-del :arg)))
+          (pos-process (make-del :pos)))
         (loop for rem-args on req-arg-desc
               for (arg ptype . args) in req-arg-desc
               do (pos-bindings

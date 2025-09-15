@@ -37,10 +37,13 @@
       ;; While reading the command name we want use the history of the
       ;; (accept 'command ...) that's calling this function.
       (setq command-name (accept `(command-name :command-table ,command-table)
-                                 :stream stream :prompt nil :history nil)))
-    (let ((gesture (read-gesture :stream stream :timeout 0 :peek-p t)))
-      (when (and gesture (activation-gesture-p gesture))
-        (return-from command-line-command-parser `(,command-name))))
+                                 :stream stream :prompt nil :history nil))
+      (let ((gesture (read-gesture :stream stream :timeout 0 :peek-p t)))
+        (cond ((or (null gesture)
+                   (activation-gesture-p gesture))
+               (return-from command-line-command-parser `(,command-name)))
+              ((delimiter-gesture-p gesture)
+               (read-gesture :stream stream)))))
     (collect (command-args)
       (with-delimiter-gestures (*command-argument-delimiters* :override t)
         (flet ((arg-parser (stream ptype &rest args
@@ -82,6 +85,7 @@
   (let* ((command-name (command-name command))
          (command-name-ptype `(command-name :command-table ,command-table)))
     (apply #'present command-name command-name-ptype :stream stream args)
+    (write-char #\space stream)
     (when-let ((command-args (command-arguments command)))
       (flet ((arg-parser (stream ptype &rest parser-args)
                (declare (ignore parser-args))
