@@ -524,6 +524,9 @@
          record-type
          initargs))
 
+(def-stream-method invoke-with-output-as-presentation
+    (continuation (stream standard-encapsulating-stream) object type &rest args))
+
 ;;; Presentation type generics
 
 (def-stream-method stream-default-view
