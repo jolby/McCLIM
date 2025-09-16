@@ -268,9 +268,7 @@
                               (event pointer-event)
                               numeric-argument)
   (declare (ignore numeric-argument))
-  (let ((edit-cursor (edit-cursor self))
-        (slide (find-slide self :select)))
-    (update-cursor-position edit-cursor self event)
+  (let ((slide (find-slide self :select)))
     (setf (getf (mark-properties slide) :active) nil)))
 
 (defmethod ie-select-region ((self standard-input-editing-stream)
