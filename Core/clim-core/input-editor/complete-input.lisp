@@ -81,9 +81,10 @@
                           (print-possibilities function so-far :possibilities
                                                stream possibility-printer)
                           (redraw-input-buffer stream)))
-                    (replace-string (target source)
-                      (adjust-array target (length source) :fill-pointer t)
-                      (replace target source))
+                    (replace-input-string (string)
+                      (adjust-array so-far (length string) :fill-pointer t)
+                      (replace so-far string)
+                      (replace-input stream string))
                     (update-input-string (action)
                       (multiple-value-bind (string successp object nmatches)
                           (funcall function so-far action)
@@ -91,9 +92,7 @@
                             (when (> nmatches 1)
                               (unless possibilities-displayed-p
                                 (toggle-possibilities)))
-                            (progn
-                              (replace-input stream string)
-                              (replace-string so-far string)))
+                            (replace-input-string string))
                         (values string successp object)))
                     (finish-input-string (object success string)
                       (setf activated (list object success string)))
