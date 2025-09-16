@@ -440,6 +440,7 @@
     (if rescan
         (queue-rescan stream)
         (smooth-set-position scan-cursor (rcursor replace-slide)))
+    (redraw-input-buffer stream)
     (stream-scan-pointer stream)))
 
 (defun %present-for-replace-input (object type view query-identifier for-context-type)
@@ -465,4 +466,5 @@
     (if rescan
         (queue-rescan stream)
         (smooth-set-position scan-cursor (rcursor replace-slide)))
+    (redraw-input-buffer stream)
     (stream-scan-pointer stream)))
