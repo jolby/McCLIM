@@ -31,6 +31,13 @@
 ;;; For now we just supplement NIL so that there are no runtime errors.
 (defvar *completion-possibilities-continuation* nil)
 
+(define-presentation-type possibility ()
+  :inherit-from t)
+
+(define-presentation-method presentation-typep (object (type possibility))
+  (declare (ignore object))
+  t)
+
 (defun possibility-printer (possibility ptype stream)
   (with-output-as-presentation (stream possibility ptype)
     (format stream "~a" (first possibility))))
@@ -45,21 +52,15 @@
             (format stream "No matching possibilities..."))
           ;; Similar to format-textual-list, but this one wraps text.
           (formatting-item-list (stream :row-wise t :x-spacing 0)
-            (loop for possibility in possibilities do
-              (formatting-cell (stream)
-                (with-text-face (stream :bold)
-                  (funcall possibility-printer possibility t stream))
-                (case (decf nmatches)
-                  (0 (princ "." stream))
-                  (1 (princ " and " stream))
-                  (otherwise (princ ", " stream))))))))))
-
-;; (define-presentation-type possibility ()
-;;   :inherit-from t)
-
-;; (define-presentation-method presentation-typep (object (type possibility))
-;;   (declare (ignore object))
-;;   t)
+            (loop for possibility in possibilities
+                  for ptype = `((possibility) :description ,(first possibility))
+                  do (formatting-cell (stream)
+                       (with-text-face (stream :bold)
+                         (funcall possibility-printer possibility ptype stream))
+                       (case (decf nmatches)
+                         (0 (princ "." stream))
+                         (1 (princ " and " stream))
+                         (otherwise (princ ", " stream))))))))))
 
 (defun complete-input (stream function &key partial-completers
                                             allow-any-input
@@ -162,13 +163,19 @@
                                                    *standard-activation-gestures*)
                                            :override t)
                  (update-possibilities)
-                 (let ((gesture (read-gesture :stream stream)))
-                   (when activated
-                     (stream-unread-gesture stream gesture)
-                     (return-from complete-input
-                       (apply #'values activated)))
-                   (when (characterp gesture)
-                     (vector-push-extend gesture so-far))))))))))))
+                 (with-input-context ('possibility)
+                     (possibility)
+                     (let ((gesture (read-gesture :stream stream)))
+                       (when activated
+                         (stream-unread-gesture stream gesture)
+                         (return-from complete-input
+                           (apply #'values activated)))
+                       (when (characterp gesture)
+                         (vector-push-extend gesture so-far)))
+                   (t
+                    (destructuring-bind (string . object) possibility
+                      (replace-input-string string)
+                      (return-from complete-input (values object t string))))))))))))))
 
 ;;; Here we can decide whether we the character case matters.
 (defparameter *match-test* #'char-equal)
