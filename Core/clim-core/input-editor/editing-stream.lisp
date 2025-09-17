@@ -302,6 +302,15 @@
       (stream-unread-gesture stream gesture))
     gesture))
 
+(defmethod stream-unread-gesture ((stream standard-input-editing-stream) gesture)
+  (if (stream-rescanning-p stream)
+      (smooth-backward-item (find-cursor stream :scan))
+      (call-next-method)))
+
+(defmethod stream-discard-gesture ((stream standard-input-editing-stream) gesture)
+  (with-accelerator-gestures (nil :override t)
+    (stream-read-gesture stream)))
+
 (defmethod stream-read-gesture
     ((stream standard-input-editing-stream) &rest args &key peek-p &allow-other-keys)
   (assert (not peek-p))
@@ -356,15 +365,6 @@
             (if (cursor<= edit-cursor scan-cursor)
                 (handle-real-gesture)
                 (handle-scan-gesture))))))
-
-(defmethod stream-unread-gesture ((stream standard-input-editing-stream) gesture)
-  (if (stream-rescanning-p stream)
-      (smooth-backward-item (find-cursor stream :scan))
-      (call-next-method)))
-
-(defmethod stream-discard-gesture ((stream standard-input-editing-stream) gesture)
-  (with-accelerator-gestures (nil :override t)
-    (stream-read-gesture stream)))
 
 (defun scan-next-item (stream)
   (let ((scan (find-cursor stream :scan))
