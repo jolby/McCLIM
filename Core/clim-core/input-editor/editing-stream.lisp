@@ -345,6 +345,13 @@
            (handle-scan-gesture ()
              (let ((gesture (smooth-forward-item scan-cursor)))
                (cond
+                 ((noise-record-p gesture)
+                  ;; Noise records are skipped by SMOOTH-FORWARD-ITEM.
+                  (warn "INVARIANT VIOLATION: unexpected noise record ~s." gesture))
+                 ((accept-result-p gesture)
+                  (replace-input stream (accept-result-string gesture)
+                                 :rescan t
+                                 :buffer-start (1- (stream-scan-pointer stream))))
                  ((accelerator-gesture-p gesture)
                   (smooth-backward-item scan-cursor)
                   (signal 'accelerator-gesture :event gesture)
