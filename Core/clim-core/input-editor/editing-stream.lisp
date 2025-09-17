@@ -444,13 +444,10 @@
     (stream-scan-pointer stream)))
 
 (defun %present-for-replace-input (object type view query-identifier for-context-type)
-  (handler-case (present-to-string object type :view view :acceptably t)
-    (error ()
-      (vector
-       (make-instance 'accept-result
-                      :object object :type type :view view
-                      :for-context-type for-context-type
-                      :query-identifier query-identifier)))))
+  (vector (make-instance 'accept-result
+                         :object object :type type :view view
+                         :for-context-type for-context-type
+                         :query-identifier query-identifier)))
 
 (defmethod presentation-replace-input
     ((stream standard-input-editing-stream) object type view
