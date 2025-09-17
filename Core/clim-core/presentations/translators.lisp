@@ -716,8 +716,6 @@ and used to ensure that presentation-translators-caches are up to date.")
             (funcall (cdr context) object ptype event options)))))))
 
 (defun throw-object-ptype (object type &key (input-context *input-context*) sheet)
-  "Throw an object and presentation type within input-context without
-a presentation"
   (throw-highlighted-presentation
    (make-instance 'standard-presentation
                   :object object :type type
@@ -728,6 +726,14 @@ a presentation"
                   :x 0 :y 0
                   :modifier-state 0
                   :button +pointer-left-button+)))
+
+(defun throw-object-ptype* (object type)
+  (loop with input-context = *input-context*
+        for (context-type . handler) in input-context
+        when (presentation-subtypep type context-type)
+          do (funcall handler object type
+                      (first *delimiter-gestures*)
+                      nil)))
 
 ;;; This functino should be called at draw-time. For record-time changes see
 ;;; HIGHLIGHT-OUTPUT-RECORD.

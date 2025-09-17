@@ -442,6 +442,7 @@
                                                      '(#\space)
                                                      :action mode))
                         :partial-completers '(#\space))
+      (throw-object-ptype* object type)
       (if success
           (values object type)
           (simple-parse-error "No command named ~S" string)))))
