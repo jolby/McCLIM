@@ -13,26 +13,6 @@
 
 (in-package "CLIM-INTERNALS")
 
-(defun accept-2 (stream type
-                 &key (view (stream-default-view stream))
-                      (default nil defaultp)
-                      (default-type type)
-                 &allow-other-keys)
-  ;; Try the accept result if it is in the buffer.
-  (let ((gesture (stream-read-gesture stream :peek-p t :timeout 0)))
-    (when (and (accept-result-p gesture)
-               (presentation-subtypep (accept-result-type gesture) type))
-      (incf (stream-scan-pointer stream))
-      (return-from accept-2
-        (values (accept-result-object gesture)
-                (accept-result-type gesture)))))
-  ;; Otherwise just call the presentation generic function.
-  (if defaultp
-      (funcall-presentation-generic-function accept type stream view
-                                             :default default
-                                             :default-type default-type)
-      (funcall-presentation-generic-function accept type stream view)))
-
 (defmacro with-accept-activators ((stream
                                    activators activatorsp additional-activators-p
                                    delimiters delimitersp additional-delimiters-p)
@@ -83,7 +63,7 @@
                       (additional-activation-gestures nil additional-activators-p)
                       (delimiter-gestures nil delimitersp)
                       (additional-delimiter-gestures nil additional-delimiters-p))
-  (declare (ignore provide-default history active-p
+  (declare (ignore args provide-default history active-p
                    prompt prompt-mode
                    display-default query-identifier))
   (let ((accepted-object nil)
@@ -99,7 +79,11 @@
      (let ((zp (stream-zero-pointer stream))))
      (flet ((invoke-accept (stream)
               (multiple-value-bind (object object-type)
-                  (apply #'accept-2 stream type args)
+                  (if defaultp
+                      (funcall-presentation-generic-function accept type stream view
+                                                             :default default
+                                                             :default-type default-type)
+                      (funcall-presentation-generic-function accept type stream view))
                 (setf accepted-object object
                       accepted-type (or object-type type))))
             ;; This handler can be invoked only after the activation gesture
