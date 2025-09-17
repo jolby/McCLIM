@@ -166,3 +166,8 @@
         (delimiter-gestures-p
          delimiter-gestures)
         (t existing-delimiter-gestures)))
+
+(defun write-delimiter (stream)
+  (if-let ((ch (character-from-gesture-spec *delimiter-gestures*)))
+    (write-char ch stream)
+    (error "There are no character delimiters in this scope.")))

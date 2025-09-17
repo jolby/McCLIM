@@ -244,15 +244,28 @@
            (make-indirect-gesture designator)
            (make-keyboard-gesture designator))))))
 
-(defgeneric character-gesture-name (name)
+;;; DWIM method that find the first character that could be inserted into the
+;;; input editing buffer.
+(defgeneric character-from-gesture-spec (gesture)
   (:method ((name character))
     name)
   (:method ((name symbol))
-    (when-let ((entry (first (find-gesture name))))
+    (dolist (entry (find-gesture name))
       (destructuring-bind (type device-name modifier-state) entry
         (when (and (typep type 'keyboard-gesture-type)
-                   (eql modifier-state 0))
-          device-name)))))
+                   (eql modifier-state 0)
+                   (characterp device-name))
+          (return-from character-from-gesture-spec device-name)))))
+  (:method ((gestures list))
+    (dolist (entry gestures)
+      (if (typep entry 'physical-gesture)
+          (destructuring-bind (type device-name modifier-state) entry
+            (when (and (typep type 'keyboard-gesture-type)
+                       (eql modifier-state 0)
+                       (characterp device-name))
+              (return-from character-from-gesture-spec device-name))))
+      (when-let ((result (character-from-gesture-spec entry)))
+        (return-from character-from-gesture-spec result)))))
 
 ;;; GESTURE is T or a list of normalized physical gestures.
 (defun event-data-matches-gesture-p

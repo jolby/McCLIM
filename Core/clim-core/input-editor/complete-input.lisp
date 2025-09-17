@@ -177,9 +177,10 @@
                    (t
                     (destructuring-bind (string . object) possibility
                       (replace-input-string string)
-                      (let ((sp (stream-scan-pointer stream)))
-                        (replace-input stream " " :buffer-start sp)
-                        (setf (stream-scan-pointer stream) sp))
+                      (when-let ((ch (character-from-gesture-spec *delimiter-gestures*)))
+                        (let ((sp (stream-scan-pointer stream)))
+                          (replace-input stream (string ch) :buffer-start sp)
+                          (setf (stream-scan-pointer stream) sp)))
                       (return-from complete-input (values object t string))))))))))))))
 
 ;;; Here we can decide whether we the character case matters.
