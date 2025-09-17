@@ -373,6 +373,49 @@
   (with-accelerator-gestures (nil :override t)
     (stream-read-gesture stream)))
 
+(defun scan-next-item (stream)
+  (let ((scan (find-cursor stream :scan))
+        (edit (find-cursor stream :edit)))
+    (if (cursor<= edit scan)
+        nil
+        (smooth-forward-item scan))))
+
+(defun scan-peek-item (stream)
+  (let ((scan (find-cursor stream :scan))
+        (edit (find-cursor stream :edit)))
+    (if (cursor<= edit scan)
+        nil
+        (prog1 (smooth-forward-item scan)
+          (smooth-backward-item scan)))))
+
+(defmethod stream-accept ((stream standard-input-editing-stream) type
+                          &rest args
+                          &key (view (stream-default-view stream))
+                          &allow-other-keys)
+  (apply #'prompt-for-accept stream type view args)
+  (let ((sp (stream-scan-pointer stream))
+        (gesture (scan-next-item stream)))
+    (when (accept-result-p gesture)
+      (when (presentation-subtypep (accept-result-type gesture) type)
+        (let ((next-gesture (scan-peek-item stream)))
+          (when (or (delimiter-gesture-p next-gesture)
+                    (activation-gesture-p next-gesture))
+            (return-from stream-accept
+              (values (accept-result-object gesture)
+                      (accept-result-type gesture))))))
+      ;; The accept method may call recursive accept, so the accept result may
+      ;; be still reused. We unparse in STREAM-READ-GESTURE. -- jd 2025-09-17
+      #+(or)
+      (replace-input stream (accept-result-string gesture)
+                     :rescan nil :buffer-start sp))
+    (when gesture
+      (setf (stream-scan-pointer stream) sp))
+    (multiple-value-bind (object type)
+        (apply #'accept-1 stream type args)
+      (presentation-replace-input stream object type view
+                                  :rescan nil :buffer-start sp)
+      (values object type))))
+
 
 ;;; The input editor may hold objects that are not characters. Most notably it
 ;;; is possible to insert there noise strings (ignored by stream-read-gesture)
