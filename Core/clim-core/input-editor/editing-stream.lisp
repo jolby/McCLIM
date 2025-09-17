@@ -178,16 +178,9 @@
                         (noise-string-format-string item)
                         (noise-string-format-args item))))
              (replay-value-object (item)
-               ;; We can replay the accept result in two ways:
-               ;; - PRESENT the object anew using saved parameters
-               ;; - Use a cached value (vector or string) that may preserve the source string
                (surrounding-output-with-border (inner-stream :ink +light-pink+
                                                              :filled t :padding 0)
-                 (present (accept-result-object item)
-                          (accept-result-type item)
-                          :view (accept-result-view item)
-                          :for-context-type (accept-result-for-context-type item)
-                          :stream inner-stream)))
+                 (try-present-acceptably item inner-stream)))
              (write-item (item)
                (typecase item
                  (character (stream-write-char inner-stream item))
@@ -449,15 +442,29 @@
                                               :query-identifier query-identifier)))
     (input-editor-insert stream object)))
 
-(defun try-present-acceptably (object type view)
-  (handler-case (values (present-to-string object type :view view :acceptably t) t)
-    (error ()
-      (values (present-to-string object type :view view :acceptably nil) nil))))
+(defun try-present-acceptably (item stream)
+  (flet ((try-present (acceptably)
+           (values (present (accept-result-object item)
+                            (accept-result-type item)
+                            :view (accept-result-view item)
+                            :for-context-type (accept-result-for-context-type item)
+                            :stream stream
+                            :acceptably acceptably)
+                   acceptably)))
+    (or (ignore-errors (try-present t))
+        (try-present nil))))
+
+(defun try-present-acceptably-to-string (object type view)
+  (flet ((try-present (acceptably)
+           (values (present-to-string object type :view view :acceptably acceptably)
+                   acceptably)))
+    (or (ignore-errors (try-present t))
+        (try-present nil))))
 
 (defun accept-result-string (accept-result)
-  (try-present-acceptably (accept-result-object accept-result)
-                          (accept-result-type accept-result)
-                          (accept-result-view accept-result)))
+  (try-present-acceptably-to-string (accept-result-object accept-result)
+                                    (accept-result-type accept-result)
+                                    (accept-result-view accept-result)))
 
 ;;; FIXME it would be nice if this could be an arbitrary record.
 #+ (or)
