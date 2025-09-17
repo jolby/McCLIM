@@ -468,6 +468,7 @@
   (declare (ignore acceptably for-context-type))
   (apply *command-unparser* command-table stream object args))
 
+#+ (or)
 (define-presentation-method accept
     ((type command) stream (view textual-view) &key default default-type)
   (declare (ignore default default-type))
@@ -488,6 +489,14 @@
       (if-let ((command (funcall *command-parser* command-table stream)))
         (values (maybe-replace-input (handle-command command) '()) type)
         (simple-parse-error "Empty command")))))
+
+(define-presentation-method accept
+    ((type command) stream (view textual-view) &key default default-type)
+  (declare (ignore default default-type))
+  (let ((command-table (find-command-table command-table)))
+    (if-let ((command (funcall *command-parser* command-table stream)))
+      (values command type)
+      (simple-parse-error "Empty command"))))
 
 ;;; A presentation type for empty input at the command line; something for
 ;;; read-command to supply as a default.  The command is defined in
