@@ -121,7 +121,6 @@
       `(flet ((,gcontinuation (,cont-arg)
                 (declare (ignore ,cont-arg))
                 ,@body))
-         (declare (dynamic-extent (function ,gcontinuation)))
          (invoke-with-drawing-options
           ,medium (function ,gcontinuation) ,@drawing-options)))))
 
@@ -132,7 +131,6 @@
       `(flet ((,gcontinuation (,cont-arg)
                 (declare (ignore ,cont-arg))
                 ,@body))
-         (declare (dynamic-extent #',gcontinuation))
          (apply #'invoke-with-drawing-options
                 ,medium (function ,gcontinuation) ,drawing-options)))))
 
