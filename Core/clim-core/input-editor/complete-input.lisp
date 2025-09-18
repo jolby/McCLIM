@@ -62,126 +62,144 @@
                          (1 (princ " and " stream))
                          (otherwise (princ ", " stream))))))))))
 
-(defun complete-input (stream function &key partial-completers
-                                            allow-any-input
-                                            (possibility-printer #'possibility-printer)
-                                            (help-displays-possibilities t))
-  (check-type stream input-editing-stream)
-  (with-partial-completion-gestures (partial-completers :override t)
-    (symbol-macrolet ((possibilities-displayed-p
-                        (ref-property stream :show-possibilities)))
-      (let ((activated nil)
-            (so-far (create-string "" 0 0)))
-       (loop
-         (block process-gesture
-           (labels ((toggle-possibilities ()
-                      (unless (notf (ref-property stream :show-possibilities))
-                        (erase-typeout stream)))
-                    (update-possibilities ()
-                      (if possibilities-displayed-p
-                          (print-possibilities function so-far :possibilities
-                                               stream possibility-printer)
-                          (redraw-input-buffer stream)))
-                    (replace-input-string (string)
-                      (adjust-array so-far (length string) :fill-pointer t)
-                      (replace so-far string)
-                      (replace-input stream string))
-                    (update-input-string (action)
-                      (multiple-value-bind (string successp object nmatches)
-                          (funcall function so-far action)
-                        (if (string= string so-far)
-                            (when (> nmatches 1)
-                              (unless possibilities-displayed-p
-                                (toggle-possibilities)))
-                            (replace-input-string string))
-                        (values string successp object)))
-                    (finish-input-string (object success string)
-                      (setf activated (list object success string)))
-                    (accept-any-input (action)
-                      (multiple-value-bind (string successp object)
-                          (funcall function so-far action)
-                        (if (string= string so-far)
-                            (finish-input-string object successp so-far)
-                            (finish-input-string nil t so-far))))
-                    (accept-try-input (action)
-                      (multiple-value-bind (string successp object)
-                          (update-input-string action)
-                        (if successp
-                            (finish-input-string object successp string)
-                            (simple-parse-error "Completion for ~s failed." so-far))))
-                    (accept-input-string (action)
-                      (if allow-any-input
-                          (accept-any-input action)
-                          (accept-try-input action)))
-                    (handle-accelerator (c)
-                      ;; When we transfer control, the gesture is not processed
-                      ;; by the editing stream and is not inserted in a buffer.
-                      (let ((gesture (accelerator-gesture-event c)))
-                        (cond
-                          ((possibilities-gesture-p gesture)
-                           (toggle-possibilities)
-                           (return-from process-gesture))
-                          ((help-gesture-p gesture)
-                           (when help-displays-possibilities
-                             (toggle-possibilities))
-                           (return-from process-gesture))
-                          ((completion-gesture-p gesture)
-                           (update-input-string :complete-maximal)
-                           (immediate-rescan stream))
-                          ((partial-completion-gesture-p gesture)
-                           (multiple-value-bind (string successp object)
-                               (update-input-string :complete-limited)
-                             ;; This means in particular that if one command
-                             ;; is a left prefix of another one followed by a
-                             ;; delimiter/partial-completer, then the longer
-                             ;; command can't be typed from keyboard.
-                             (when (and successp (delimiter-gesture-p gesture))
-                               (setf activated (list object successp string)))))
-                          ((activation-gesture-p gesture)
-                           (when (= (stream-scan-pointer stream)
-                                    (stream-fill-pointer stream))
-                             (accept-input-string :complete)))
-                          ((delimiter-gesture-p gesture)
-                           (unless (stream-rescanning-p stream)
-                             (accept-input-string :complete))))))
-                    (handle-abort (c)
-                      (signal c)
-                      (return-from complete-input (values nil nil nil)))
-                    ;; We conditionally interrupt a rescan if the accelerator
-                    ;; yielded successful completion.
-                    (handle-rescan (c)
-                      (when activated
-                        (return-from complete-input
-                          (apply #'values activated)))
-                      (signal c)))
-             (handler-bind* ((rescan-condition #'handle-rescan)
-                             (accelerator-gesture #'handle-accelerator)
-                             (abort-gesture #'handle-abort))
-               (with-accelerator-gestures ((append *help-gestures*
-                                                   *possibilities-gestures*
-                                                   *completion-gestures*
-                                                   *partial-completion-gestures*
-                                                   *delimiter-gestures*
-                                                   *standard-activation-gestures*)
-                                           :override t)
-                 (update-possibilities)
-                 (with-input-context ('possibility)
-                     (possibility)
-                     (let ((gesture (read-gesture :stream stream)))
-                       (when activated
-                         (stream-unread-gesture stream gesture)
-                         (return-from complete-input
-                           (apply #'values activated)))
-                       (when (characterp gesture)
-                         (vector-push-extend gesture so-far)))
-                   (t
-                    (destructuring-bind (string . object) possibility
-                      (replace-input-string string)
-                      (when-let ((ch (character-from-gesture-spec *delimiter-gestures*)))
-                        (let ((sp (stream-scan-pointer stream)))
-                          (replace-input stream (string ch) :buffer-start sp)
-                          (setf (stream-scan-pointer stream) sp)))
-                      (return-from complete-input (values object t string))))))))))))))
+(defgeneric complete-input (stream function &key partial-completers
+                                                 allow-any-input
+                                                 possibility-printer
+                                                 help-displays-possibilities))
+
+(defmethod complete-input (stream function &rest args)
+  (with-input-editing (stream)
+    (apply #'complete-input stream function args)))
+
+(defmethod complete-input :around ((stream input-editing-stream) function
+                                   &key partial-completers
+                                     allow-any-input
+                                     (possibility-printer #'possibility-printer)
+                                     (help-displays-possibilities t))
+  (declare (ignore allow-any-input possibility-printer help-displays-possibilities))
+  (with-input-context ('possibility)
+      (possibility)
+      (with-partial-completion-gestures (partial-completers :override t)
+        (with-accelerator-gestures ((append *help-gestures*
+                                            *possibilities-gestures*
+                                            *completion-gestures*
+                                            *partial-completion-gestures*
+                                            *delimiter-gestures*
+                                            *standard-activation-gestures*)
+                                    :override t)
+          (call-next-method)))
+    (t
+     (destructuring-bind (string . object) possibility
+       (replace-input stream string)
+       (when-let ((ch (character-from-gesture-spec *delimiter-gestures*)))
+         (let ((sp (stream-scan-pointer stream)))
+           (replace-input stream (string ch) :buffer-start sp)
+           (setf (stream-scan-pointer stream) sp)))
+       (return-from complete-input (values object t string))))))
+
+(defmethod complete-input ((stream input-editing-stream) function
+                           &key partial-completers
+                             allow-any-input
+                             (possibility-printer #'possibility-printer)
+                             (help-displays-possibilities t))
+  (declare (ignore partial-completers))
+  (symbol-macrolet ((possibilities-displayed-p
+                      (ref-property stream :show-possibilities)))
+    (let ((activated nil)
+          (so-far (create-string "" 0 0)))
+      (loop
+        (block process-gesture
+          (labels ((toggle-possibilities ()
+                     (unless (notf (ref-property stream :show-possibilities))
+                       (erase-typeout stream)))
+                   (update-possibilities ()
+                     (if possibilities-displayed-p
+                         (print-possibilities function so-far :possibilities
+                                              stream possibility-printer)
+                         (redraw-input-buffer stream)))
+                   (replace-input-string (string)
+                     (adjust-array so-far (length string) :fill-pointer t)
+                     (replace so-far string)
+                     (replace-input stream string))
+                   (update-input-string (action)
+                     (multiple-value-bind (string successp object nmatches)
+                         (funcall function so-far action)
+                       (if (string= string so-far)
+                           (when (> nmatches 1)
+                             (unless possibilities-displayed-p
+                               (toggle-possibilities)))
+                           (replace-input-string string))
+                       (values string successp object)))
+                   (finish-input-string (object success string)
+                     (setf activated (list object success string)))
+                   (accept-any-input (action)
+                     (multiple-value-bind (string successp object)
+                         (funcall function so-far action)
+                       (if (string= string so-far)
+                           (finish-input-string object successp so-far)
+                           (finish-input-string nil t so-far))))
+                   (accept-try-input (action)
+                     (multiple-value-bind (string successp object)
+                         (update-input-string action)
+                       (if successp
+                           (finish-input-string object successp string)
+                           (simple-parse-error "Completion for ~s failed." so-far))))
+                   (accept-input-string (action)
+                     (if allow-any-input
+                         (accept-any-input action)
+                         (accept-try-input action)))
+                   (handle-accelerator (c)
+                     ;; When we transfer control, the gesture is not processed
+                     ;; by the editing stream and is not inserted in a buffer.
+                     (let ((gesture (accelerator-gesture-event c)))
+                       (cond
+                         ((possibilities-gesture-p gesture)
+                          (toggle-possibilities)
+                          (return-from process-gesture))
+                         ((help-gesture-p gesture)
+                          (when help-displays-possibilities
+                            (toggle-possibilities))
+                          (return-from process-gesture))
+                         ((completion-gesture-p gesture)
+                          (update-input-string :complete-maximal)
+                          (immediate-rescan stream))
+                         ((partial-completion-gesture-p gesture)
+                          (multiple-value-bind (string successp object)
+                              (update-input-string :complete-limited)
+                            ;; This means in particular that if one command
+                            ;; is a left prefix of another one followed by a
+                            ;; delimiter/partial-completer, then the longer
+                            ;; command can't be typed from keyboard.
+                            (when (and successp (delimiter-gesture-p gesture))
+                              (setf activated (list object successp string)))))
+                         ((activation-gesture-p gesture)
+                          (when (= (stream-scan-pointer stream)
+                                   (stream-fill-pointer stream))
+                            (accept-input-string :complete)))
+                         ((delimiter-gesture-p gesture)
+                          (unless (stream-rescanning-p stream)
+                            (accept-input-string :complete))))))
+                   (handle-abort (c)
+                     (signal c)
+                     (return-from complete-input (values nil nil nil)))
+                   ;; We conditionally interrupt a rescan if the accelerator
+                   ;; yielded successful completion.
+                   (handle-rescan (c)
+                     (when activated
+                       (return-from complete-input
+                         (apply #'values activated)))
+                     (signal c)))
+            (handler-bind* ((rescan-condition #'handle-rescan)
+                            (accelerator-gesture #'handle-accelerator)
+                            (abort-gesture #'handle-abort))
+              (update-possibilities)
+              (let ((gesture (read-gesture :stream stream)))
+                (when activated
+                  (stream-unread-gesture stream gesture)
+                  (return-from complete-input
+                    (apply #'values activated)))
+                (when (characterp gesture)
+                  (vector-push-extend gesture so-far))))))))))
 
 ;;; Here we can decide whether we the character case matters.
 (defparameter *match-test* #'char-equal)
