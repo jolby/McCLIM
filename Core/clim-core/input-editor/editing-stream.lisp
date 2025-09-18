@@ -241,7 +241,14 @@
          (y (pointer-event-y event))
          (r (%stream-editing-record stream))
          (i (text-index-from-position stream r x y)))
-    (smooth-set-position cursor i)))
+    (smooth-set-position cursor i)
+    (when-let ((item (%smooth-forward-item cursor)))
+      (%smooth-backward-item cursor)
+      (when (accept-result-p item)
+        (smooth-delete-item cursor)
+        (smooth-insert-line cursor (accept-result-string item))
+        (redraw-input-buffer stream)
+        (update-cursor-position cursor stream event)))))
 
 
 ;;; Specialized methods for the input editor.
