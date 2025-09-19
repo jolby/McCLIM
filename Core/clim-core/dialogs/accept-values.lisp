@@ -80,13 +80,14 @@
 
 (defun accept-query (stream query)
   (handler-case
-      (multiple-value-bind (value ptype)
-          (accept (query-ptype query) :stream stream :prompt nil)
-        (erase-input-buffer stream)
-        (erase-output-record (%stream-editing-record stream) stream nil)
-        (setf (query-current-value query) value
-              (query-current-ptype query) ptype
-              (query-invalid-p query) nil))
+      (let ((stream (make-instance 'standard-input-editing-stream :stream stream)))
+        (multiple-value-bind (value ptype)
+            (accept (query-ptype query) :stream stream :prompt nil)
+          (erase-input-buffer stream)
+          (erase-output-record (%stream-editing-record stream) stream nil)
+          (setf (query-current-value query) value
+                (query-current-ptype query) ptype
+                (query-invalid-p query) nil)))
     (error (c)
       (format *debug-io* "error is ~a~%" c)
       (setf (query-invalid-p query) c))))
@@ -97,12 +98,12 @@
     (let ((stream (encapsulating-stream-stream av)))
       (letf (((accepting-query av) query))
         (redisplay-output-record (query-record query) stream)
-        (let ((ie-stream (accepting-query av))
-              (ie-cursor (stream-text-cursor stream)))
-          (with-cursor-off (ie-cursor)
-            (setf (cursor-position ie-cursor)
-                  (cursor-position (record-text-cursor (query-record query))))
-            (accept-query ie-stream query))))
+        (let ((record (accepting-query av))
+              (cursor (stream-text-cursor stream)))
+          (with-cursor-off (cursor)
+            (setf (cursor-position cursor)
+                  (output-record-position record))
+            (accept-query stream query))))
       (redisplay-output-record (query-record query) stream))))
 
 (define-accept-values-command (com-edit-selected-query :keystroke :return)
@@ -216,16 +217,16 @@
             (query-changed-p query))))
 
 (defmethod query-for-accept ((stream accept-values) query view &rest args)
-    (declare (ignore args))
-    (if-let ((accepting (accepting-query stream)))
-      (setf (accepting-query stream)
-            (make-instance 'standard-input-editing-stream
-                           :stream (encapsulating-stream-stream stream)))
-      (accept-present-default (query-ptype query) stream view
-                              (query-current-value query)
-                              (query-current-ptype query)
-                              query
-                              (query-identifier query))))
+  (declare (ignore args))
+  (if-let ((accepting (accepting-query stream)))
+    (setf (accepting-query stream)
+          (with-new-output-record (stream)
+            (format stream " ")))
+    (accept-present-default (query-ptype query) stream view
+                            (query-current-value query)
+                            (query-current-ptype query)
+                            query
+                            (query-identifier query))))
 
 ;;; It is possible that the query properties change and then the object must
 ;;; be updated accordingly.
@@ -401,7 +402,7 @@
 
 (define-test-frame-command (com-ask :menu t :keystroke (#\n :control)) ()
   (let ((stream *standard-output*))
-    (accepting-values (stream)
+    (accepting-values (stream :align-prompts t)
       (accept 'integer :stream stream :query-identifier :a :default 42)
       (terpri stream)
       (accept 'string  :stream stream :query-identifier :b)
