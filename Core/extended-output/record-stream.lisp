@@ -436,6 +436,8 @@ add output recording facilities. It is not instantiable."))
 ;;; record as children. The end cursor position is updated. -- jd 2024-11-15
 (defun rewrap-text-output-record (stream record)
   (let ((cursor (record-text-cursor record)))
+    (setf (cursor-position cursor)
+          (output-record-start-cursor-position record))
     (stream-rewrap-text-record stream cursor record)))
 
 ;;; This function either creates a new one, or reopens the last output record.

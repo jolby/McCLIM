@@ -474,7 +474,8 @@
                         (rec (make-draw-text-output-record stream sub dx dy gts ink)))
                    (add-output-record rec record))
                  (progn
-                   (set-output-record-origin* chunk dx dy)
+                   (set-output-record-offset* chunk dx dy)
+                   (delete-output-record chunk record nil)
                    (add-output-record chunk record)))
              (setf (cursor-position cursor) (values fx fy)
                    (cursor-offset cursor) (values bx by)

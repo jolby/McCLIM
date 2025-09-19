@@ -302,6 +302,13 @@ the associated sheet can be determined."
       (multiple-value-bind (x1 y1) (output-record-position self)
         (setf (output-record-position self) (values (+ x1 dx) (+ y1 dy)))))))
 
+(defun set-output-record-offset* (self nx ny)
+  (multiple-value-bind (ox oy) (output-record-offset self)
+    (let ((dx (- nx ox))
+          (dy (- ny oy)))
+      (multiple-value-bind (x1 y1) (output-record-position self)
+        (setf (output-record-position self) (values (+ x1 dx) (+ y1 dy)))))))
+
 (defmacro with-output-record-offset ((dx dy ox oy nx ny self) &body body)
   `(multiple-value-bind (,ox ,oy) (output-record-position ,self)
      (let ((,dx (- ,nx ,ox))
