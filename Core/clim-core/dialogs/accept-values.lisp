@@ -66,10 +66,9 @@
       (format *debug-io* "error is ~a~%" c)
       (setf (query-invalid-p query) c))))
 
-(define-accept-values-command (com-edit-query :keystroke :return)
-    ()
-  (when-let* ((av *accepting-values-stream*)
-              (query (selected-query av)))
+(define-accept-values-command (com-edit-query)
+    ((query 'accepting-values-query :gesture :edit))
+  (when-let* ((av *accepting-values-stream*))
     (let ((stream (encapsulating-stream-stream av)))
       (letf (((accepting-query av) query))
         (redisplay-output-record (query-record query) stream)
@@ -80,6 +79,12 @@
                   (cursor-position (record-text-cursor (query-record query))))
             (accept-query ie-stream query))))
       (redisplay-output-record (query-record query) stream))))
+
+(define-accept-values-command (com-edit-selected-query :keystroke :return)
+    ()
+  (when-let* ((av *accepting-values-stream*)
+              (query (selected-query av)))
+    (com-edit-query query)))
 
 (define-accept-values-command (com-select-query)
     ((arg 'accepting-values-query :gesture :select))
