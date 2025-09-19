@@ -24,8 +24,10 @@
 (define-gesture-name :select        :pointer-button-press (:left))
 (define-gesture-name :describe      :pointer-button-press (:middle))
 (define-gesture-name :menu          :pointer-button-press (:right))
-(define-gesture-name :edit          :pointer-button-press (:left :meta))
+
+(define-gesture-name :edit          :pointer-button-press (:left :shift))
 (define-gesture-name :delete        :pointer-button-press (:middle :shift))
+(define-gesture-name :create        :pointer-button-press (:right :shift))
 
 (define-gesture-name :scroll-up     :pointer-scroll       (:wheel-up))
 (define-gesture-name :scroll-down   :pointer-scroll       (:wheel-down))
@@ -38,7 +40,9 @@
 (define-gesture-name :newline :keyboard (#\newline))
 (define-gesture-name :newline :keyboard (#\return)  :unique nil)
 
+;;; Other keyboard gestures.
 (define-gesture-name :return  :keyboard (#\return))
+(define-gesture-name :delete  :keyboard (#\delete) :unique nil)
 
 ;;; The standard delimiter
 

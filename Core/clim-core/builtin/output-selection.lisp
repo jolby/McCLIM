@@ -15,8 +15,8 @@
 ;;; can be safely stored in here.
 (defclass text-selection-mixin () ())
 
-(define-gesture-name mark-text :pointer-button-press (:left :shift))
-(define-gesture-name mark-area :pointer-button-press (:right :shift))
+(define-gesture-name mark-text :pointer-button-press (:left :control))
+(define-gesture-name mark-area :pointer-button-press (:right :control))
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (define-presentation-type mark-area-corner (record area corner))
