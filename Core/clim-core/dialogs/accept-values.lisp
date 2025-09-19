@@ -18,7 +18,26 @@
    (accepting-query :accessor accepting-query :initform nil)
    (continuation :reader continuation :initarg :continuation)
    (last-results :accessor last-results :initform nil)
-   (align-prompts :reader align-prompts :initarg :align-prompts :initform nil))
+   ;; ACCEPTING-VALUES accepts the following initargs:
+   ;; (own-window :initarg :own-window)
+   ;; (exit-boxes :initarg :exit-boxes)
+   ;; (initially-select-query-identifier :initarg :initially-select-query-identifier)
+   ;; (modify-initial-query :initarg :modify-initial-query)
+   ;; (resynchronize-every-pass :initarg :resynchronize-every-pass)
+   ;; (resize-frame :initarg :resize-frame)
+   (align-prompts
+    :initarg :align-prompts
+    :reader align-prompts
+    :initform nil)
+   ;; (label :initarg :label)
+   ;; (scroll-bars :initarg :scroll-bars)
+   ;; (x-position :initarg :x-position)
+   ;; (y-position :initarg :y-position)
+   ;; (width :initarg :width)
+   ;; (height :initarg :height)
+   ;; (command-table :initarg :command-table)
+   ;; (frame-class :initarg :frame-class)
+   )
   (:pane :application
    :display-function 'display-accept-values
    :incremental-redisplay t))
@@ -312,9 +331,8 @@
 (defun invoke-accepting-values (stream continuation &rest args
                                 &key own-window
                                 &allow-other-keys)
-  (declare (ignore args))
-  (let* ((frame (make-application-frame 'accept-values :continuation continuation
-                                                       :stream stream))
+  (let* ((frame (apply #'make-application-frame 'accept-values
+                       :continuation continuation :stream stream args))
          (*accepting-values-stream* frame))
     (if own-window
         (run-frame-top-level frame)
@@ -338,6 +356,36 @@
                                `(%accept ,type ',(gensym "QID") ,@args)))
                     ,@body))))
          (invoke-accepting-values ,stream (function ,cont) ,@args)))))
+
+
+;;; Support for ALIGN-PROMPTS.
+
+(defmethod stream-accept :around ((stream accept-values) ptype &rest args)
+  (declare (ignore ptype args))
+  (if (align-prompts stream)
+      (formatting-row (stream)
+        (call-next-method))
+      (call-next-method)))
+
+(defmethod prompt-for-accept :around ((stream accept-values) ptype view &rest args)
+  (declare (ignore args))
+  (if (align-prompts stream)
+      (formatting-cell (stream :align-x :right)
+        (call-next-method))
+      (call-next-method)))
+
+(defmethod query-for-accept :around ((stream accept-values) query view &rest args)
+  (declare (ignore query args))
+  (if (align-prompts stream)
+      (formatting-cell (stream :align-x :left)
+        (call-next-method))
+      (call-next-method)))
+
+(defmethod display-accept-values :around ((frame accept-values) stream)
+  (if (align-prompts frame)
+      (formatting-table (frame)
+        (call-next-method))
+      (call-next-method)))
 
 
 ;;; test code
