@@ -53,10 +53,16 @@
 
 (defvar *accepting-values-stream* nil)
 
+;;; Invoke the continuation of ACCEPTING-VALUES (produce prompts).
+(defgeneric display-accept-values (frame stream))
+
+;;; This function is called instead of ACCEPT-1 in STREAM-ACCEPT.
+(defgeneric query-for-accept (stream query view &rest args))
+
 (defun accept-query (stream query)
   (handler-case
       (multiple-value-bind (value ptype)
-          (accept (query-ptype query) :stream stream :prompt t)
+          (accept (query-ptype query) :stream stream :prompt nil)
         (erase-input-buffer stream)
         (erase-output-record (%stream-editing-record stream) stream nil)
         (setf (query-current-value query) value
@@ -176,7 +182,6 @@
             (updating-output (real-stream :unique-id query-identifier
                                           :cache-value selectedp
                                           :cache-test #'equal)
-              (format stream "[~s ~s] " query-identifier (counter query))
               (with-output-as-presentation
                   (real-stream query 'accepting-values-query :single-box t)
                 (with-drawing-options (stream :ink (if (query-invalid-p query)
@@ -185,19 +190,23 @@
                                               :text-face (if selectedp
                                                              :bold
                                                              :roman))
-                  (if-let ((accepting (accepting-query stream)))
-                    (setf (accepting-query stream)
-                          (make-instance 'standard-input-editing-stream
-                                         :stream real-stream))
-                    (progn
-                      (apply #'prompt-for-accept stream ptype view args)
-                      (accept-present-default ptype stream view
-                                              (query-current-value query)
-                                              (query-current-ptype query)
-                                              query query-identifier))))))))
+                  (apply #'prompt-for-accept stream ptype view args)
+                  (apply #'query-for-accept stream query view args))))))
     (values (query-current-value query)
             (query-current-ptype query)
             (query-changed-p query))))
+
+(defmethod query-for-accept ((stream accept-values) query view &rest args)
+    (declare (ignore args))
+    (if-let ((accepting (accepting-query stream)))
+      (setf (accepting-query stream)
+            (make-instance 'standard-input-editing-stream
+                           :stream (encapsulating-stream-stream stream)))
+      (accept-present-default (query-ptype query) stream view
+                              (query-current-value query)
+                              (query-current-ptype query)
+                              query
+                              (query-identifier query))))
 
 ;;; It is possible that the query properties change and then the object must
 ;;; be updated accordingly.
@@ -253,15 +262,13 @@
       (with-text-face (stream :italic)
         (describe-presentation-type (query-ptype present-p) stream 1))))
 
-(defun display-accept-values (frame stream)
-  (updating-output (stream)
-    (setf (slot-value frame 'stream) stream)
-    (setf (fill-pointer (queries* frame)) 0)
-    (if (last-results frame)
-        (setf (last-results frame)
-              (multiple-value-list (funcall (continuation frame) frame)))
-        (funcall (continuation frame) frame))
-    (display-exit-boxes frame stream (stream-default-view stream))))
+(defmethod display-accept-values ((frame accept-values) stream)
+  (setf (slot-value frame 'stream) stream)
+  (setf (fill-pointer (queries* frame)) 0)
+  (if (last-results frame)
+      (setf (last-results frame)
+            (multiple-value-list (funcall (continuation frame) frame)))
+      (funcall (continuation frame) frame)))
 
 (defmethod display-exit-boxes ((frame accept-values) stream view)
   (fresh-line stream)
@@ -278,8 +285,11 @@
   (let* ((*command-parser* #'menu-command-parser)
          (*partial-command-parser* #'menu-read-remaining-arguments-for-partial-command)
          (stream (encapsulating-stream-stream frame))
+         (view (stream-default-view stream))
          (needs-redisplay t)
-         (av-record (display-accept-values frame stream)))
+         (av-record (updating-output (stream)
+                      (display-accept-values frame stream)
+                      (display-exit-boxes frame stream view))))
     (handler-case
         (restart-case
             (flet ((execute-command ()
