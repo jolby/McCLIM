@@ -86,6 +86,22 @@
               (query (selected-query av)))
     (com-edit-query query)))
 
+(define-accept-values-command (com-reset-query)
+    ((query 'accepting-values-query :gesture :delete))
+  (when-let ((av *accepting-values-stream*))
+    (setf (query-current-ptype query) (query-default-ptype query)
+          (query-current-value query) (query-default-value query)
+          (query-changed-p query) t
+          (query-invalid-p query) nil)
+    (redisplay-output-record (query-record query)
+                             (encapsulating-stream-stream av))))
+
+(define-accept-values-command (com-reset-selected-query :keystroke :delete)
+    ()
+  (when-let* ((av *accepting-values-stream*)
+              (query (selected-query av)))
+    (com-reset-query query)))
+
 (define-accept-values-command (com-select-query)
     ((arg 'accepting-values-query :gesture :select))
   (when-let ((av *accepting-values-stream*))
