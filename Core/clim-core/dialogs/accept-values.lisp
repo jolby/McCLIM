@@ -214,28 +214,24 @@
                                          :stream real-stream))
                     (progn
                       (apply #'prompt-for-accept stream ptype view args)
-                      (accept-present-default* ptype stream view
-                                               (query-current-value query)
-                                               (query-current-ptype query) ;not null
-                                               query query-identifier))))))))
+                      (accept-present-default ptype stream view
+                                              (query-current-value query)
+                                              (query-current-ptype query)
+                                              query query-identifier))))))))
     query))
 
-;;; The parameter present-p is not documented in the specification. We
-;;; use it internally to pass the query object that contains the current
-;;; value, the record etc. Less sophisticated methods may ignore it.
+;;; The parameter present-p is not described in the specification. We use it
+;;; internally to pass the query object that contains the current value, the
+;;; record etc. Less sophisticated methods may ignore it.
 ;;;
-;;; When user edits the query then we pass its presentation type and
-;;; value as the presentation-type and default parameters. This method
-;;; may be ignorant whether it is really the "default" value.
-(defun accept-present-default* (ptype stream view
-                                default default-supplied-p
-                                present-p query-identifier)
-  (declare (ignorable ptype stream view
-                      default default-supplied-p
-                      present-p query-identifier))
+;;; When user edits the query then we pass its presentation type and value as
+;;; the presentation-type and default parameters. This method may be ignorant
+;;; whether it is really the "default" value.
+(define-default-presentation-method accept-present-default
+    (type stream view default default-supplied-p present-p query-identifier)
   (incf (counter present-p))
   (if default-supplied-p
-      (present default ptype :stream stream :view view)
+      (present default type :stream stream :view view)
       (with-text-face (stream :italic)
         (describe-presentation-type (query-ptype present-p) stream 1))))
 
