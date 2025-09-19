@@ -140,17 +140,45 @@
 ;;; intermediate query object. The object maintains the state and the output
 ;;; record of the accept form across the accepting values loop iterations.
 ;;; 
-;;; Creating a query also adds an updating output record that initially
-;;; displays ACCEPT-PRESENT-DEFAULT. We can't call eagerly ACCEPT-1 to avoid
-;;; blocking the execution of the continuation. Only after that we redisplay
-;;; the selected record to ACCEPT-1 input from the user.
+;;; Creating a query also adds an updating output record that initially displays
+;;; ACCEPT-PRESENT-DEFAULT. We can't call eagerly ACCEPT to avoid blocking the
+;;; execution of the continuation. Only after we redisplay the selected record
+;;; to call ACCEPT.
 (defmethod stream-accept ((stream accept-values) ptype &rest args
                           &key default default-type
+                               query-identifier
+                               (view +textual-view+)
                           &allow-other-keys)
   (assert (presentation-subtypep default-type ptype))
   (when (and (null default-type) (presentation-typep default ptype))
     (setf default-type ptype))
   (let ((query (apply #'ensure-query stream ptype args)))
+    (let* ((selected (selected-query stream))
+           (selectedp (equal selected query))
+           (real-stream (encapsulating-stream-stream stream)))
+      (setf (query-record query)
+            (updating-output (real-stream :unique-id query-identifier
+                                          :cache-value selectedp
+                                          :cache-test #'equal)
+              (format stream "[~s ~s] " query-identifier (counter query))
+              (with-output-as-presentation
+                  (real-stream query 'accepting-values-query :single-box t)
+                (with-drawing-options (stream :ink (if (query-invalid-p query)
+                                                       +dark-red+
+                                                       +foreground-ink+)
+                                              :text-face (if selectedp
+                                                             :bold
+                                                             :roman))
+                  (if-let ((accepting (accepting-query stream)))
+                    (setf (accepting-query stream)
+                          (make-instance 'standard-input-editing-stream
+                                         :stream real-stream))
+                    (progn
+                      (apply #'prompt-for-accept stream ptype view args)
+                      (accept-present-default ptype stream view
+                                              (query-current-value query)
+                                              (query-current-ptype query)
+                                              query query-identifier))))))))
     (values (query-current-value query)
             (query-current-ptype query)
             (query-changed-p query))))
@@ -160,8 +188,8 @@
 (defun ensure-query (stream ptype &rest args
                      &key query-identifier
                           default default-type
-                          (view +textual-view+)
                      &allow-other-keys)
+  (declare (ignore args))
   (check-type stream accept-values)
   (check-type query-identifier (not null))
   ;; This assert is to ensure, that in the body there are no two accept
@@ -192,32 +220,6 @@
               (query-current-value query) default
               (query-changed-p query) t
               (query-invalid-p query) nil)))
-    (let* ((selected (selected-query stream))
-           (selectedp (equal selected query))
-           (real-stream (encapsulating-stream-stream stream)))
-      (setf (query-record query)
-            (updating-output (real-stream :unique-id query-identifier
-                                          :cache-value selectedp
-                                          :cache-test #'equal)
-              (format stream "[~s ~s] " query-identifier (counter query))
-              (with-output-as-presentation
-                  (real-stream query 'accepting-values-query :single-box t)
-                (with-drawing-options (stream :ink (if (query-invalid-p query)
-                                                       +dark-red+
-                                                       +foreground-ink+)
-                                              :text-face (if selectedp
-                                                             :bold
-                                                             :roman))
-                  (if-let ((accepting (accepting-query stream)))
-                    (setf (accepting-query stream)
-                          (make-instance 'standard-input-editing-stream
-                                         :stream real-stream))
-                    (progn
-                      (apply #'prompt-for-accept stream ptype view args)
-                      (accept-present-default ptype stream view
-                                              (query-current-value query)
-                                              (query-current-ptype query)
-                                              query query-identifier))))))))
     query))
 
 ;;; The parameter present-p is not described in the specification. We use it
