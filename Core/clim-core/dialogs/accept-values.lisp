@@ -53,6 +53,19 @@
 
 (defvar *accepting-values-stream* nil)
 
+(defun accept-query (stream query)
+  (handler-case
+      (multiple-value-bind (value ptype)
+          (accept (query-ptype query) :stream stream :prompt t)
+        (erase-input-buffer stream)
+        (erase-output-record (%stream-editing-record stream) stream nil)
+        (setf (query-current-value query) value
+              (query-current-ptype query) ptype
+              (query-invalid-p query) nil))
+    (error (c)
+      (format *debug-io* "error is ~a~%" c)
+      (setf (query-invalid-p query) c))))
+
 (define-accept-values-command (com-edit-query :keystroke :return)
     ()
   (when-let* ((av *accepting-values-stream*)
@@ -60,19 +73,12 @@
     (let ((stream (encapsulating-stream-stream av)))
       (letf (((accepting-query av) query))
         (redisplay-output-record (query-record query) stream)
-        (handler-case
-            (let ((ie-stream (accepting-query av)))
-              (multiple-value-bind (value ptype)
-                  (with-input-editing (ie-stream)
-                    (accept (query-ptype query) :stream ie-stream :prompt t))
-                (erase-input-buffer ie-stream)
-                (erase-output-record (%stream-editing-record ie-stream) stream nil)
-                (setf (query-current-value query) value
-                      (query-current-ptype query) ptype
-                      (query-invalid-p query) nil)))
-          (error (c)
-            (format *debug-io* "error is ~a~%" c)
-            (setf (query-invalid-p query) c))))
+        (let ((ie-stream (accepting-query av))
+              (ie-cursor (stream-text-cursor stream)))
+          (with-cursor-off (ie-cursor)
+            (setf (cursor-position ie-cursor)
+                  (cursor-position (record-text-cursor (query-record query))))
+            (accept-query ie-stream query))))
       (redisplay-output-record (query-record query) stream))))
 
 (define-accept-values-command (com-select-query)
