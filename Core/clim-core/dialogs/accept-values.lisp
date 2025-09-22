@@ -29,7 +29,8 @@
     :initarg :align-prompts
     :reader align-prompts
     :initform nil)
-   ;; (label :initarg :label)
+   (label :initarg :label
+          :initform nil)
    ;; (scroll-bars :initarg :scroll-bars)
    ;; (x-position :initarg :x-position)
    ;; (y-position :initarg :y-position)
@@ -72,8 +73,16 @@
 
 (defvar *accepting-values-stream* nil)
 
-;;; Invoke the continuation of ACCEPTING-VALUES (produce prompts).
-(defgeneric display-accept-values (frame stream))
+;;; Display sections of the accepting values gadget.
+(defgeneric display-av-label (frame stream view))
+(defgeneric display-av-queries (frame stream view))
+
+(defgeneric display-accept-values (frame stream)
+  (:method ((frame accept-values) stream)
+    (let ((view (stream-default-view stream)))
+      (display-av-label frame stream view)
+      (display-av-queries frame stream view)
+      (display-exit-boxes frame stream view))))
 
 ;;; This function is called instead of ACCEPT-1 in STREAM-ACCEPT.
 (defgeneric query-for-accept (stream query view &rest args))
@@ -282,7 +291,11 @@
       (with-text-face (stream :italic)
         (describe-presentation-type (query-ptype present-p) stream 1))))
 
-(defmethod display-accept-values ((frame accept-values) stream)
+(defmethod display-av-label ((frame accept-values) stream view)
+  (when-let ((label (slot-value frame 'label)))
+    (format stream "~&~a~%" label)))
+
+(defmethod display-av-queries ((frame accept-values) stream view)
   (setf (slot-value frame 'stream) stream)
   (setf (fill-pointer (queries* frame)) 0)
   (if (last-results frame)
@@ -292,7 +305,6 @@
 
 (defmethod display-exit-boxes ((frame accept-values) stream view)
   (fresh-line stream)
-  (terpri stream)
   (with-output-as-presentation (stream '(com-query-return)
                                        '(command :command-table accept-values))
     (format stream "[Return]"))
@@ -305,11 +317,10 @@
   (let* ((*command-parser* #'menu-command-parser)
          (*partial-command-parser* #'menu-read-remaining-arguments-for-partial-command)
          (stream (encapsulating-stream-stream frame))
-         (view (stream-default-view stream))
          (needs-redisplay t)
          (av-record (updating-output (stream)
                       (display-accept-values frame stream)
-                      (display-exit-boxes frame stream view))))
+                      (fresh-line stream))))
     (handler-case
         (restart-case
             (flet ((execute-command ()
@@ -364,28 +375,40 @@
 (defmethod stream-accept :around ((stream accept-values) ptype &rest args)
   (declare (ignore ptype args))
   (if (align-prompts stream)
-      (formatting-row (stream)
-        (call-next-method))
+      (let (result)
+        (formatting-row (stream)
+          (setq result (multiple-value-list (call-next-method))))
+        (apply #'values result))
       (call-next-method)))
 
 (defmethod prompt-for-accept :around ((stream accept-values) ptype view &rest args)
   (declare (ignore args))
   (if (align-prompts stream)
-      (formatting-cell (stream :align-x :right)
-        (call-next-method))
+      (let (result)
+        (formatting-cell (stream :align-x :right :align-y :center)
+          (setq result (multiple-value-list (call-next-method))))
+        (apply #'values result))
       (call-next-method)))
 
 (defmethod query-for-accept :around ((stream accept-values) query view &rest args)
   (declare (ignore query args))
   (if (align-prompts stream)
-      (formatting-cell (stream :align-x :left)
-        (call-next-method))
+      (let (result)
+        (formatting-cell (stream :align-x :left :align-y :center)
+          (setq result (multiple-value-list (call-next-method))))
+        (apply #'values result))
       (call-next-method)))
 
-(defmethod display-accept-values :around ((frame accept-values) stream)
+(defmethod display-av-queries :around ((frame accept-values) stream view)
+  (declare (ignore view))
   (if (align-prompts frame)
-      (formatting-table (frame)
-        (call-next-method))
+      (let (result)
+        (surrounding-output-with-border (frame :background +light-grey+
+                                               :padding 0
+                                               :filled t)
+         (formatting-table (frame)
+           (setq result (multiple-value-list (call-next-method)))))
+        (apply #'values result))
       (call-next-method)))
 
 
