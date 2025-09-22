@@ -187,6 +187,9 @@
 (define-accept-values-command (com-query-escape) ()
   (abort))
 
+(define-accept-values-command (com-query-button) ((cont t))
+  (funcall cont))
+
 ;;; This method is used to intercept calls to ACCEPT create when necessary the
 ;;; intermediate query object. The object maintains the state and the output
 ;;; record of the accept form across the accepting values loop iterations.
@@ -313,6 +316,35 @@
                                        '(command :command-table accept-values))
     (format stream "[Escape]")))
 
+;;; FIXME currently we always resynchronize AV after each change.
+(defmethod accept-values-resynchronize ((frame accept-values))
+  (declare (ignore frame))
+  nil)
+
+(defmethod invoke-accept-values-command-button
+    ((stream accept-values) continuation view prompt
+     &key documentation query-identifier cache-value cache-test resynchronize)
+  (declare (ignore documentation resynchronize cache-value cache-test))
+  (updating-output (stream :unique-id query-identifier)
+    (with-output-as-presentation (stream `(com-query-button ,continuation)
+                                         '(command :command-table accept-values))
+      (etypecase prompt
+        (string (write-string prompt stream))
+        (function (funcall prompt))))))
+
+(defmacro accept-values-command-button
+    ((&optional stream &rest args
+      &key documentation query-identifier cache-value cache-test resynchronize)
+     prompt &body body)
+  (declare (ignore documentation query-identifier cache-value cache-test
+                   resynchronize))
+  (with-stream-designator (stream '*standard-input*)
+    (with-gensyms (cont)
+      `(flet ((,cont () ,@body))
+         (invoke-accept-values-command-button ,stream (function ,cont)
+                                              (stream-default-view ,stream)
+                                              ,prompt ,@args)))))
+
 (defun accept-values-top-level (frame)
   (let* ((*command-parser* #'menu-command-parser)
          (*partial-command-parser* #'menu-read-remaining-arguments-for-partial-command)
@@ -410,6 +442,21 @@
            (setq result (multiple-value-list (call-next-method)))))
         (apply #'values result))
       (call-next-method)))
+
+;;; XXX the specification of PROMPT is funky, we treat it as a button label and
+;;; display a dummy prompt instead.
+(defmethod invoke-accept-values-command-button :around
+    ((frame accept-values) cont view prompt &rest args)
+  (declare (ignore cont view prompt args))
+  (if (align-prompts frame)
+      (formatting-row (frame)
+        (formatting-cell (frame :align-x :right)
+          (format frame "Execute command: "))
+        (formatting-cell (frame)
+          (call-next-method)))
+      (progn
+        (format frame "Execute command: ")
+        (call-next-method))))
 
 
 ;;; test code

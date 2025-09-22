@@ -180,6 +180,8 @@ standardised form."))
 ;;; 26 Dialog Facilities
 (defgeneric display-exit-boxes (frame stream view))
 (defgeneric accept-values-resynchronize (stream))
+(defgeneric invoke-accept-values-command-button
+  (stream continuation view prompt &key &allow-other-keys))
 
 
 ;;; 27.2 Command Tables
