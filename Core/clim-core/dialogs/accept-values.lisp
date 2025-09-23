@@ -9,6 +9,8 @@
 
 (in-package "CLIM-INTERNALS")
 
+;;; FIXME some initargs are for the frame (frame-class, command-table, ...), and
+;;; some are for the stream (scroll-bars, width, height, ...). -- jd 2025-09-23
 (define-application-frame accept-values
     (standard-application-frame standard-encapsulating-stream)
   ((queries :accessor queries :initform (make-hash-table :test #'equal))
@@ -39,9 +41,42 @@
    ;; (command-table :initarg :command-table)
    ;; (frame-class :initarg :frame-class)
    )
-  (:pane :application
-   :display-function 'display-accept-values
-   :incremental-redisplay t))
+  (:menu-bar nil)
+  (:pane (make-pane :application :width :compute :height :compute)))
+
+(defun accept-values-top-level (frame)
+  (let* ((*command-parser* #'menu-command-parser)
+         (*partial-command-parser* #'menu-read-remaining-arguments-for-partial-command)
+         (stream (encapsulating-stream-stream frame))
+         (needs-redisplay t)
+         (av-record (updating-output (stream)
+                      (display-accept-values frame stream)
+                      (fresh-line stream))))
+    (handler-case
+        (restart-case
+            (flet ((execute-command ()
+                     (when-let ((command (read-frame-command frame :stream stream)))
+                       (setq needs-redisplay t)
+                       (execute-frame-command frame command))))
+              (loop
+                (when needs-redisplay
+                  (redisplay-output-record av-record stream nil)
+                  (setq needs-redisplay nil))
+                (when-let ((results (last-results frame)))
+                  (return-from accept-values-top-level
+                    (apply #'values (last-results frame))))
+                (execute-command)))
+          (abort ()
+            :report "Escape from ACCEPTING-VALUES loop."))
+      (abort-gesture (c)
+        (declare (ignore c))))))
+
+(defmethod note-frame-enabled :after (fm (frame accept-values))
+  (setf (slot-value frame 'stream)
+        (frame-standard-output frame)))
+
+(defmethod run-frame-top-level ((frame accept-values) &key &allow-other-keys)
+  (accept-values-top-level frame))
 
 (add-menu-item-to-command-table 'accept-values "Accepting Values"
                                 :divider nil
@@ -345,33 +380,6 @@
                                               (stream-default-view ,stream)
                                               ,prompt ,@args)))))
 
-(defun accept-values-top-level (frame)
-  (let* ((*command-parser* #'menu-command-parser)
-         (*partial-command-parser* #'menu-read-remaining-arguments-for-partial-command)
-         (stream (encapsulating-stream-stream frame))
-         (needs-redisplay t)
-         (av-record (updating-output (stream)
-                      (display-accept-values frame stream)
-                      (fresh-line stream))))
-    (handler-case
-        (restart-case
-            (flet ((execute-command ()
-                     (when-let ((command (read-frame-command frame :stream stream)))
-                       (setq needs-redisplay t)
-                       (execute-frame-command frame command))))
-              (loop
-                (when needs-redisplay
-                  (redisplay-output-record av-record stream nil)
-                  (setq needs-redisplay nil))
-                (when-let ((results (last-results frame)))
-                  (return-from accept-values-top-level
-                    (apply #'values (last-results frame))))
-                (execute-command)))
-          (abort ()
-            :report "Escape from ACCEPTING-VALUES loop."))
-      (abort-gesture (c)
-        (declare (ignore c))))))
-
 (defun invoke-accepting-values (stream continuation &rest args
                                 &key own-window
                                 &allow-other-keys)
@@ -457,31 +465,3 @@
       (progn
         (format frame "Execute command: ")
         (call-next-method))))
-
-
-;;; test code
-
-(defun display-test-frame (frame stream)
-  (declare (ignore frame))
-  (format stream "This is a frame!~%~%"))
-
-(define-application-frame test-frame ()
-  ()
-  (:geometry :width 800 :height 600)
-  (:pane :application :display-function 'display-test-frame))
-
-(define-test-frame-command (com-ask :menu t :keystroke (#\n :control)) ()
-  (let ((stream *standard-output*))
-    (accepting-values (stream :align-prompts t)
-      (accept 'integer :stream stream :query-identifier :a :default 42)
-      (terpri stream)
-      (accept 'string  :stream stream :query-identifier :b)
-      (terpri stream)
-      (accept '(integer 3 4)  :stream stream :query-identifier :c)
-      (terpri stream))))
-
-;; #+mcclim
-
-;(find-application-frame 'test-frame)
-
-
