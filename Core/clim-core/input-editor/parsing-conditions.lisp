@@ -66,4 +66,6 @@ presentation type specifier. Does not return."
 of `simple-parse-error'."))
 
 (define-condition rescan-condition (condition)
-  ())
+  ((editing-stream :reader editing-stream
+                   :initarg :editing-stream
+                   :initform nil)))

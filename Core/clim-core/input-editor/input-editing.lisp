@@ -131,6 +131,9 @@
       (block rescan
         (labels
             ((handle-rescan-condition (c)
+               (unless (eql editing-stream (editing-stream c))
+                 (signal c)
+                 (return-from handle-rescan-condition))
                (when (<= (stream-insertion-pointer editing-stream) sp)
                  (signal c))
                (reset-scan-pointer editing-stream sp)

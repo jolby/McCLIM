@@ -84,7 +84,7 @@
   (setf (%stream-rescanning-p stream) t))
 
 (defmethod immediate-rescan ((stream standard-input-editing-stream))
-  (signal 'rescan-condition))
+  (signal 'rescan-condition :editing-stream stream))
 
 (defmethod queue-rescan ((stream standard-input-editing-stream))
   (setf (%stream-rescan-queued-p stream) t))
