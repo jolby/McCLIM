@@ -24,7 +24,10 @@
    ;; ACCEPTING-VALUES accepts the following initargs:
    ;; (own-window :initarg :own-window)
    ;; (exit-boxes :initarg :exit-boxes)
-   ;; (initially-select-query-identifier :initarg :initially-select-query-identifier)
+   (initially-select-query-identifier
+    :initarg :initially-select-query-identifier
+    :reader initially-select-query-identifier
+    :initform nil)
    ;; (modify-initial-query :initarg :modify-initial-query)
    (resynchronize-every-pass
     :initarg :resynchronize-every-pass
@@ -56,6 +59,9 @@
          (av-record (updating-output (stream)
                       (display-accept-values frame stream)
                       (fresh-line stream))))
+    (when-let* ((qid (initially-select-query-identifier frame))
+                (query (find qid (queries* frame) :key #'query-identifier)))
+      (com-select-query query))
     (handler-case
         (restart-case
             (flet ((execute-command ()
@@ -201,7 +207,8 @@
 (define-accept-values-command (com-select-query)
     ((arg 'accepting-values-query :gesture :select))
   (when-let ((av *accepting-values-stream*))
-    (setf (selected-query av) arg)))
+    (setf (selected-query av) arg)
+    (com-edit-query arg)))
 
 (define-accept-values-command (com-deselect-query)
     ()
