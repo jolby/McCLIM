@@ -26,7 +26,10 @@
    ;; (exit-boxes :initarg :exit-boxes)
    ;; (initially-select-query-identifier :initarg :initially-select-query-identifier)
    ;; (modify-initial-query :initarg :modify-initial-query)
-   ;; (resynchronize-every-pass :initarg :resynchronize-every-pass)
+   (resynchronize-every-pass
+    :initarg :resynchronize-every-pass
+    :reader resynchronize-every-pass
+    :initform nil)
    ;; (resize-frame :initarg :resize-frame)
    (align-prompts
     :initarg :align-prompts
@@ -58,7 +61,9 @@
             (flet ((execute-command ()
                      (when-let ((command (read-frame-command frame :stream stream)))
                        (setq needs-redisplay t)
-                       (execute-frame-command frame command))))
+                       (execute-frame-command frame command)
+                       (when (resynchronize-every-pass frame)
+                         (accept-values-resynchronize frame)))))
               (loop
                 (when needs-redisplay
                   (redisplay-output-record av-record stream nil)
@@ -313,7 +318,7 @@
 ;;; It is possible that the query properties change and then the object must
 ;;; be updated accordingly.
 (defun ensure-query (stream ptype &rest args
-                     &key query-identifier
+                     &key prompt (query-identifier prompt)
                           default default-type
                      &allow-other-keys)
   (declare (ignore args))
