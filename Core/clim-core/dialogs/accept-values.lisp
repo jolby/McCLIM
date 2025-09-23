@@ -70,7 +70,7 @@
     (handler-case
         (restart-case
             (flet ((execute-command ()
-                     (when-let ((command (read-frame-command frame :stream stream)))
+                     (when-let ((command (read-frame-command frame :stream frame)))
                        (setq needs-redisplay t)
                        (execute-frame-command frame command)
                        (when (resynchronize-every-pass frame)
@@ -486,11 +486,8 @@
   (declare (ignore view))
   (if (align-prompts frame)
       (let (result)
-        (surrounding-output-with-border (frame :background +light-grey+
-                                               :padding 0
-                                               :filled t)
-         (formatting-table (frame)
-           (setq result (multiple-value-list (call-next-method)))))
+        (formatting-table (frame)
+          (setq result (multiple-value-list (call-next-method))))
         (apply #'values result))
       (call-next-method)))
 
