@@ -174,6 +174,7 @@
           (erase-output-record (%stream-editing-record stream) stream nil)
           (setf (query-current-value query) value
                 (query-current-ptype query) ptype
+                (query-changed-p query) t
                 (query-replace-p query) nil
                 (query-invalid-p query) nil)))
     (error (c)
@@ -320,9 +321,11 @@
                   (apply #'prompt-for-accept stream ptype view
                          :display-default nil args)
                   (apply #'query-for-accept stream query view args))))))
-    (values (query-current-value query)
-            (query-current-ptype query)
-            (query-changed-p query))))
+    (let ((changed-p (query-changed-p query)))
+      (setf (query-changed-p query) nil)
+      (values (query-current-value query)
+              (query-current-ptype query)
+              changed-p))))
 
 (defmethod query-for-accept ((stream accept-values) query view &rest args)
   (declare (ignore args))
