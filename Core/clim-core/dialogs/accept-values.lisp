@@ -28,7 +28,10 @@
     :initarg :initially-select-query-identifier
     :reader initially-select-query-identifier
     :initform nil)
-   ;; (modify-initial-query :initarg :modify-initial-query)
+   (modify-initial-query
+    :initarg :modify-initial-query
+    :reader modify-initial-query
+    :initform nil)
    (resynchronize-every-pass
     :initarg :resynchronize-every-pass
     :reader resynchronize-every-pass
@@ -61,6 +64,8 @@
                       (fresh-line stream))))
     (when-let* ((qid (initially-select-query-identifier frame))
                 (query (find qid (queries* frame) :key #'query-identifier)))
+      (when (modify-initial-query frame)
+        (setf (query-replace-p query) nil))
       (com-select-query query))
     (handler-case
         (restart-case
@@ -105,6 +110,7 @@
    (query-current-value :accessor query-current-value :initarg :query-current-value)
    (query-current-ptype :accessor query-current-ptype :initarg :query-current-ptype)
    ;;
+   (replacep :accessor query-replace-p :initform t)
    (invalidp :accessor query-invalid-p :initform nil)
    (changedp :accessor query-changed-p :initform nil)
    ;; debug
@@ -156,13 +162,19 @@
 
 (defun accept-query (stream query)
   (handler-case
-      (let ((stream (make-instance 'standard-input-editing-stream :stream stream)))
+      (let* ((value (unless (query-replace-p query)
+                      (query-current-value query)))
+             (stream (make-instance 'standard-input-editing-stream :stream stream)))
         (multiple-value-bind (value ptype)
-            (accept (query-ptype query) :stream stream :prompt nil)
+            (accept (query-ptype query) :stream stream :prompt nil
+                                        :default value
+                                        :default-type nil
+                                        :insert-default t)
           (erase-input-buffer stream)
           (erase-output-record (%stream-editing-record stream) stream nil)
           (setf (query-current-value query) value
                 (query-current-ptype query) ptype
+                (query-replace-p query) nil
                 (query-invalid-p query) nil)))
     (error (c)
       (format *debug-io* "error is ~a~%" c)
@@ -193,6 +205,7 @@
   (when-let ((av *accepting-values-stream*))
     (setf (query-current-ptype query) (query-default-ptype query)
           (query-current-value query) (query-default-value query)
+          (query-replace-p query) t
           (query-changed-p query) t
           (query-invalid-p query) nil)
     (redisplay-output-record (query-record query)
@@ -304,7 +317,8 @@
                                               :text-face (if selectedp
                                                              :bold
                                                              :roman))
-                  (apply #'prompt-for-accept stream ptype view args)
+                  (apply #'prompt-for-accept stream ptype view
+                         :display-default nil args)
                   (apply #'query-for-accept stream query view args))))))
     (values (query-current-value query)
             (query-current-ptype query)

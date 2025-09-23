@@ -68,7 +68,16 @@
                    display-default query-identifier))
   (let ((accepted-object nil)
         (accepted-type 'null)
-        (initial-contents (if insert-default (list default default-type) "")))
+        (initial-contents (cond
+                            ((null insert-default)
+                             "")
+                            ((and default-type
+                                  (presentation-subtypep default-type type)
+                                  (presentation-typep default default-type))
+                             (list default default-type))
+                            ((if (null default)
+                                 ""
+                                 (present-to-string default))))))
     (nest
      (with-accept-activators (stream
                               (or activation-gestures additional-activation-gestures)
