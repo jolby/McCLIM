@@ -20,6 +20,7 @@
    (accepting-query :accessor accepting-query :initform nil)
    (continuation :reader continuation :initarg :continuation)
    (last-results :accessor last-results :initform nil)
+   (generation :accessor generation :initform 0)
    ;; ACCEPTING-VALUES accepts the following initargs:
    ;; (own-window :initarg :own-window)
    ;; (exit-boxes :initarg :exit-boxes)
@@ -109,8 +110,28 @@
 (defvar *accepting-values-stream* nil)
 
 ;;; Display sections of the accepting values gadget.
-(defgeneric display-av-label (frame stream view))
-(defgeneric display-av-queries (frame stream view))
+(defgeneric display-av-label (frame stream view)
+  (:method ((frame accept-values) stream view)
+    (when-let ((label (slot-value frame 'label)))
+      (format stream "~&~a~%" label))))
+
+(defgeneric display-av-queries (frame stream view)
+  (:method ((frame accept-values) stream view)
+    (setf (slot-value frame 'stream) stream)
+    (setf (fill-pointer (queries* frame)) 0)
+    (if (last-results frame)
+        (setf (last-results frame)
+              (multiple-value-list (funcall (continuation frame) frame)))
+        (funcall (continuation frame) frame))))
+
+(defmethod display-exit-boxes ((frame accept-values) stream view)
+  (let ((ptype '(command :command-table accept-values)))
+    (fresh-line stream)
+    (with-output-as-presentation (stream '(com-query-return) ptype)
+      (format stream "[Return]"))
+    (format stream " ")
+    (with-output-as-presentation (stream '(com-query-escape) ptype)
+      (format stream "[Escape]"))))
 
 (defgeneric display-accept-values (frame stream)
   (:method ((frame accept-values) stream)
@@ -217,7 +238,20 @@
                    (first all-queries)))))))
 
 (define-accept-values-command (com-query-return) ()
-  (setf (last-results *application-frame*) t))
+  (when-let ((av *accepting-values-stream*))
+    (let ((all-good-p t))
+      (domap (query (queries* av))
+        (let ((ptype (query-ptype query))
+              (current-ptype (query-current-ptype query))
+              (current-value (query-current-value query)))
+          (unless (and current-ptype
+                       (presentation-subtypep current-ptype ptype)
+                       (presentation-typep current-value ptype))
+            (setf (query-invalid-p query) t
+                  all-good-p nil))))
+      (if all-good-p
+          (setf (last-results av) t)
+          (accept-values-resynchronize av)))))
 
 (define-accept-values-command (com-query-escape) ()
   (abort))
@@ -242,12 +276,13 @@
   (when (and (null default-type) (presentation-typep default ptype))
     (setf default-type ptype))
   (let ((query (apply #'ensure-query stream ptype args)))
-    (let* ((selected (selected-query stream))
+    (let* ((generation (generation stream))
+           (selected (selected-query stream))
            (selectedp (equal selected query))
            (real-stream (encapsulating-stream-stream stream)))
       (setf (query-record query)
             (updating-output (real-stream :unique-id query-identifier
-                                          :cache-value selectedp
+                                          :cache-value (cons selectedp generation)
                                           :cache-test #'equal)
               (with-output-as-presentation
                   (real-stream query 'accepting-values-query :single-box t)
@@ -329,32 +364,8 @@
       (with-text-face (stream :italic)
         (describe-presentation-type (query-ptype present-p) stream 1))))
 
-(defmethod display-av-label ((frame accept-values) stream view)
-  (when-let ((label (slot-value frame 'label)))
-    (format stream "~&~a~%" label)))
-
-(defmethod display-av-queries ((frame accept-values) stream view)
-  (setf (slot-value frame 'stream) stream)
-  (setf (fill-pointer (queries* frame)) 0)
-  (if (last-results frame)
-      (setf (last-results frame)
-            (multiple-value-list (funcall (continuation frame) frame)))
-      (funcall (continuation frame) frame)))
-
-(defmethod display-exit-boxes ((frame accept-values) stream view)
-  (fresh-line stream)
-  (with-output-as-presentation (stream '(com-query-return)
-                                       '(command :command-table accept-values))
-    (format stream "[Return]"))
-  (format stream " ")
-  (with-output-as-presentation (stream '(com-query-escape)
-                                       '(command :command-table accept-values))
-    (format stream "[Escape]")))
-
-;;; FIXME currently we always resynchronize AV after each change.
 (defmethod accept-values-resynchronize ((frame accept-values))
-  (declare (ignore frame))
-  nil)
+  (incf (generation frame)))
 
 (defmethod invoke-accept-values-command-button
     ((stream accept-values) continuation view prompt
