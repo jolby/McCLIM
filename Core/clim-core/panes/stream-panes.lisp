@@ -42,6 +42,7 @@
     (cond ((not incremental-redisplay)
            (invoke-display-function frame pane))
           ((or (null (updating-record pane)) force-p)
+           (window-clear pane)
            (setf (updating-record pane)
                  (updating-output (pane :unique-id 'top-level)
                    (invoke-display-function frame pane))))
