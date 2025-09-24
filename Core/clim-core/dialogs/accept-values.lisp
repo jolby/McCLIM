@@ -13,9 +13,9 @@
 ;;; some are for the stream (scroll-bars, width, height, ...). -- jd 2025-09-23
 (define-application-frame accept-values
     (standard-application-frame standard-encapsulating-stream)
-  ((queries :accessor queries :initform (make-hash-table :test #'equal))
+  ((query-from-id :accessor query-from-id :initform (make-hash-table :test #'equal))
    ;; This is an ordered sequence used by next/prev commands.
-   (queries* :accessor queries* :initform (make-array 0 :adjustable t :fill-pointer t))
+   (queries :accessor queries :initform (make-array 0 :adjustable t :fill-pointer t))
    (av-record :accessor av-record :initform nil)
    (selected-query :accessor selected-query :initform nil)
    (accepting-query :accessor accepting-query :initform nil)
@@ -55,6 +55,34 @@
   (:menu-bar nil)
   (:pane (make-pane :application :min-width 480 :min-height 360)))
 
+(defclass accepting-values-query ()
+  ((query-identifier :reader query-identifier :initarg :query-identifier)
+   (query-ptype :accessor query-ptype :initarg :query-ptype)
+   (query-record :accessor query-record :initarg :query-record)
+   (query-view :accessor query-view :initarg :query-view)
+   ;;
+   (query-default-value :accessor query-default-value :initarg :query-default-value)
+   (query-default-ptype :accessor query-default-ptype :initarg :query-default-ptype)
+   (query-current-value :accessor query-current-value :initarg :query-current-value)
+   (query-current-ptype :accessor query-current-ptype :initarg :query-current-ptype)
+   ;;
+   (replacep :accessor query-replace-p :initform t)
+   (invalidp :accessor query-invalid-p :initform nil)
+   (changedp :accessor query-changed-p :initform nil)
+   ;; debug
+   (counter :accessor counter :initform 0))
+  (:default-initargs
+   :query-identifier    (alexandria:required-argument :query-identifier)
+   :query-ptype         (alexandria:required-argument :query-ptype)
+   ;; :query-record        (alexandria:required-argument :query-record)
+   :query-default-value (alexandria:required-argument :query-default-value)
+   :query-default-ptype (alexandria:required-argument :query-default-ptype)
+   :query-current-value (alexandria:required-argument :query-current-value)
+   :query-current-ptype (alexandria:required-argument :query-current-ptype)))
+
+(defun find-av-query (query-identifier stream)
+  (find query-identifier (queries stream) :key #'query-identifier :test #'equal))
+
 (defun accept-values-top-level (frame)
   (let* ((*command-parser* #'menu-command-parser)
          (*partial-command-parser* #'menu-read-remaining-arguments-for-partial-command)
@@ -65,7 +93,7 @@
                       (fresh-line stream))))
     (setf (av-record frame) av-record)
     (when-let* ((qid (initially-select-query-identifier frame))
-                (query (find qid (queries* frame) :key #'query-identifier)))
+                (query (find-av-query qid frame)))
       (when (modify-initial-query frame)
         (setf (query-replace-p query) nil))
       (com-select-query query))
@@ -103,30 +131,6 @@
                                 :text-style (make-text-style nil :italic :normal)
                                 :errorp nil)
 
-(defclass accepting-values-query ()
-  ((query-identifier :reader query-identifier :initarg :query-identifier)
-   (query-ptype :accessor query-ptype :initarg :query-ptype)
-   (query-record :accessor query-record :initarg :query-record)
-   ;;
-   (query-default-value :accessor query-default-value :initarg :query-default-value)
-   (query-default-ptype :accessor query-default-ptype :initarg :query-default-ptype)
-   (query-current-value :accessor query-current-value :initarg :query-current-value)
-   (query-current-ptype :accessor query-current-ptype :initarg :query-current-ptype)
-   ;;
-   (replacep :accessor query-replace-p :initform t)
-   (invalidp :accessor query-invalid-p :initform nil)
-   (changedp :accessor query-changed-p :initform nil)
-   ;; debug
-   (counter :accessor counter :initform 0))
-  (:default-initargs
-   :query-identifier    (alexandria:required-argument :query-identifier)
-   :query-ptype         (alexandria:required-argument :query-ptype)
-   ;; :query-record        (alexandria:required-argument :query-record)
-   :query-default-value (alexandria:required-argument :query-default-value)
-   :query-default-ptype (alexandria:required-argument :query-default-ptype)
-   :query-current-value (alexandria:required-argument :query-current-value)
-   :query-current-ptype (alexandria:required-argument :query-current-ptype)))
-
 (defvar *accepting-values-stream* nil)
 
 ;;; Display sections of the accepting values gadget.
@@ -138,7 +142,7 @@
 (defgeneric display-av-queries (frame stream view)
   (:method ((frame accept-values) stream view)
     (setf (slot-value frame 'stream) stream)
-    (setf (fill-pointer (queries* frame)) 0)
+    (setf (fill-pointer (queries frame)) 0)
     (if (last-results frame)
         (setf (last-results frame)
               (multiple-value-list (funcall (continuation frame) frame)))
@@ -161,9 +165,23 @@
       (display-exit-boxes frame stream view))))
 
 ;;; This function is called instead of ACCEPT-1 in STREAM-ACCEPT.
-(defgeneric query-for-accept (stream query view &rest args))
+(defgeneric query-for-accept (stream query view &rest args)
+  (:method ((stream accept-values) query view &rest args)
+    (declare (ignore args))
+    (if-let ((accepting (accepting-query stream)))
+      (setf (accepting-query stream)
+            (with-new-output-record (stream)
+              (format stream " ")))
+      (accept-present-default (query-ptype query) stream view
+                              (query-current-value query)
+                              (query-current-ptype query)
+                              query
+                              (query-identifier query)))))
 
-(defun accept-query (stream query)
+
+
+(defun accept-query (stream query view)
+  (declare (ignore view))
   (handler-case
       (let* ((value (unless (query-replace-p query)
                       (query-current-value query)))
@@ -196,7 +214,7 @@
           (with-cursor-off (cursor)
             (setf (cursor-position cursor)
                   (output-record-position record))
-            (accept-query stream query))))
+            (accept-query stream query (query-view query)))))
       (redisplay-output-record (query-record query) stream))))
 
 (define-accept-values-command (com-edit-selected-query :keystroke :return)
@@ -241,7 +259,7 @@
     ()
   (when-let ((av *accepting-values-stream*))
     (let* ((selected-query (selected-query av))
-           (all-queries (coerce (queries* av) 'list))
+           (all-queries (coerce (queries av) 'list))
            (member-query (member selected-query all-queries)))
       (assert (or (null selected-query) member-query))
       (setf (selected-query av)
@@ -256,7 +274,7 @@
     ()
   (when-let ((av *accepting-values-stream*))
     (let* ((selected-query (selected-query av))
-           (all-queries (reverse (coerce (queries* av) 'list)))
+           (all-queries (reverse (coerce (queries av) 'list)))
            (member-query (member selected-query all-queries)))
       (assert (or (null selected-query) member-query))
       (setf (selected-query av)
@@ -270,7 +288,7 @@
 (define-accept-values-command (com-query-return) ()
   (when-let ((av *accepting-values-stream*))
     (let ((all-good-p t))
-      (domap (query (queries* av))
+      (domap (query (queries av))
         (let ((ptype (query-ptype query))
               (current-ptype (query-current-ptype query))
               (current-value (query-current-value query)))
@@ -331,23 +349,11 @@
               (query-current-ptype query)
               changed-p))))
 
-(defmethod query-for-accept ((stream accept-values) query view &rest args)
-  (declare (ignore args))
-  (if-let ((accepting (accepting-query stream)))
-    (setf (accepting-query stream)
-          (with-new-output-record (stream)
-            (format stream " ")))
-    (accept-present-default (query-ptype query) stream view
-                            (query-current-value query)
-                            (query-current-ptype query)
-                            query
-                            (query-identifier query))))
-
 ;;; It is possible that the query properties change and then the object must
 ;;; be updated accordingly.
 (defun ensure-query (stream ptype &rest args
                      &key prompt (query-identifier prompt)
-                          default default-type
+                          default default-type view
                      &allow-other-keys)
   (declare (ignore args))
   (check-type stream accept-values)
@@ -355,14 +361,14 @@
   ;; This assert is to ensure, that in the body there are no two accept
   ;; invocations with the same QUERY-IDENTIFIER.
   ;; FIXME signal a proper error.
-  (assert (not (find query-identifier (queries* stream)
-                     :test #'equal :key #'query-identifier))
+  (assert (not (find-av-query query-identifier stream))
           ()
           "ACCEPT-VALUES :QUERY-IDENTIFIER ~s is not unique." query-identifier)
   (multiple-value-bind (query presentp)
-      (ensure-gethash query-identifier (queries stream)
+      (ensure-gethash query-identifier (query-from-id stream)
                       (make-instance 'accepting-values-query
                                      :query-ptype ptype
+                                     :query-view view
                                      :query-identifier query-identifier
                                      :query-default-ptype default-type
                                      :query-default-value default
@@ -371,7 +377,7 @@
     ;; We maintain a separate sequence for queries to maintains their order
     ;; for the keyboard navigation (next/previous query). The fill pointer is
     ;; re-set before each iteration.
-    (vector-push-extend query (queries* stream))
+    (vector-push-extend query (queries stream))
     (when presentp
       (setf (query-default-ptype query) default-type
             (query-default-value query) default)
@@ -432,14 +438,18 @@
          (*accepting-values-stream* frame))
     (if own-window
         (run-frame-top-level frame)
-        (letf (((frame-command-table (pane-frame stream)) 'accept-values))
-          (unwind-protect (accept-values-top-level frame)
-            (when-let ((record (av-record frame)))
-              (multiple-value-bind (cx cy)
-                  (output-record-start-cursor-position record)
-                (erase-output-record record stream nil)
-                (setf (stream-cursor-position stream)
-                      (values cx cy)))))))))
+        (let* ((pane-frame (pane-frame stream))
+               (old-pretty (frame-pretty-name pane-frame))
+               (new-pretty (format nil "~a - Accepting Values" old-pretty)))
+          (letf (((frame-command-table pane-frame) 'accept-values)
+                 ((frame-pretty-name pane-frame) new-pretty))
+            (unwind-protect (accept-values-top-level frame)
+              (when-let ((record (av-record frame)))
+                (multiple-value-bind (cx cy)
+                    (output-record-start-cursor-position record)
+                  (erase-output-record record stream nil)
+                  (setf (stream-cursor-position stream)
+                        (values cx cy))))))))))
 
 (defmacro accepting-values ((&optional (stream t) &rest args)
                             &body body)
