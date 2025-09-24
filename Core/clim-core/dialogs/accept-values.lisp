@@ -16,6 +16,7 @@
   ((queries :accessor queries :initform (make-hash-table :test #'equal))
    ;; This is an ordered sequence used by next/prev commands.
    (queries* :accessor queries* :initform (make-array 0 :adjustable t :fill-pointer t))
+   (av-record :accessor av-record :initform nil)
    (selected-query :accessor selected-query :initform nil)
    (accepting-query :accessor accepting-query :initform nil)
    (continuation :reader continuation :initarg :continuation)
@@ -62,6 +63,7 @@
          (av-record (updating-output (stream)
                       (display-accept-values frame stream)
                       (fresh-line stream))))
+    (setf (av-record frame) av-record)
     (when-let* ((qid (initially-select-query-identifier frame))
                 (query (find qid (queries* frame) :key #'query-identifier)))
       (when (modify-initial-query frame)
@@ -429,7 +431,13 @@
     (if own-window
         (run-frame-top-level frame)
         (letf (((frame-command-table (pane-frame stream)) 'accept-values))
-          (accept-values-top-level frame)))))
+          (unwind-protect (accept-values-top-level frame)
+            (when-let ((record (av-record frame)))
+              (multiple-value-bind (cx cy)
+                  (output-record-start-cursor-position record)
+                (erase-output-record record stream nil)
+                (setf (stream-cursor-position stream)
+                      (values cx cy)))))))))
 
 (defmacro accepting-values ((&optional (stream t) &rest args)
                             &body body)
