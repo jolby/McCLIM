@@ -709,7 +709,7 @@
 
 (defun make-application-frame (frame-name
                                &rest options
-                               &key (frame-manager nil frame-manager-p)
+                               &key frame-manager
                                     enable
                                     (state nil state-supplied-p)
                                     save-under (frame-class frame-name)
@@ -717,10 +717,8 @@
   (declare (ignore save-under))
   (with-keywords-removed (options (:frame-manager :enable :state
                                    :save-under :frame-class))
-    (let ((frame (apply #'make-instance frame-class
-                        :name frame-name
-                        options)))
-      (when frame-manager-p
+    (let ((frame (apply #'make-instance frame-class :name frame-name options)))
+      (when frame-manager
         (adopt-frame frame-manager frame)
         (cond ((or enable (eq state :enabled))
                (enable-frame frame))
