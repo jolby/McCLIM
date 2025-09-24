@@ -53,7 +53,7 @@
    ;; (frame-class :initarg :frame-class)
    )
   (:menu-bar nil)
-  (:pane (make-pane :application :width :compute :height :compute)))
+  (:pane (make-pane :application :min-width 480 :min-height 360)))
 
 (defun accept-values-top-level (frame)
   (let* ((*command-parser* #'menu-command-parser)
@@ -79,7 +79,8 @@
                          (accept-values-resynchronize frame)))))
               (loop
                 (when needs-redisplay
-                  (redisplay-output-record av-record stream nil)
+                  (with-overflow-actions (stream :allow :allow)
+                    (redisplay-output-record av-record stream nil))
                   (setq needs-redisplay nil))
                 (when-let ((results (last-results frame)))
                   (return-from accept-values-top-level

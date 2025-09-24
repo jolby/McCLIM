@@ -278,6 +278,13 @@ add output recording facilities. It is not instantiable."))
   `(letf (((stream-end-of-page-action ,stream) ,action))
      ,@body))
 
+(defmacro with-overflow-actions ((stream end-of-line-action end-of-page-action)
+                                 &body body)
+  (with-stream-designator (stream '*standard-input*)
+    `(letf (((stream-end-of-line-action ,stream) ,end-of-line-action)
+            ((stream-end-of-page-action ,stream) ,end-of-page-action))
+       ,@body)))
+
 ;;; FIXME make this macro a base for CHANGING-SPACE-REQUIREMENTS (w/o frames)
 ;;; and make it also collect SCROLL-EXTENT requests.
 (defvar *changing-stream* nil)
