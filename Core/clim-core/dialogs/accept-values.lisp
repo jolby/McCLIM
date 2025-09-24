@@ -169,12 +169,13 @@
                       (query-current-value query)))
              (stream (make-instance 'standard-input-editing-stream :stream stream)))
         (multiple-value-bind (value ptype)
-            (accept (query-ptype query) :stream stream :prompt nil
-                                        :default value
-                                        :default-type nil
-                                        :insert-default t)
-          (erase-input-buffer stream)
-          (erase-output-record (%stream-editing-record stream) stream nil)
+            (unwind-protect
+                 (accept (query-ptype query) :stream stream :prompt nil
+                                             :default value
+                                             :default-type nil
+                                             :insert-default t)
+              (erase-input-buffer stream)
+              (erase-output-record (%stream-editing-record stream) stream nil))
           (setf (query-current-value query) value
                 (query-current-ptype query) ptype
                 (query-changed-p query) t
