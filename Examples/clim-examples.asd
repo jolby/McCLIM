@@ -46,7 +46,6 @@
                (:file "pixmaps")
                (:file "render-image-tests")
                (:file "image-viewer")
-               (:file "accepting-values")
                (:file "accepting-values-test")
                (:file "graph-toy")
                (:file "coordinate-swizzling")
