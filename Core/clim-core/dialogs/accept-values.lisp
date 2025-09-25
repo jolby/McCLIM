@@ -178,7 +178,6 @@
                               query
                               (query-identifier query)))))
 
-
 
 (defun accept-query (stream query view)
   (declare (ignore view))
@@ -202,6 +201,20 @@
     (error (c)
       (format *debug-io* "error is ~a~%" c)
       (setf (query-invalid-p query) c))))
+
+(define-accept-values-command (com-change-query)
+    ((query-identifier 't)
+     (new-value 't))
+  (when-let* ((av *accepting-values-stream*)
+              (query (find-av-query query-identifier av)))
+    (if (presentation-typep new-value (query-ptype query))
+        (setf (query-current-ptype query) (query-ptype query)
+              (query-current-value query) new-value
+              (query-changed-p query) t)
+        (setf (query-current-ptype query) nil
+              (query-current-value query) new-value
+              (query-invalid-p query) t
+              (query-changed-p query) t))))
 
 (define-accept-values-command (com-edit-query)
     ((query 'accepting-values-query :gesture :edit))
