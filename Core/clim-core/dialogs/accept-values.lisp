@@ -126,6 +126,9 @@
 (defmethod run-frame-top-level ((frame accept-values) &key &allow-other-keys)
   (accept-values-top-level frame))
 
+(defmethod stream-default-view ((stream accept-values))
+  +textual-dialog-view+)
+
 (add-menu-item-to-command-table 'accept-values "Accepting Values"
                                 :divider nil
                                 :text-style (make-text-style nil :italic :normal)
@@ -165,14 +168,16 @@
       (display-exit-boxes frame stream view))))
 
 ;;; This function is called instead of ACCEPT-1 in STREAM-ACCEPT.
-(defgeneric query-for-accept (stream query view &rest args)
-  (:method ((stream accept-values) query view &rest args)
+(defgeneric query-for-accept (stream query &rest args)
+  (:method ((stream accept-values) query &rest args)
     (declare (ignore args))
     (if-let ((accepting (accepting-query stream)))
       (setf (accepting-query stream)
             (with-new-output-record (stream)
               (format stream " ")))
-      (accept-present-default (query-ptype query) stream view
+      (accept-present-default (query-ptype query)
+                              stream
+                              (query-view query)
                               (query-current-value query)
                               (query-current-ptype query)
                               query
@@ -330,7 +335,6 @@
 ;;; to call ACCEPT.
 (defmethod stream-accept ((stream accept-values) ptype &rest args
                           &key default default-type
-                               (view +textual-view+)
                           &allow-other-keys)
   (assert (presentation-subtypep default-type ptype))
   (when (and (null default-type) (presentation-typep default ptype))
@@ -353,9 +357,9 @@
                                               :text-face (if selectedp
                                                              :bold
                                                              :roman))
-                  (apply #'prompt-for-accept stream ptype view
+                  (apply #'prompt-for-accept stream ptype (query-view query)
                          :display-default nil args)
-                  (apply #'query-for-accept stream query view args))))))
+                  (apply #'query-for-accept stream query args))))))
     (let ((changed-p (query-changed-p query)))
       (setf (query-changed-p query) nil)
       (values (query-current-value query)
@@ -366,7 +370,7 @@
 ;;; be updated accordingly.
 (defun ensure-query (stream ptype &rest args
                      &key prompt (query-identifier prompt)
-                          default default-type view
+                          default default-type (view (stream-default-view stream))
                      &allow-other-keys)
   (declare (ignore args))
   (check-type stream accept-values)
@@ -409,7 +413,8 @@
 ;;; the presentation-type and default parameters. This method may be ignorant
 ;;; whether it is really the "default" value.
 (define-default-presentation-method accept-present-default
-    (type stream view default default-supplied-p present-p query-identifier)
+    (type stream (view textual-dialog-view)
+     default default-supplied-p present-p query-identifier)
   (incf (counter present-p))
   (if default-supplied-p
       (present default type :stream stream :view view)
@@ -507,7 +512,7 @@
         (apply #'values result))
       (call-next-method)))
 
-(defmethod query-for-accept :around ((stream accept-values) query view &rest args)
+(defmethod query-for-accept :around ((stream accept-values) query &rest args)
   (declare (ignore query args))
   (if (align-prompts stream)
       (let (result)
