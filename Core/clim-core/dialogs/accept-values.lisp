@@ -184,28 +184,10 @@
                               (query-identifier query)))))
 
 
-(defun accept-query (stream query view)
-  (declare (ignore view))
-  (handler-case
-      (let* ((value (unless (query-replace-p query)
-                      (query-current-value query)))
-             (stream (make-instance 'standard-input-editing-stream :stream stream)))
-        (multiple-value-bind (value ptype)
-            (unwind-protect
-                 (accept (query-ptype query) :stream stream :prompt nil
-                                             :default value
-                                             :default-type nil
-                                             :insert-default t)
-              (erase-input-buffer stream)
-              (erase-output-record (%stream-editing-record stream) stream nil))
-          (setf (query-current-value query) value
-                (query-current-ptype query) ptype
-                (query-changed-p query) t
-                (query-replace-p query) nil
-                (query-invalid-p query) nil)))
-    (error (c)
-      (format *debug-io* "error is ~a~%" c)
-      (setf (query-invalid-p query) c))))
+(defun accept-query (stream query)
+  (funcall-presentation-generic-function
+   accept (query-ptype query) stream (query-view query)
+   :query-identifier (query-identifier query)))
 
 (define-accept-values-command (com-change-query)
     ((query-identifier 't)
@@ -232,7 +214,7 @@
           (with-cursor-off (cursor)
             (setf (cursor-position cursor)
                   (output-record-position record))
-            (accept-query stream query (query-view query)))))
+            (accept-query stream query))))
       (redisplay-output-record (query-record query) stream))))
 
 (define-accept-values-command (com-edit-selected-query :keystroke :return)
@@ -420,6 +402,30 @@
       (present default type :stream stream :view view)
       (with-text-face (stream :italic)
         (describe-presentation-type (query-ptype present-p) stream 1))))
+
+(define-default-presentation-method accept
+    (type stream (view textual-dialog-view) &key query-identifier)
+  (let ((query (find-av-query query-identifier *accepting-values-stream*)))
+    (handler-case
+        (let* ((value (unless (query-replace-p query)
+                        (query-current-value query)))
+               (ie-stream (make-instance 'standard-input-editing-stream :stream stream)))
+          (multiple-value-bind (value ptype)
+              (unwind-protect
+                   (accept (query-ptype query) :stream ie-stream :prompt nil
+                                               :default value
+                                               :default-type nil
+                                               :insert-default t)
+                (erase-input-buffer ie-stream)
+                (erase-output-record (%stream-editing-record ie-stream) ie-stream nil))
+            (setf (query-current-value query) value
+                  (query-current-ptype query) ptype
+                  (query-changed-p query) t
+                  (query-replace-p query) nil
+                  (query-invalid-p query) nil)))
+      (error (c)
+        (format *debug-io* "error is ~a~%" c)
+        (setf (query-invalid-p query) c)))))
 
 (defmethod accept-values-resynchronize ((frame accept-values))
   (incf (generation frame)))
