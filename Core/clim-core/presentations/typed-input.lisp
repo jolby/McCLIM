@@ -157,12 +157,15 @@
 
 (define-presentation-generic-function %accept accept
   (type-key parameters options type stream view
-   &key default default-type &allow-other-keys))
+   &key default default-type &allow-other-keys)
+  (:argument-precedence-order view type-key type stream))
 
 (define-presentation-generic-function %accept-present-default
   accept-present-default
   (type-key parameters options type
-            stream view default default-supplied-p present-p query-identifier))
+            stream view default default-supplied-p present-p query-identifier)
+  (:argument-precedence-order view type-key type stream
+                              default default-supplied-p present-p query-identifier))
 
 ;;; A convenience trampoline. This function is not specified.
 (defun accept-present-default (ptype stream view
