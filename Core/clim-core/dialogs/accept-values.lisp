@@ -317,7 +317,6 @@
 ;;; to call ACCEPT.
 (defmethod stream-accept ((stream accept-values) ptype &rest args
                           &key default default-type
-                               query-identifier
                                (view +textual-view+)
                           &allow-other-keys)
   (assert (presentation-subtypep default-type ptype))
@@ -329,7 +328,8 @@
            (selectedp (equal selected query))
            (real-stream (encapsulating-stream-stream stream)))
       (setf (query-record query)
-            (updating-output (real-stream :unique-id query-identifier
+            (updating-output (real-stream :unique-id (query-identifier query)
+                                          :id-test #'equal
                                           :cache-value (cons selectedp generation)
                                           :cache-test #'equal)
               (with-output-as-presentation
@@ -408,9 +408,10 @@
 
 (defmethod invoke-accept-values-command-button
     ((stream accept-values) continuation view prompt
-     &key documentation query-identifier cache-value cache-test resynchronize)
+     &key documentation (query-identifier prompt) cache-value cache-test resynchronize)
   (declare (ignore documentation resynchronize cache-value cache-test))
-  (updating-output (stream :unique-id query-identifier)
+  (updating-output (stream :unique-id query-identifier
+                           :id-test #'equal)
     (with-output-as-presentation (stream `(com-query-button ,continuation)
                                          '(command :command-table accept-values))
       (etypecase prompt
