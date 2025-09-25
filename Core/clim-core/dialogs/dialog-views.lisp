@@ -3,10 +3,11 @@
 ;;; ---------------------------------------------------------------------------
 ;;;
 ;;;  (c) Copyright 2005 by Tim Moore <moore@bricoworks.com>
+;;;  (c) Copyright 2025 by Daniel Kochmański <daniel@turtleware.eu>
 ;;;
 ;;; ---------------------------------------------------------------------------
 ;;;
-;;; Classes for the gadget dialog views. Eventually.
+;;; Classes and presentation methods for the gadget dialog views.
 
 (in-package #:clim-internals)
 
@@ -23,10 +24,9 @@
               (variable-name (alexandria:symbolicate '+ name '-view+))
               (class (c2mop:ensure-finalized (find-class name)))
               (slots (c2mop:class-slots class))
-              (slot-initargs (alexandria:mappend #'c2mop:slot-definition-initargs slots))
-              (default-initargs (map 'list #'first (c2mop:class-default-initargs class)))
-              ;; REMOVE-DUPLICATES is a workaround for an SBCL bug
-              (allowed-initargs (union (remove-duplicates slot-initargs) default-initargs))
+              (slot-initargs (mappend #'c2mop:slot-definition-initargs slots))
+              (default-initargs (mapcar #'car (c2mop:class-default-initargs class)))
+              (allowed-initargs (union slot-initargs default-initargs))
               (parameters (map 'list (alexandria:compose #'intern #'string)
                                allowed-initargs)))
          `(progn
@@ -60,13 +60,9 @@
       (apply #'make-pane (view-gadget-name view) initargs))))
 
 (defmethod make-output-record-from-view ((view gadget-view) stream query-identifier &rest initargs)
-  (updating-output (stream
-                    :cache-value t      ; don't redisplay
-                    :unique-id query-identifier
-                    :record-type 'accepting-values-record)
-    (let ((gadget (apply #'make-gadget-pane-from-view view stream initargs)))
-      (with-output-as-gadget (stream)
-        gadget))))
+  (let ((gadget (apply #'make-gadget-pane-from-view view stream initargs)))
+    (with-output-as-gadget (stream)
+      gadget)))
 
 (defun %standard-value-changed-callback (query-identifier &optional value-transform)
   ;; Return a function to be used as value-changed-callback of a
@@ -84,6 +80,27 @@
                          value)))
       (throw-object-ptype `(com-change-query ,query-identifier ,new-value)
                           '(command :command-table accept-values)))))
+
+(defmacro define-dialog-accept-methods ((type view &optional default) &body body)
+  `(progn
+     (define-presentation-method accept-present-default
+         ((type ,type) stream (view ,view) default default-supplied-p
+          present-p query-identifier)
+       (declare (ignore present-p))
+       (updating-output (stream
+                         :cache-test (constantly t)
+                         :unique-id query-identifier
+                         :id-test #'equal)
+         (unless default-supplied-p
+           (setq default ,default))
+         ,@body))
+     (define-presentation-method accept
+         ((type ,type) stream (view ,view) &key default query-identifier)
+       (updating-output (stream
+                         :cache-test (constantly t)
+                         :unique-id query-identifier
+                         :id-test #'equal)
+         ,@body))))
 
 ;;; Use textual-dialog-view as default for Views not implemented
 
@@ -107,25 +124,12 @@
                                          :default default
                                          :default-type default-type))
 
-;;; toggle-button-view
-
-(define-presentation-method accept-present-default
-    ((type boolean) stream (view toggle-button-view) default default-supplied-p
-     present-p query-identifier)
-  (declare (ignore present-p))
-  (unless default-supplied-p
-    (setq default nil))
+(define-dialog-accept-methods (boolean toggle-button-view)
   (make-output-record-from-view view stream query-identifier
-                                :value default
-                                :value-changed-callback
-                                (%standard-value-changed-callback query-identifier)))
+   :value default
+   :value-changed-callback (%standard-value-changed-callback query-identifier)))
 
-;;; radio-box-view
-
-(define-presentation-method accept-present-default
-    ((type completion) stream (view radio-box-view) default default-supplied-p
-     present-p query-identifier)
-  (declare (ignore default-supplied-p present-p))
+(define-dialog-accept-methods (completion radio-box-view)
   (let* ((buttons (loop for choice in sequence
                         collect (make-pane 'toggle-button
                                            :indicator-type :one-of
@@ -133,185 +137,113 @@
                                            :label (funcall name-key choice))))
          (selection (find default buttons :test test :key #'gadget-id)))
     (make-output-record-from-view view stream query-identifier
-                                  :choices buttons
-                                  :current-selection selection
-                                  :value-changed-callback
-                                  (%standard-value-changed-callback
-                                   query-identifier #'gadget-id))))
+     :choices buttons
+     :current-selection selection
+     :value-changed-callback (%standard-value-changed-callback
+                              query-identifier #'gadget-id))))
 
-;;; check-box-view
-
-(define-presentation-method accept-present-default
-    ((type subset-completion) stream (view check-box-view) default default-supplied-p
-     present-p query-identifier)
-  (declare (ignore default-supplied-p present-p))
-  (let* ((buttons (loop for choice in sequence collect
-                                               (make-pane 'toggle-button
-                                                          :indicator-type :some-of
-                                                          :id (funcall value-key choice)
-                                                          :label (funcall name-key choice))))
+(define-dialog-accept-methods (subset-completion check-box-view)
+  (let* ((buttons (loop for choice in sequence
+                        collect (make-pane 'toggle-button
+                                           :indicator-type :some-of
+                                           :id (funcall value-key choice)
+                                           :label (funcall name-key choice))))
          (selection (remove-if-not (lambda (x)
                                      (find (gadget-id x) default :test test))
                                    buttons)))
     (make-output-record-from-view view stream query-identifier
-                                  :choices buttons
-                                  :current-selection selection
-                                  :value-changed-callback
-                                  (%standard-value-changed-callback
-                                   query-identifier (lambda (item)
-                                                      (map 'list #'gadget-id item))))))
+     :choices buttons
+     :current-selection selection
+     :value-changed-callback (%standard-value-changed-callback
+                              query-identifier (lambda (item)
+                                                 (map 'list #'gadget-id item))))))
 
-;;; option-pane-view
-
-(define-presentation-method accept-present-default
-    ((type completion) stream (view option-pane-view) default default-supplied-p
-     present-p query-identifier)
-  (declare (ignore default-supplied-p present-p))
+(define-dialog-accept-methods (completion option-pane-view)
   (flet ((generate-callback (query-identifier)
            (lambda (pane item)
              (declare (ignore pane))
-             (when *accepting-values-stream*
-               (when-let ((query (find query-identifier
-                                       (queries *accepting-values-stream*)
-                                       :key #'query-identifier :test #'equal)))
-                 (setf (value query) item)
-                 (setf (changedp query) t))))))
+             (com-change-query query-identifier item))))
     (make-output-record-from-view view stream query-identifier
-                                  :mode :exclusive
-                                  :test test
-                                  :value default
-                                  :name-key name-key
-                                  :value-key value-key
-                                  :items sequence
-                                  :value-changed-callback (generate-callback query-identifier))))
+     :mode :exclusive
+     :test test
+     :value default
+     :name-key name-key
+     :value-key value-key
+     :items sequence
+     :value-changed-callback (generate-callback query-identifier))))
 
-;;; list-pane-view
-
-(define-presentation-method accept-present-default
-    ((type completion) stream (view list-pane-view) default default-supplied-p
-     present-p query-identifier)
-  (declare (ignore default-supplied-p present-p))
+(define-dialog-accept-methods (completion list-pane-view)
   (make-output-record-from-view view stream query-identifier
-                                :mode :exclusive
-                                :test test
-                                :value default
-                                :name-key name-key
-                                :value-key value-key
-                                :items sequence
-                                :value-changed-callback
-                                (%standard-value-changed-callback query-identifier)))
+   :mode :exclusive
+   :test test
+   :value default
+   :name-key name-key
+   :value-key value-key
+   :items sequence
+   :value-changed-callback (%standard-value-changed-callback query-identifier)))
 
-(define-presentation-method accept-present-default
-    ((type subset-completion) stream (view list-pane-view) default default-supplied-p
-     present-p query-identifier)
-  (declare (ignore default-supplied-p present-p))
+(define-dialog-accept-methods (subset-completion list-pane-view)
   (make-output-record-from-view view stream query-identifier
-                                :mode :nonexclusive
-                                :test test
-                                :value default
-                                :name-key name-key
-                                :value-key value-key
-                                :items sequence
-                                :value-changed-callback
-                                (%standard-value-changed-callback query-identifier)))
+   :mode :nonexclusive
+   :test test
+   :value default
+   :name-key name-key
+   :value-key value-key
+   :items sequence
+   :value-changed-callback (%standard-value-changed-callback query-identifier)))
 
-;;; slider-view
-
-(define-presentation-method accept-present-default
-    ((type real) stream (view slider-view) default default-supplied-p
-     present-p query-identifier)
-  (declare (ignore default-supplied-p present-p))
+(define-dialog-accept-methods (real slider-view)
   (make-output-record-from-view view stream query-identifier
-                                :value default
-                                :max-value high ; presentation parameter
-                                :min-value low  ; presentation parameter
-                                :show-value-p t
-                                :value-changed-callback (%standard-value-changed-callback query-identifier)))
+   :value default
+   :max-value high ; presentation parameter
+   :min-value low  ; presentation parameter
+   :show-value-p t
+   :value-changed-callback (%standard-value-changed-callback query-identifier)))
 
-(define-presentation-method accept-present-default
-    ((type integer) stream (view slider-view) default default-supplied-p
-     present-p query-identifier)
-  (declare (ignore default-supplied-p present-p))
+(define-dialog-accept-methods (integer slider-view)
   (make-output-record-from-view view stream query-identifier
-                                :value default
-                                :max-value high ; presentation parameter
-                                :min-value low  ; presentation parameter
-                                :show-value-p t
-                                :number-of-quanta (1+ (- high low))
-                                :value-changed-callback
-                                (%standard-value-changed-callback query-identifier #'round)))
+   :value default
+   :max-value high ; presentation parameter
+   :min-value low  ; presentation parameter
+   :show-value-p t
+   :number-of-quanta (1+ (- high low))
+   :value-changed-callback (%standard-value-changed-callback query-identifier #'round)))
 
-;;; text-field
-
-(define-presentation-method accept-present-default
-    ((type string) stream (view text-field-view) default default-supplied-p
-                   present-p query-identifier)
-  (declare (ignore present-p))
-  (unless default-supplied-p
-    (setf default ""))
-  (let* ((width (or (getf (view-gadget-initargs view) :width)
-                    (- (stream-cursor-final-position stream)
-                       (stream-cursor-initial-position stream))))
+(define-dialog-accept-methods (string text-field-view "")
+  (let* ((width (or (getf (view-gadget-initargs view) :width) 200))
          (gadget (make-gadget-pane-from-view view stream
-                                             :width width
-                                             :value default
-                                             :value-changed-callback
-                                             (%standard-value-changed-callback query-identifier))))
-    (updating-output (stream
-                      :cache-value t    ; don't redisplay
-                      :unique-id query-identifier
-                      :record-type 'accepting-values-record)
-      (with-output-as-presentation (stream query-identifier 'selectable-query
-                                           :single-box t)
-        (surrounding-output-with-border (stream :shape :rounded
-                                                :radius 3 :background clim:+background-ink+
-                                                :foreground clim:+foreground-ink+
-                                                :move-cursor t)
-          (with-output-as-gadget (stream)
-            gadget))))))
+                  :width width
+                  :value default
+                  :value-changed-callback (%standard-value-changed-callback query-identifier))))
+    (surrounding-output-with-border (stream :shape :rounded
+                                            :radius 3
+                                            :background clim:+background-ink+
+                                            :foreground clim:+foreground-ink+
+                                            :move-cursor t)
+      (with-output-as-gadget (stream)
+        gadget))))
 
-;;; text-editor-view
 
-(define-presentation-method accept-present-default
-    ((type string) stream (view text-editor-view) default default-supplied-p
-     present-p query-identifier)
-  (declare (ignore present-p))
-  (unless default-supplied-p
-    (setf default ""))
+(define-dialog-accept-methods (string text-editor-view "")
   (let ((gadget (make-gadget-pane-from-view view stream
                                             :value default
-                                            :value-changed-callback
-                                            (%standard-value-changed-callback query-identifier))))
-    (updating-output (stream
-                      :cache-value t    ; don't redisplay
-                      :unique-id query-identifier
-                      :record-type 'accepting-values-record)
-      (with-output-as-presentation (stream query-identifier 'selectable-query
-                                           :single-box t)
-        (surrounding-output-with-border (stream :shape :rounded
-                                                :radius 3 :background clim:+background-ink+
-                                                :foreground clim:+foreground-ink+
-                                                :move-cursor t)
-          (with-output-as-gadget (stream)
-            gadget))))))
+                                            :value-changed-callback (%standard-value-changed-callback query-identifier))))
+    (surrounding-output-with-border (stream :shape :rounded
+                                            :radius 3
+                                            :background clim:+background-ink+
+                                            :foreground clim:+foreground-ink+
+                                            :move-cursor t)
+      (with-output-as-gadget (stream)
+        gadget))))
 
 ;;; A gadget that's not in the spec but which would  be useful.
 (defclass pop-up-menu-view (gadget-dialog-view)
-  ()
-  (:documentation "A dialog view that presents the elements of a
-COMPLETION presentation type as a pop-up menu."))
-
-(defparameter +pop-up-menu-view+ (make-instance 'pop-up-menu-view))
-
-;;; By storing these parameters and options from the COMPLETION
-;;; presentation type  in this object, we avoid having to dig them
-;;; out of the presentation type on each call to select-query. That
-;;; would not be possible if we are accepting a subtype of COMPLETION.
-(defclass av-pop-up-menu-record (accepting-values-record)
   ((pop-up-sequence :accessor pop-up-sequence :initform nil)
    (pop-up-test :accessor pop-up-test :initform nil)
    (pop-up-value-key :accessor pop-up-value-key :initform nil)
-   (pop-up-name-key :accessor pop-up-name-key :initform nil)))
+   (pop-up-name-key :accessor pop-up-name-key :initform nil))
+  (:documentation "A dialog view that presents the elements of a
+COMPLETION presentation type as a pop-up menu."))
 
 (define-presentation-method accept-present-default
     ((type completion) stream (view pop-up-menu-view)
@@ -320,38 +252,28 @@ COMPLETION presentation type as a pop-up menu."))
   (unless default-supplied-p
     (setq default (funcall value-key (elt sequence 0))))
   (let ((record (updating-output (stream :unique-id query-identifier
-                                  :cache-value default
-                                  :record-type 'av-pop-up-menu-record)
-                  (with-output-as-presentation
-                      (stream query-identifier 'selectable-query)
-                    (surrounding-output-with-border
-                        (stream :shape :inset :move-cursor t)
-                      (write-string (funcall name-key default) stream))))))
-    (setf (pop-up-sequence record) sequence)
-    (setf (pop-up-test record) test)
-    (setf (pop-up-value-key record) value-key)
-    (setf (pop-up-name-key record) name-key)
+                                         :id-test #'equal
+                                         :cache-value default)
+                  (surrounding-output-with-border
+                      (stream :shape :inset :move-cursor t)
+                    (write-string (funcall name-key default) stream)))))
+    (setf (pop-up-sequence view) sequence)
+    (setf (pop-up-test view) test)
+    (setf (pop-up-value-key view) value-key)
+    (setf (pop-up-name-key view) name-key)
     record))
 
-(defmethod select-query (stream query (record av-pop-up-menu-record))
-  (declare (ignore stream))
-  (let* ((value-key (pop-up-value-key record))
-         (name-key (pop-up-name-key record)))
+(define-presentation-method accept
+    ((type completion) stream (view pop-up-menu-view) &key query-identifier)
+  (let* ((value-key (pop-up-value-key view))
+         (name-key (pop-up-name-key view)))
     (multiple-value-bind (new-value item event)
         (menu-choose (map 'list
                           #'(lambda (item)
                               `(,(funcall name-key item)
-                                 :value ,(funcall value-key item)))
-                          (pop-up-sequence record)))
+                                :value ,(funcall value-key item)))
+                          (pop-up-sequence view))
+                     :associated-window stream)
       (declare (ignore item))
       (when event
-        (setf (value query) new-value)
-        (setf (changedp query) t)))))
-
-(defmethod deselect-query (stream query (record av-pop-up-menu-record))
-  (declare (ignore stream query))
-  nil)
-
-(defmethod finalize-query-record (query (record av-pop-up-menu-record))
-  (declare (ignore query))
-  nil)
+        (com-change-query query-identifier new-value)))))
