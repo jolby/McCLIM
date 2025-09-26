@@ -349,6 +349,7 @@ in an equalp hash table")
           (compute-new-output-records/invoke-displayer record stream)
           (add-to-map parent-cache record  unique-id id-test))
         (progn
+          (stream-close-text-output-record stream)
           ;; FIXME update ID-TEST and PARENT-UPDATING-OUTPUT? -- jd 2025-02-13
           (setf (output-record-displayer record)  continuation
                 (parent-cache record)             parent-cache
