@@ -389,11 +389,16 @@
   (space-requirement-combine #'+ sr1 sr2))
 
 (defun space-requirement+* (sr &key (width  0) (min-width  0) (max-width  0)
-                                    (height 0) (min-height 0) (max-height 0))
-  (let ((new-req (make-space-requirement
-                  :width  width  :min-width  min-width  :max-width  max-width
-                  :height height :min-height min-height :max-height max-height)))
-    (space-requirement+ sr new-req)))
+                                 (height 0) (min-height 0) (max-height 0))
+  (let ((ws (make-bound (+ (space-requirement-width sr) width)
+                        (+ (space-requirement-min-width sr) min-width)
+                        (+ (space-requirement-max-width sr) max-width)))
+        (hs (make-bound (+ (space-requirement-height sr) height)
+                        (+ (space-requirement-min-height sr) min-height)
+                        (+ (space-requirement-max-height sr) max-height))))
+    (make-space-requirements (make-size-req ws hs)
+                             (space-requirement-padding sr)
+                             (space-requirement-margins sr))))
 
 ;;; McCLIM extension.
 (defmethod equals ((a space-requirement) (b space-requirement))
