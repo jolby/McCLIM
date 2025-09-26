@@ -96,11 +96,17 @@
          ,@body))
      (define-presentation-method accept
          ((type ,type) stream (view ,view) &key default query-identifier)
-       (updating-output (stream
-                         :cache-test (constantly t)
-                         :unique-id query-identifier
-                         :id-test #'equal)
-         ,@body))))
+       (if-let ((av-stream *accepting-values-stream*))
+         (query-record (find-av-query query-identifier av-stream))
+         (accepting-values (stream)
+           (accept type :stream stream :view view :default default
+                        :query-identifier query-identifier :prompt nil))))))
+
+;;; Yay, calling AV from the command line. This is a gimmick and may need work.
+;;; Example: (accept '(integer 0 10) :view clim:+slider-view+)
+(defmethod stream-accept (stream ptype &rest args)
+  (accepting-values (stream :own-window t)
+    (apply #'accept ptype :stream stream args)))
 
 ;;; Use textual-dialog-view as default for Views not implemented
 
@@ -200,7 +206,7 @@
    :show-value-p t
    :value-changed-callback (%standard-value-changed-callback query-identifier)))
 
-(define-dialog-accept-methods (integer slider-view)
+(define-dialog-accept-methods (integer slider-view low)
   (make-output-record-from-view view stream query-identifier
    :value default
    :max-value high ; presentation parameter
