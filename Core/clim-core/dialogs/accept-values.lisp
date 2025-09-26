@@ -173,9 +173,15 @@
     (declare (ignore args))
     (let ((real-stream (encapsulating-stream-stream stream)))
       (if (accepting-query stream)
-          (funcall-presentation-generic-function
-           accept (query-ptype query) real-stream (query-view query)
-           :query-identifier (query-identifier query))
+          ;; We estabilishes the same environment in which the query record has
+          ;; been created. This is necessary for UPDATING-OUTPUT to work.
+          (let* ((record (query-record query))
+                 (parent (output-record-parent record))
+                 (*current-updating-output* (parent-cache record)))
+            (with-stream-draw-record (real-stream parent)
+              (funcall-presentation-generic-function
+               accept (query-ptype query) real-stream (query-view query)
+               :query-identifier (query-identifier query))))
           (accept-present-default (query-ptype query)
                                   real-stream
                                   (query-view query)
