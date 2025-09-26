@@ -214,7 +214,8 @@
                                                 :unique-id unique
                                                 :unique-id-test #'equal))
              (region (if oldrec (copy-bounding-rectangle oldrec) +nowhere+))
-             (newrec (updating-output (stream :unique-id unique :id-test #'equal)
+             (newrec (updating-output (stream :unique-id unique :id-test #'equal
+                                              :parent-cache stream)
                        (highlight-presentation record stream state))))
         (dispatch-repaint stream (region-union region newrec)))
       (highlight-output-record-tree record stream state)))
