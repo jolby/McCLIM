@@ -74,7 +74,7 @@
   (:default-initargs
    :query-identifier    (alexandria:required-argument :query-identifier)
    :query-ptype         (alexandria:required-argument :query-ptype)
-   ;; :query-record        (alexandria:required-argument :query-record)
+   :query-record        nil
    :query-default-value (alexandria:required-argument :query-default-value)
    :query-default-ptype (alexandria:required-argument :query-default-ptype)
    :query-current-value (alexandria:required-argument :query-current-value)
@@ -171,24 +171,20 @@
 (defgeneric query-for-accept (stream query &rest args)
   (:method ((stream accept-values) query &rest args)
     (declare (ignore args))
-    (if-let ((accepting (accepting-query stream)))
-      (setf (accepting-query stream)
-            (with-new-output-record (stream)
-              (format stream " ")))
-      (accept-present-default (query-ptype query)
-                              stream
-                              (query-view query)
-                              (query-current-value query)
-                              (query-current-ptype query)
-                              query
-                              (query-identifier query)))))
+    (let ((real-stream (encapsulating-stream-stream stream)))
+      (if (accepting-query stream)
+          (funcall-presentation-generic-function
+           accept (query-ptype query) real-stream (query-view query)
+           :query-identifier (query-identifier query))
+          (accept-present-default (query-ptype query)
+                                  real-stream
+                                  (query-view query)
+                                  (query-current-value query)
+                                  (query-current-ptype query)
+                                  query
+                                  (query-identifier query))))))
 
 
-(defun accept-query (stream query)
-  (funcall-presentation-generic-function
-   accept (query-ptype query) stream (query-view query)
-   :query-identifier (query-identifier query)))
-
 (define-accept-values-command (com-change-query)
     ((query-identifier 't)
      (new-value 't))
@@ -206,16 +202,8 @@
 (define-accept-values-command (com-edit-query)
     ((query 'accepting-values-query :gesture :edit))
   (when-let* ((av *accepting-values-stream*))
-    (let ((stream (encapsulating-stream-stream av)))
-      (letf (((accepting-query av) query))
-        (redisplay-output-record (query-record query) stream)
-        (let ((record (accepting-query av))
-              (cursor (stream-text-cursor stream)))
-          (with-cursor-off (cursor)
-            (setf (cursor-position cursor)
-                  (output-record-position record))
-            (accept-query stream query))))
-      (redisplay-output-record (query-record query) stream))))
+    (letf (((accepting-query av) query))
+      (query-for-accept av query))))
 
 (define-accept-values-command (com-edit-selected-query :keystroke :return)
     ()
@@ -231,8 +219,7 @@
           (query-replace-p query) t
           (query-changed-p query) t
           (query-invalid-p query) nil)
-    (redisplay-output-record (query-record query)
-                             (encapsulating-stream-stream av))))
+    (query-for-accept av query)))
 
 (define-accept-values-command (com-reset-selected-query :keystroke :delete)
     ()
@@ -322,26 +309,21 @@
   (when (and (null default-type) (presentation-typep default ptype))
     (setf default-type ptype))
   (let ((query (apply #'ensure-query stream ptype args)))
-    (let* ((generation (generation stream))
-           (selected (selected-query stream))
+    (let* ((selected (selected-query stream))
            (selectedp (equal selected query))
            (real-stream (encapsulating-stream-stream stream)))
-      (setf (query-record query)
-            (updating-output (real-stream :unique-id (query-identifier query)
-                                          :id-test #'equal
-                                          :cache-value (cons selectedp generation)
-                                          :cache-test #'equal)
-              (with-output-as-presentation
-                  (real-stream query 'accepting-values-query :single-box t)
-                (with-drawing-options (stream :ink (if (query-invalid-p query)
-                                                       +dark-red+
-                                                       +foreground-ink+)
-                                              :text-face (if selectedp
-                                                             :bold
-                                                             :roman))
-                  (apply #'prompt-for-accept stream ptype (query-view query)
-                         :display-default nil args)
-                  (apply #'query-for-accept stream query args))))))
+      (with-output-as-presentation
+          (real-stream query 'accepting-values-query :single-box t)
+        (with-drawing-options (stream :ink (if (query-invalid-p query)
+                                               +dark-red+
+                                               +foreground-ink+)
+                                      :text-face (if selectedp
+                                                     :bold
+                                                     :roman))
+          (apply #'prompt-for-accept stream ptype (query-view query)
+                 :display-default nil args)
+          (setf (query-record query)
+                (apply #'query-for-accept stream query args)))))
     (let ((changed-p (query-changed-p query)))
       (setf (query-changed-p query) nil)
       (values (query-current-value query)
@@ -396,36 +378,47 @@
 ;;; whether it is really the "default" value.
 (define-default-presentation-method accept-present-default
     (type stream (view textual-dialog-view)
-     default default-supplied-p present-p query-identifier)
-  (incf (counter present-p))
-  (if default-supplied-p
-      (present default type :stream stream :view view)
-      (with-text-face (stream :italic)
-        (describe-presentation-type (query-ptype present-p) stream 1))))
+          default default-supplied-p present-p query-identifier)
+  (let ((av-stream *accepting-values-stream*))
+    (updating-output (stream :unique-id query-identifier
+                             :id-test #'equal
+                             :cache-test (constantly nil))
+      (unless (accepting-query av-stream)
+        (if default-supplied-p
+            (present default type :stream stream :view view)
+            (with-text-face (stream :italic)
+              (describe-presentation-type type stream 1)))))))
 
 (define-default-presentation-method accept
     (type stream (view textual-dialog-view) &key query-identifier)
-  (let ((query (find-av-query query-identifier *accepting-values-stream*)))
-    (handler-case
-        (let* ((value (unless (query-replace-p query)
-                        (query-current-value query)))
-               (ie-stream (make-instance 'standard-input-editing-stream :stream stream)))
-          (multiple-value-bind (value ptype)
-              (unwind-protect
-                   (accept (query-ptype query) :stream ie-stream :prompt nil
-                                               :default value
-                                               :default-type nil
-                                               :insert-default t)
-                (erase-input-buffer ie-stream)
-                (erase-output-record (%stream-editing-record ie-stream) ie-stream nil))
-            (setf (query-current-value query) value
-                  (query-current-ptype query) ptype
-                  (query-changed-p query) t
-                  (query-replace-p query) nil
-                  (query-invalid-p query) nil)))
-      (error (c)
-        (format *debug-io* "error is ~a~%" c)
-        (setf (query-invalid-p query) c)))))
+  (let* ((av-stream *accepting-values-stream*)
+         (query (find-av-query query-identifier av-stream))
+         (cursor (stream-text-cursor stream))
+         (record (query-record query)))
+    (with-cursor-off (cursor)
+      (setf (cursor-position cursor)
+            (output-record-position record))
+      (redisplay-output-record record stream)
+      (handler-case
+          (let* ((value (unless (query-replace-p query)
+                          (query-current-value query)))
+                 (ie-stream (make-instance 'standard-input-editing-stream :stream stream)))
+            (multiple-value-bind (value ptype)
+                (unwind-protect
+                     (accept (query-ptype query) :stream ie-stream :prompt nil
+                                                 :default value
+                                                 :default-type nil
+                                                 :insert-default t)
+                  (erase-input-buffer ie-stream)
+                  (erase-output-record (%stream-editing-record ie-stream) ie-stream nil))
+              (setf (query-current-value query) value
+                    (query-current-ptype query) ptype
+                    (query-changed-p query) t
+                    (query-replace-p query) nil
+                    (query-invalid-p query) nil)))
+        (error (c)
+          (format *debug-io* "error is ~a~%" c)
+          (setf (query-invalid-p query) c))))))
 
 (defmethod accept-values-resynchronize ((frame accept-values))
   (incf (generation frame)))
