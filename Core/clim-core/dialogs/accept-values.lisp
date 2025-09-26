@@ -193,6 +193,7 @@
     (if (presentation-typep new-value (query-ptype query))
         (setf (query-current-ptype query) (query-ptype query)
               (query-current-value query) new-value
+              (query-invalid-p query) nil
               (query-changed-p query) t)
         (setf (query-current-ptype query) nil
               (query-current-value query) new-value
@@ -513,7 +514,8 @@
 
 (defmethod query-for-accept :around ((stream accept-values) query &rest args)
   (declare (ignore query args))
-  (if (align-prompts stream)
+  (if (and (align-prompts stream)
+           (not (accepting-query stream)))
       (let (result)
         (formatting-cell (stream :align-x :left :align-y :center)
           (setq result (multiple-value-list (call-next-method))))
