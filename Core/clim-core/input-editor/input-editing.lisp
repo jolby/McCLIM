@@ -405,19 +405,3 @@ STREAM-READ-GESTURE."
                     ;; Return a simple string.  XXX Would returning an
                     ;; adjustable string be so bad?
                     (return (subseq result 0))))))
-
-(defun write-token (token stream &key acceptably)
-  "This function is the opposite of `read-token' given the string
-token, it writes it to the interactive stream stream. If `acceptably'
-is true and there are any characters in the token that are delimiter
-gestures (see the macro `with-delimiter-gestures'), then `write-token'
-will surround the token with quotation marks (#\").
-
-Typically, `present' methods will use `write-token' instead of
-`write-string'."
-  (let ((put-in-quotes (and acceptably (some #'delimiter-gesture-p token))))
-    (when put-in-quotes
-      (write-char #\" stream))
-    (write-string token stream)
-    (when put-in-quotes
-      (write-char #\" stream))))
