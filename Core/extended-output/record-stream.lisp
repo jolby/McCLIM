@@ -565,7 +565,7 @@ add output recording facilities. It is not instantiable."))
 
 (defmethod invoke-with-output-to-output-record
     ((stream output-recording-stream) continuation record-type
-     &rest initargs &key parent)
+     &rest initargs &key parent &allow-other-keys)
   (orf record-type 'standard-sequence-output-record)
   (with-keywords-removed (initargs (:parent))
     (let ((new-record (apply #'make-instance record-type initargs)))
