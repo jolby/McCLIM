@@ -186,6 +186,19 @@
                     (cell-min-height record)))
    (stream-add-output-record stream record)))
 
+(defmethod note-output-record-child-changed :before
+    ((record table-output-record) child mode old-position old-bounding-rectangle stream
+     &key difference-set check-overlapping)
+  (declare (ignore difference-set check-overlapping))
+  (format-output-record record stream))
+
+(defmethod note-output-record-child-changed :before
+    ((record text-displayed-output-record)
+     child mode old-position old-bounding-rectangle stream
+     &key difference-set check-overlapping)
+  (declare (ignore difference-set check-overlapping))
+  (rewrap-text-output-record stream record))
+
 
 ;;; Generic block formatting
 (defclass block-output-record-mixin ()
