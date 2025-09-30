@@ -7,6 +7,7 @@
 ;;; ---------------------------------------------------------------------------
 ;;;
 ;;; System definition for the McCLIM debugger.
+(in-package "ASDF-USER")
 
 (defsystem "clim-debugger"
   :description "CLIM debugger application."
@@ -16,5 +17,6 @@ This is a Common Lisp debugger implemented in McCLIM. It uses the
 portable debugger interface developed for the Slime project, and the
 graphical layout is also heavily inspired by Slime."
   :license "LGPL-2.1+"
-  :depends-on ("mcclim" "clouseau" "swank" "slim")
+  :depends-on ("mcclim" "clouseau" "slim"
+               (:feature (:not :swank) "swank"))
   :components ((:file "clim-debugger")))
