@@ -248,86 +248,85 @@
            `(,@(and buffer-start-supplied-p `(:buffer-start ,buffer-start))
              ,@(and rescan-supplied-p `(:rescan ,rescan))))))
 
-;;; For ACCEPT-FROM-STRING, use this barebones input-editing-stream.
-(defclass string-input-editing-stream (input-editing-stream fundamental-character-input-stream)
+;;; ACCEPT-FROM-STRING does not require INPUT-EDITING-STREAM because strings are
+;;; not interactive.
+(defclass string-input-stream (input-stream fundamental-character-input-stream)
   ((input-buffer :accessor stream-input-buffer)
-   (insertion-pointer :accessor stream-insertion-pointer
-                      :initform 0
-                      :documentation "This is not used for anything at any point.")
-   (scan-pointer :accessor stream-scan-pointer
-                 :initform 0
-                 :documentation "This is not used for anything at any point."))
-  (:documentation "An implementation of the input-editing stream
-protocol retrieving gestures from a provided string."))
+   (scan-pointer :accessor stream-scan-pointer :initform 0))
+  (:documentation "An implementation of string-stream for ACCEPT-FROM-STING."))
 
-(defmethod initialize-instance :after ((stream string-input-editing-stream)
+(defmethod initialize-instance :after ((stream string-input-stream)
                                        &key (string (error "A string must be provided"))
-                                         (start 0) (end (length string))
+                                            (start 0)
+                                            (end (length string))
                                        &allow-other-keys)
   (setf (stream-input-buffer stream)
         (replace (make-array (- end start) :fill-pointer (- end start))
                  string :start2 start :end2 end)))
 
-(defmethod stream-element-type ((stream string-input-editing-stream))
+(defmethod stream-zero-pointer ((stream string-input-stream))
+  0)
+
+(defmethod stream-element-type ((stream string-input-stream))
   'character)
 
-(defmethod close ((stream string-input-editing-stream) &key abort)
+(defmethod close ((stream string-input-stream) &key abort)
   (declare (ignore abort)))
 
-(defmethod stream-peek-char ((stream string-input-editing-stream))
+(defmethod stream-peek-char ((stream string-input-stream))
   (or (stream-read-gesture stream :peek-p t)
       :eof))
 
-(defmethod stream-read-char-no-hang ((stream string-input-editing-stream))
+(defmethod stream-read-char-no-hang ((stream string-input-stream))
   (if (> (stream-scan-pointer stream) (length (stream-input-buffer stream)))
       :eof
       (stream-read-gesture stream)))
 
-(defmethod stream-read-char ((stream string-input-editing-stream))
+(defmethod stream-read-char ((stream string-input-stream))
   (stream-read-gesture stream))
 
-(defmethod stream-listen ((stream string-input-editing-stream))
+(defmethod stream-listen ((stream string-input-stream))
   (< (stream-scan-pointer stream) (length (stream-input-buffer stream))))
 
-(defmethod stream-unread-char ((stream string-input-editing-stream) char)
+(defmethod stream-unread-char ((stream string-input-stream) char)
   (stream-unread-gesture stream char))
 
-(defmethod invoke-with-input-editor-typeout ((stream string-input-editing-stream) continuation
+(defmethod invoke-with-input-editor-typeout ((stream string-input-stream) continuation
                                              &key erase)
   (declare (ignore stream continuation erase)))
 
-(defmethod input-editor-format ((stream string-input-editing-stream) format-string
+(defmethod input-editor-format ((stream string-input-stream) format-string
                                 &rest args)
   (declare (ignore stream format-string args)))
 
-(defmethod stream-rescanning-p ((stream string-input-editing-stream))
+(defmethod stream-rescanning-p ((stream string-input-stream))
   t)
 
-(defmethod reset-scan-pointer ((stream string-input-editing-stream)
+(defmethod reset-scan-pointer ((stream string-input-stream)
                                &optional scan-pointer)
   (declare (ignore scan-pointer)))
 
-(defmethod immediate-rescan ((stream string-input-editing-stream)))
+(defmethod immediate-rescan ((stream string-input-stream)))
 
-(defmethod queue-rescan ((stream string-input-editing-stream)))
+(defmethod queue-rescan ((stream string-input-stream)))
 
-(defmethod rescan-if-necessary ((stream string-input-editing-stream)
+(defmethod rescan-if-necessary ((stream string-input-stream)
                                 &optional inhibit-activation)
   (declare (ignore inhibit-activation)))
 
-(defmethod erase-input-buffer ((stream string-input-editing-stream)
+(defmethod erase-input-buffer ((stream string-input-stream)
                                &optional start-position)
   (declare (ignore start-position)))
 
-(defmethod redraw-input-buffer ((stream string-input-editing-stream)
+(defmethod redraw-input-buffer ((stream string-input-stream)
                                 &optional start-position)
   (declare (ignore start-position)))
 
-(defmethod stream-process-gesture ((stream string-input-editing-stream) gesture type)
+(defmethod stream-process-gesture ((stream string-input-stream) gesture type)
   (when (characterp gesture)
     (values gesture type)))
 
-(defmethod stream-read-gesture ((stream string-input-editing-stream)
+(defmethod stream-read-gesture ((stream string-input-stream)
                                 &key peek-p &allow-other-keys)
   (let* ((input-buffer (stream-input-buffer stream))
          (length       (length input-buffer))
@@ -342,7 +341,7 @@ protocol retrieving gestures from a provided string."))
           (unless peek-p
             (incf (stream-scan-pointer stream)))))))
 
-(defmethod stream-unread-gesture ((stream string-input-editing-stream) gesture)
+(defmethod stream-unread-gesture ((stream string-input-stream) gesture)
   (declare (ignore gesture))
   (decf (stream-scan-pointer stream)))
 

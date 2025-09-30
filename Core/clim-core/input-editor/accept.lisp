@@ -151,7 +151,7 @@
         (return-from accept-from-string
           (values default default-type 0))
         (simple-parse-error "Empty string.")))
-  (let ((stream (make-instance 'string-input-editing-stream
+  (let ((stream (make-instance 'string-input-stream
                                :string string :start start :end end)))
     (multiple-value-bind (val ptype)
         (with-keywords-removed (args (:start :end))
@@ -228,7 +228,7 @@
   (apply #'prompt-for-accept stream type view args)
   (apply #'accept-1 stream type args))
 
-(defmethod stream-accept ((stream string-input-editing-stream) type &rest args)
+(defmethod stream-accept ((stream string-input-stream) type &rest args)
   (apply #'accept-1 stream type args))
 
 ;;; KLUDGE: ACCEPT-1 is called WITH-EDITING-INPUT while the input
