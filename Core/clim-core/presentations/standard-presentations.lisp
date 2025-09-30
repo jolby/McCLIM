@@ -986,17 +986,13 @@
                                     (stream input-editing-stream)
                                     (view textual-view)
                                     &key &allow-other-keys)
-  (with-input-context (type) (object type-var)
-      (loop with string = (read-token stream)
-            for or-type in types
-            do (handler-case
-                   (progn
-                     (return (accept-from-string or-type string :view view)))
-                 (parse-error ()))
-            finally (simple-parse-error "Input type is not one of ~S" types))
-    (t
-     (presentation-replace-input stream object type-var view :rescan nil)
-     (return-from accept (values object type-var)))))
+  (loop with string = (read-token stream)
+        for or-type in types
+        do (handler-case
+               (progn
+                 (return (accept-from-string or-type string :view view)))
+             (parse-error ()))
+        finally (simple-parse-error "Input type is not one of ~S" types)))
 
 ;;; Standard presentation type `and'
 ;;;
