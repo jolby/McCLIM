@@ -252,6 +252,11 @@
 
 
 ;;; Specialized methods for the input editor.
+(defmethod ie-context-menu ((self standard-input-editing-stream)
+                            (buffer cluffer:buffer)
+                            event numeric-arg)
+  nil)
+
 (defmethod ie-select-object ((self standard-input-editing-stream)
                              (buffer cluffer:buffer)
                              (event pointer-event)
