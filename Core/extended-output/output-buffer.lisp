@@ -18,10 +18,10 @@
 (deftype *-direction () `(or h-direction v-direction))
 
 (defvar +default-margins+
-  `(:left   (:absolute 0)
-    :top    (:absolute 0)
-    :right  (:relative 0)
-    :bottom (:relative 0)))
+  `(:left   (:absolute 5)
+    :top    (:absolute 5)
+    :right  (:relative 5)
+    :bottom (:relative 5)))
 
 (defclass standard-page-layout ()
   (;; Margins are used to compute the page region.

@@ -256,6 +256,7 @@
    :height     '(2 :line)
    :min-height '(2 :line)
    :max-height '(2 :line)
+   :text-margins '(:top 0 :bottom 0)
    :text-style (make-text-style :sans-serif :roman :normal)
    :foreground *default-pointer-documentation-foreground*
    :background *default-pointer-documentation-background*
