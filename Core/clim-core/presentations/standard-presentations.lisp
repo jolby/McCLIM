@@ -521,55 +521,25 @@
                                    :value-key #'identity))))
 
 (define-presentation-method accept ((type pathname) stream (view textual-view)
-                                    &key (default *default-pathname-defaults* defaultp)
+                                    &key (default *default-pathname-defaults*)
                                          ((:default-type accept-default-type) type))
+  (orf default *default-pathname-defaults*)
   (multiple-value-bind (pathname success string)
       (complete-input stream #'filename-completer :allow-any-input t)
-    (cond ((and pathname success)
-           (values (if merge-default
-                       (progn
-                         (unless (or (pathname-type pathname)
-                                     (null default-type))
-                           (setf pathname (make-pathname :defaults pathname
-                                                         :type default-type)))
-                         (merge-pathnames pathname default default-version))
-                       pathname)
-                   type))
-          ((and (zerop (length string))
-                defaultp)
-           (values default accept-default-type))
-          (t (values string 'string)))))
-
-(defmethod presentation-replace-input :around
-    ((stream input-editing-stream)
-     (object pathname) (type (eql 'pathname))
-     view &rest args &key &allow-other-keys)
-  (declare (ignore view))
-  ;; This is fully valid and compliant, but it still smells slightly
-  ;; like a hack.
-  (let ((name (pathname-name object))
-        (directory (when (pathname-directory object)
-                     (directory-namestring object)))
-        (type (pathname-type object))
-        (string "")
-        (old-insp (stream-insertion-pointer stream)))
-    (setf string (or directory string))
-    (setf string (concatenate 'string string
-                              (cond ((and name type)
-                                     (file-namestring object))
-                                    (name name)
-                                    (type (subseq
-                                           (namestring
-                                            (make-pathname
-                                             :name " "
-                                             :type type))
-                                           1)))))
-    (apply #'replace-input stream string args)
-    (when directory
-      (setf (stream-insertion-pointer stream)
-            (+ old-insp (if directory (length directory) 0)))
-      ;; If we moved the insertion pointer, this might be a good idea.
-      (redraw-input-buffer stream old-insp))))
+    (when (and (not success) (zerop (length string)))
+      (return-from accept
+        (values default accept-default-type)))
+    (unless pathname
+      (setf pathname (parse-namestring string)))
+    (values (if merge-default
+                (progn
+                  (unless (or (pathname-type pathname)
+                              (null default-type))
+                    (setf pathname (make-pathname :defaults pathname
+                                                  :type default-type)))
+                  (merge-pathnames pathname default default-version))
+                pathname)
+            type)))
 
 ;;; Standard presentation type `completion'
 
