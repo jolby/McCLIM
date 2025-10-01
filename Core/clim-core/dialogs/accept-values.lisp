@@ -97,27 +97,21 @@
       (when (modify-initial-query frame)
         (setf (query-replace-p query) nil))
       (com-select-query query))
-    (handler-case
-        (restart-case
-            (flet ((execute-command ()
-                     (when-let ((command (read-frame-command frame :stream frame)))
-                       (setq needs-redisplay t)
-                       (execute-frame-command frame command)
-                       (when (resynchronize-every-pass frame)
-                         (accept-values-resynchronize frame)))))
-              (loop
-                (when needs-redisplay
-                  (with-overflow-actions (stream :allow :allow)
-                    (redisplay-output-record av-record stream nil))
-                  (setq needs-redisplay nil))
-                (when-let ((results (last-results frame)))
-                  (return-from accept-values-top-level
-                    (apply #'values (last-results frame))))
-                (execute-command)))
-          (abort ()
-            :report "Escape from ACCEPTING-VALUES loop."))
-      (abort-gesture (c)
-        (declare (ignore c))))))
+    (flet ((execute-command ()
+             (when-let ((command (read-frame-command frame :stream frame)))
+               (setq needs-redisplay t)
+               (execute-frame-command frame command)
+               (when (resynchronize-every-pass frame)
+                 (accept-values-resynchronize frame)))))
+      (loop
+        (when needs-redisplay
+          (with-overflow-actions (stream :allow :allow)
+            (redisplay-output-record av-record stream nil))
+          (setq needs-redisplay nil))
+        (when-let ((results (last-results frame)))
+          (return-from accept-values-top-level
+            (apply #'values (last-results frame))))
+        (execute-command)))))
 
 (defmethod note-frame-enabled :after (fm (frame accept-values))
   (setf (slot-value frame 'stream)
