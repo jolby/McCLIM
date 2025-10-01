@@ -77,25 +77,27 @@
                                      (possibility-printer #'possibility-printer)
                                      (help-displays-possibilities t))
   (declare (ignore allow-any-input possibility-printer help-displays-possibilities))
-  (with-input-context ('possibility)
-      (possibility)
-      (with-partial-completion-gestures (partial-completers :override t)
-        (with-accelerator-gestures ((append *help-gestures*
-                                            *possibilities-gestures*
-                                            *completion-gestures*
-                                            *partial-completion-gestures*
-                                            *delimiter-gestures*
-                                            *standard-activation-gestures*)
-                                    :override t)
-          (call-next-method)))
-    (t
-     (destructuring-bind (string . object) possibility
-       (replace-input stream string)
-       (when-let ((ch (character-from-gesture-spec *delimiter-gestures*)))
-         (let ((sp (stream-scan-pointer stream)))
-           (replace-input stream (string ch) :buffer-start sp)
-           (setf (stream-scan-pointer stream) sp)))
-       (return-from complete-input (values object t string))))))
+  (unwind-protect
+       (with-input-context ('possibility)
+           (possibility)
+           (with-partial-completion-gestures (partial-completers :override t)
+             (with-accelerator-gestures ((append *help-gestures*
+                                                 *possibilities-gestures*
+                                                 *completion-gestures*
+                                                 *partial-completion-gestures*
+                                                 *delimiter-gestures*
+                                                 *standard-activation-gestures*)
+                                         :override t)
+               (call-next-method)))
+         (t
+          (destructuring-bind (string . object) possibility
+            (replace-input stream string)
+            (when-let ((ch (character-from-gesture-spec *delimiter-gestures*)))
+              (let ((sp (stream-scan-pointer stream)))
+                (replace-input stream (string ch) :buffer-start sp)
+                (setf (stream-scan-pointer stream) sp)))
+            (return-from complete-input (values object t string)))))
+    (erase-typeout stream)))
 
 (defmethod complete-input ((stream input-editing-stream) function
                            &key partial-completers
