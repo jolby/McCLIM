@@ -453,7 +453,9 @@
                                 &key own-window
                                 &allow-other-keys)
   (let* ((frame (apply #'make-application-frame 'accept-values
-                       :continuation continuation :stream stream args))
+                       :continuation continuation :stream stream
+                       :calling-frame (ignore-errors (pane-frame stream))
+                       args))
          (*accepting-values-stream* frame))
     (if own-window
         (run-frame-top-level frame)
