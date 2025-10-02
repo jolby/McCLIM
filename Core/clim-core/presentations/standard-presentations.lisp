@@ -31,13 +31,12 @@
 ;;; builtin-commands.lisp
 
 (define-presentation-type expression ()
-  :options (auto-activate (preserve-whitespace t))
+  :options ((preserve-whitespace t))
   :inherit-from t)
 
 (define-presentation-type form ()
-  :options (auto-activate (preserve-whitespace t))
-  :inherit-from `((expression) :auto-activate ,auto-activate
-                               :preserve-whitespace ,preserve-whitespace))
+  :options ((preserve-whitespace t))
+  :inherit-from `((expression) :preserve-whitespace ,preserve-whitespace))
 
 ;;; Standard presentation type `null'
 

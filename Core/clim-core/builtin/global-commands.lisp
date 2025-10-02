@@ -283,15 +283,7 @@
     (setq ptype (presentation-type-of object))
     (unless (presentation-subtypep ptype type)
       (setq ptype type))
-    (if auto-activate
-        (values object ptype)
-        (loop
-          for gesture = (read-gesture :stream stream)
-          until (or (activation-gesture-p gesture) (delimiter-gesture-p gesture))
-          finally
-             (when (delimiter-gesture-p gesture)
-               (unread-gesture gesture :stream stream))
-             (return (values object ptype))))))
+    (values object ptype)))
 
 (defun substitute-read-with-accept-p (stream)
   (or (typep stream 'input-editing-stream)
@@ -309,7 +301,7 @@
         (let ((*eof-error-p* eof-error-p)
               (*eof-value* eof-value)
               (*recursivep* recursivep))
-          (accept '((expression) :auto-activate t :preserve-whitespace nil)
+          (accept '((expression) :preserve-whitespace nil)
                   :stream stream :prompt nil))
         (funcall *sys-read* stream eof-error-p eof-value recursivep)))
 
@@ -321,7 +313,7 @@
         (let ((*eof-error-p* eof-error-p)
               (*eof-value* eof-value)
               (*recursivep* recursivep))
-          (accept '((expression) :auto-activate t :preserve-whitespace t)
+          (accept '((expression) :preserve-whitespace t)
                   :stream stream :prompt nil))
         (funcall *sys-read-preserving-whitespace*
                  stream eof-error-p eof-value recursivep))))
