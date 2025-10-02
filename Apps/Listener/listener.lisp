@@ -21,10 +21,10 @@
 
 ;;; Listener view
 ;;;
-;;; FIXME: this TEXTUAL-VIEW thing is a lie: we can draw graphics.
-;;; However, all the various presentation methods around the world are
-;;; specialized on textual view, and it sucks to have to reimplement
-;;; them all.
+;;; FIXME this TEXTUAL-VIEW thing is a lie: we can draw graphics.  However, all
+;;; the various presentation methods around the world are specialized on textual
+;;; view, and it sucks to have to reimplement them all. -- CSR 2006-11-17
+
 (defclass listener-view (textual-view) ())
 
 (defclass listener-pointer-documentation-view
@@ -35,25 +35,17 @@
 (defparameter +listener-pointer-documentation-view+
   (make-instance 'listener-pointer-documentation-view))
 
+;;; Hack of the day.. let McCLIM determine presentation type to use, except for
+;;; sequences, because the list presentation method is inappropriate for lisp
+;;; return values. -- Hefner 2003-07-29
+;;; 
+;;; FIXME we should be smarter and apply only to the evaluation results and not
+;;; as a default specialization for the listener. -- jd 2025-100-02
 (define-presentation-method present :around
   ((object sequence) (type sequence) stream (view listener-view)
    &key acceptably for-context-type)
   (present object 'expression :stream stream :view view
            :acceptably acceptably :for-context-type for-context-type))
-
-(define-presentation-method accept :around
-  ((type sequence) stream (view listener-view) &key default default-type)
-  (declare (ignorable default default-type))
-  (let* ((token (read-token stream))
-         (result (handler-case (read-from-string token)
-                   (error (c)
-                     (declare (ignore c))
-                     (simple-parse-error
-                      "Error parsing ~S for presentation type ~S"
-                      token type)))))
-    (if (presentation-typep result type)
-        (values result type)
-        (input-not-of-required-type result type))))
 
 ;;; Listener interactor stream.  If only STREAM-PRESENT were
 ;;; specializable on the VIEW argument, this wouldn't be necessary.
