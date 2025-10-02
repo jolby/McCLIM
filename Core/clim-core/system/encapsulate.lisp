@@ -69,6 +69,12 @@
     (region
      (stream standard-encapsulating-stream)))
 
+(def-stream-method sheet-mirror ((stream standard-encapsulating-stream)))
+(def-stream-method sheet-direct-mirror ((stream standard-encapsulating-stream)))
+(def-stream-method sheet-native-transformation ((stream standard-encapsulating-stream)))
+(def-stream-method sheet-native-region ((stream standard-encapsulating-stream)))
+(def-stream-method sheet-native-region* ((stream standard-encapsulating-stream)))
+
 (def-stream-method move-sheet ((stream standard-encapsulating-stream)
                                x y))
 

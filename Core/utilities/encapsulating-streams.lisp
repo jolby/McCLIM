@@ -52,6 +52,12 @@ if there is one, or STREAM"
   `(let ((,maybe-encapsulating-stream (or *original-stream* ,stream)))
      ,@body))
 
+;;; Convenience function that takes the original non-encapsulating steram.
+(defun encapsulating-stream-stream* (stream)
+  (loop while (encapsulating-stream-p stream)
+        do (setf stream (encapsulating-stream-stream stream)))
+  stream)
+
 ;;; Macro for defining methods that delegate to the encapsulated
 ;;; stream.  Call the delegated method directly if possible, otherwise
 ;;; collect up optional and rest args and apply.
