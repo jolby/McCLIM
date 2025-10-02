@@ -532,8 +532,7 @@
 ;;; like replacing input, etc.
 
 (define-presentation-method accept
-    ((type command-or-form) stream (view textual-view) &key default default-type)
-  (declare (ignore default default-type))
+    ((type command-or-form) stream (view textual-view) &rest args)
   (let ((command-ptype `(command :command-table ,command-table)))
     (with-input-context (`(or ,command-ptype form))
         (object type event options)
@@ -541,10 +540,12 @@
           (if (member initial-char *command-dispatchers*)
               (progn
                 (read-gesture :stream stream)
-                (accept command-ptype :stream stream :view view
-                                      :prompt nil :history 'command))
-              (accept 'form :stream stream :view view
-                            :prompt nil :history 'command-or-form)))
+                (apply #'accept command-ptype :stream stream :view view
+                                              :prompt nil :history 'command
+                                              args))
+              (apply #'accept 'form :stream stream :view view
+                                    :prompt nil :history 'command-or-form
+                                    args)))
       (t
        (funcall (cdar *input-context*) object type event options)))))
 
