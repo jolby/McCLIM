@@ -148,7 +148,8 @@
                (with-input-editor-typeout (editing-stream :erase t)
                  (with-drawing-options (editing-stream :ink +light-pink+
                                                        :text-size :smaller)
-                   (format editing-stream "~a~%Issue :ABORT gesture to resign." c)))
+                   (format editing-stream "~a~%~a or ~a." c
+                           "Continue editing"  "issue a gesture :ABORT")))
                ;; To avoid a busy loop ensure progress by processing the next
                ;; gesture. The user can correct their mistakes now.
                (stream-read-next-real-gesture editing-stream)
