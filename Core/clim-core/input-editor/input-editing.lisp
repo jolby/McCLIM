@@ -283,7 +283,9 @@
       (stream-read-gesture stream)))
 
 (defmethod stream-read-char ((stream string-input-stream))
-  (stream-read-gesture stream))
+  (if (> (stream-scan-pointer stream) (length (stream-input-buffer stream)))
+      :eof
+      (stream-read-gesture stream)))
 
 (defmethod stream-listen ((stream string-input-stream))
   (< (stream-scan-pointer stream) (length (stream-input-buffer stream))))
