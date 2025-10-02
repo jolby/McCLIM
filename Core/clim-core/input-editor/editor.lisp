@@ -305,6 +305,10 @@
       ((value 'integer :default 4))
     (setf (numeric-argument stream) value)))
 
+;;; FIXME we should put here something meaningful. Then use (:TYPE :EDIT).
+(define-input-editor-command (ie-complete-object :type nil)
+    ((:keyboard #\tab)))
+
 ;;; Inserts an object in the buffer.
 (define-input-editor-command (ie-insert-object :type :push)
     ((:keyboard t)))

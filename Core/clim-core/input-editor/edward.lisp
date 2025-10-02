@@ -487,6 +487,10 @@
   (declare (ignore buffer event numeric-argument))
   (setf (numeric-argument sheet) 4))
 
+(defmethod ie-complete-object
+    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore sheet buffer event numeric-argument)))
+
 (defmethod ie-insert-object
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
   (when-let ((ch (typecase event
