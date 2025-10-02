@@ -450,15 +450,14 @@ in an equalp hash table")
           (stream-cursor (stream-text-cursor stream)))
       (setf (cursor-position stream-cursor)
             (output-record-start-cursor-position record))
-      (with-output-buffered (stream)
-        (with-stream-redisplaying (stream)
-          (compute-new-output-records record stream))
-        (let ((difference-set (compute-difference-set record check-overlapping)))
-          (note-output-record-child-changed
-           (output-record-parent record) record :change
-           nil (old-bounds record) stream
-           :difference-set difference-set
-           :check-overlapping check-overlapping)))))
+      (with-stream-redisplaying (stream)
+        (compute-new-output-records record stream))
+      (let ((difference-set (compute-difference-set record check-overlapping)))
+        (note-output-record-child-changed
+         (output-record-parent record) record :change
+         nil (old-bounds record) stream
+         :difference-set difference-set
+         :check-overlapping check-overlapping))))
   (force-output stream))
 
 (defun redisplay-output-record* (unique-id stream)
