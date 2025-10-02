@@ -273,13 +273,21 @@
   (let* ((object nil)
          (ptype nil))
     (flet ((read-object ()
-             (funcall
-              (if preserve-whitespace
-                  *sys-read-preserving-whitespace*
-                  *sys-read*)
-              stream
-              *eof-error-p* *eof-value* *recursivep*)))
-      (setq object (read-object)))
+             (funcall (if preserve-whitespace
+                          *sys-read-preserving-whitespace*
+                          *sys-read*)
+                      stream
+                      *eof-error-p* *eof-value* *recursivep*)))
+      (handler-case (setq object (read-object))
+        (accelerator-gesture (c)
+          (when (and (activation-gesture-p (accelerator-gesture-event c))
+                     (not (stream-rescanning-p stream)))
+            (let ((string (stream-input-buffer stream)))
+              (if (emptyp string)
+                  (input-not-of-required-type string type)
+                  (handler-case (setq object (read-from-string string))
+                    (end-of-file ()
+                      (input-not-of-required-type string type)))))))))
     (setq ptype (presentation-type-of object))
     (unless (presentation-subtypep ptype type)
       (setq ptype type))

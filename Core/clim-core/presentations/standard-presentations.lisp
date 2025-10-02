@@ -958,8 +958,7 @@
   (loop with string = (read-token stream)
         for or-type in types
         do (handler-case
-               (progn
-                 (return (accept-from-string or-type string :view view)))
+               (return (accept-from-string or-type string :view view))
              (parse-error ()))
         finally (simple-parse-error "Input type is not one of ~S" types)))
 

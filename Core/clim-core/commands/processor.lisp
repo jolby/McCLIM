@@ -253,7 +253,7 @@
                  (if (eq ptype 'null-command)
                      nil
                      (ensure-complete-command command command-table stream)))
-             ((or simple-parse-error input-not-of-required-type) (c)
+             ((or stream-error parse-error input-not-of-required-type) (c)
                (beep)
                (fresh-line *query-io*)
                (princ c *query-io*)

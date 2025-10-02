@@ -172,9 +172,9 @@
           ;; We nest PARSE-ERROR below RESCAN-CONDITION to ensure that
           ;; rescanning from inside it will work.
           (handler-bind* ((rescan-condition #'handle-rescan-condition)
+                          (parse-error #'handle-parse-error)
                           (abort-gesture #'handle-abort-gesture)
-                          (accelerator-gesture #'handle-accelerator-gesture)
-                          (parse-error #'handle-parse-error))
+                          (accelerator-gesture #'handle-accelerator-gesture))
             ;; Before rescan we deactivate the stream. This is to ensure that
             ;; pressing an activation gesture before the gesture that terminates
             ;; the continuation does not cause the activation -- jd 2025-06-10.
