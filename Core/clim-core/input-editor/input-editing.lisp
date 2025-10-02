@@ -169,7 +169,9 @@
                                      (stream-fill-pointer editing-stream))
                             (setf (stream-insertion-pointer editing-stream)
                                   (stream-fill-pointer editing-stream))
-                            (immediate-rescan editing-stream))))))))
+                            (reset-scan-pointer editing-stream sp)
+                            (return-from input-editing-rescan-loop
+                              (funcall continuation editing-stream)))))))))
           ;; We nest PARSE-ERROR below RESCAN-CONDITION to ensure that
           ;; rescanning from inside it will work.
           (handler-bind* ((rescan-condition #'handle-rescan-condition)
@@ -179,13 +181,13 @@
             ;; Before rescan we deactivate the stream. This is to ensure that
             ;; pressing an activation gesture before the gesture that terminates
             ;; the continuation does not cause the activation -- jd 2025-06-10.
+            (setf (stream-delimiter editing-stream) nil
+                  (stream-activator editing-stream) nil)
             (return-from input-editing-rescan-loop
               (input-editing-rescan-step editing-stream continuation sp))))))))
 
 ;;; A single step of iteration of the rescan loop.
 (defun input-editing-rescan-step (editing-stream continuation sp)
-  (setf (stream-delimiter editing-stream) nil)
-  (setf (stream-activator editing-stream) nil)
   (reset-scan-pointer editing-stream sp)
   ;; When the continuation reads a real gesture it signals rescan and we escape
   ;; to the next iteration of the INPUT-EDITING-RESCAN-LOOP. -- jd 2025-06-12
