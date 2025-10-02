@@ -272,73 +272,14 @@
   (declare (ignore default default-type))
   (let* ((object nil)
          (ptype nil))
-    ;; We don't want activation gestures like :return causing an eof
-    ;; while reading a form. Also, we don't want spaces within forms or
-    ;; strings causing a premature return either!
-    ;;
-    ;; XXX This loses when rescanning (possibly in other contexts too)
-    ;; an activated input buffer (e.g., reading an expression from the
-    ;; accept method for OR where the previous readers have already
-    ;; given up). We should call *sys-read-preserving-whitespace* and
-    ;; handle the munching of whitespace ourselves according to the
-    ;; PRESERVE-WHITESPACE parameter. Fix after .9.2.2.
-    (with-delimiter-gestures (nil :override t)
-      (with-activation-gestures (nil :override t)
-        (flet ((read-object ()
-                 (funcall
-                  (if preserve-whitespace
-                      *sys-read-preserving-whitespace*
-                      *sys-read*)
-                  stream
-                  *eof-error-p* *eof-value* *recursivep*)))
-          (setq object (read-object)))))
-    (setq ptype (presentation-type-of object))
-    (unless (presentation-subtypep ptype type)
-      (setq ptype type))
-    (if auto-activate
-        (values object ptype)
-        (loop
-          for gesture = (read-gesture :stream stream)
-          until (or (activation-gesture-p gesture) (delimiter-gesture-p gesture))
-          finally
-             (when (delimiter-gesture-p gesture)
-               (unread-gesture gesture :stream stream))
-             (return (values object ptype))))))
-
-(define-presentation-method accept ((type expression)
-                                    (stream input-editing-stream)
-                                    (view textual-view)
-                                    &key default default-type)
-  (declare (ignore default default-type))
-  ;; This method is specialized to input-editing-streams and has thus
-  ;; been made slightly more tolerant of input errors. It is slightly
-  ;; hacky, but seems to work fine.
-  (let* ((object nil)
-         (ptype nil))
-    ;; We don't want activation gestures like :return causing an eof
-    ;; while reading a form. Also, we don't want spaces within forms or
-    ;; strings causing a premature return either!
-    (with-delimiter-gestures (nil :override t)
-      (with-activation-gestures (nil :override t)
-        (flet ((read-object ()
-                 ;; We loop in our accept of user input, if a reader
-                 ;; error is signalled, we merely ignore it and ask for
-                 ;; more input. This is so a single malplaced #\( or #\,
-                 ;; won't throw up a debugger with a READER-ERROR and
-                 ;; remove whatever the user wrote to the stream.
-                 (loop for potential-object
-                         = (handler-case (funcall
-                                          (if preserve-whitespace
-                                              *sys-read-preserving-whitespace*
-                                              *sys-read*)
-                                          stream
-                                          *eof-error-p* *eof-value* *recursivep*)
-                             (reader-error (e)
-                               (declare (ignore e))
-                               nil))
-                       unless (null potential-object)
-                         return potential-object)))
-          (setq object (read-object)))))
+    (flet ((read-object ()
+             (funcall
+              (if preserve-whitespace
+                  *sys-read-preserving-whitespace*
+                  *sys-read*)
+              stream
+              *eof-error-p* *eof-value* *recursivep*)))
+      (setq object (read-object)))
     (setq ptype (presentation-type-of object))
     (unless (presentation-subtypep ptype type)
       (setq ptype type))
