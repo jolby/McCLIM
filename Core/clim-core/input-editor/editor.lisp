@@ -202,10 +202,13 @@
 
 (define-input-editor-command (ie-delete-object :type :edit)
     ((:keyboard #\d :control)
-     (:keyboard #\rubout)))
+     (:keyboard #\D :control)
+     (:keyboard #\rubout)
+     (:keyboard #\rubout :shift)))
 
 (define-input-editor-command (ie-erase-object :type :edit)
-    ((:keyboard #\backspace)))
+    ((:keyboard #\backspace)
+     (:keyboard #\backspace :shift)))
 
 ;;; XXX Should this put contents in the kill ring?  :type :kill
 (define-input-editor-command (ie-clear-input-buffer :type :edit)
@@ -215,11 +218,15 @@
 
 (define-input-editor-command (ie-delete-word :type :kill)
     ((:keyboard #\d :meta)
-     (:keyboard #\rubout :control)))
+     (:keyboard #\D :meta)
+     (:keyboard #\rubout :control)
+     (:keyboard #\rubout :control :shift)))
 
 (define-input-editor-command (ie-erase-word :type :kill)
     ((:keyboard #\Backspace :meta)
-     (:keyboard #\Backspace :control)))
+     (:keyboard #\Backspace :control)
+     (:keyboard #\Backspace :meta :shift)
+     (:keyboard #\Backspace :control :shift)))
 
 (define-input-editor-command (ie-kill-line :type :kill)
     ((:keyboard #\k :control)))
@@ -311,4 +318,5 @@
 
 ;;; Inserts an object in the buffer.
 (define-input-editor-command (ie-insert-object :type :push)
-    ((:keyboard t)))
+    ((:keyboard t)
+     (:keyboard #\space :shift)))
