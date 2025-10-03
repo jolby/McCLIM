@@ -511,7 +511,8 @@
         (smooth-set-position (edit-cursor sheet) line position))
       (smooth-set-position (edit-cursor sheet) (edit-cursor sheet)))
   (let ((slide (find-slide sheet :select (edit-cursor sheet))))
-    (setf (getf (mark-properties slide) :active) t)))
+    (remf (mark-properties slide) :active)
+    (detach-mark slide)))
 
 (defmethod ie-release-object
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
