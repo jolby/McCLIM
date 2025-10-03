@@ -175,19 +175,12 @@
   (clim:run-frame-top-level
    (clim:make-application-frame 'output-record-example-1)))
 
-;;; When we manipulate the output history manually, it is not
-;;; automatically replayed after each iteration of the command loop.
-;;; For that reason, we define an :AFTER method on
-;;; REDISPLAY-FRAME-PANES.  This method starts by filling the pane
-;;; with background ink in order to erase whatever was there before.
-;;; Then it calls REPLAY with the output history of the application
-;;; pane.
+;;; When we manipulate the output history manually, it is not automatically
+;;; replayed after each iteration of the command loop. For that reason, we
+;;; define an :AFTER method on REDISPLAY-FRAME-PANES. This method ensures that
+;;; the sheet is repainted using the updated history.
 (defmethod clim:redisplay-frame-panes :after
     ((frame output-record-example-1) &key force-p)
   (declare (ignore force-p))
   (let ((pane (clim:find-pane-named clim:*application-frame* 'application )))
-    (clim:with-output-recording-options (pane :record nil :draw t)
-      (clim:draw-rectangle* pane 0 0 1000 1000
-                            :filled t
-                            :ink clim:+background-ink+))
-    (clim:replay (clim:stream-output-history pane) pane)))
+    (clim:dispatch-repaint pane clim:+everywhere+)))
