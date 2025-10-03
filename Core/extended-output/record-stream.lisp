@@ -212,7 +212,7 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
                                             complete-medium-state
                                             output-recording-stream)
   ((record-context :reader stream-record-context)
-   (output-history :reader stream-output-history)
+   (output-history :reader stream-output-history :initarg :output-record)
    (needs-layout-p :accessor needs-layout-p :initform nil)
    (needs-scroll-p :accessor needs-scroll-p :initform nil)
    ;; Different abstractions like to rhyme with each other. -- jd 2024-11-13
@@ -241,10 +241,12 @@ add output recording facilities. It is not instantiable."))
   (def-accessor stream-text-cursor context-text-cursor))
 
 (defmethod initialize-instance :after
-    ((stream standard-output-recording-stream) &rest args)
+    ((stream standard-output-recording-stream) &rest args
+     &key ((:output-record history)
+           (make-instance 'standard-tree-output-history :stream stream))
+     &allow-other-keys)
   (declare (ignore args))
-  (let* ((history (make-instance 'standard-tree-output-history :stream stream))
-         (tcursor (make-instance 'standard-text-cursor :sheet stream))
+  (let* ((tcursor (make-instance 'standard-text-cursor :sheet stream))
          (context (make-instance 'tls-record-context :stream stream
                                                      :draw-record history
                                                      :text-cursor tcursor)))
