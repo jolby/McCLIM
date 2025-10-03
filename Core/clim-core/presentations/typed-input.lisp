@@ -79,30 +79,33 @@
      form
      &body pointer-cases)
   (declare (ignore override))
-  (let ((vars `(,(or object-var (gensym "OBJECT"))
-                ,(or type-var (gensym "TYPE"))
-                ,(or event-var (gensym "EVENT"))
-                ,(or options-var (gensym "OPTIONS"))))
-        (case-cont (gensym "POINTER-CASES"))
-        (form-cont (gensym "CONTINUATION"))
-        (context-block (gensym "CONTEXT-BLOCK"))
-        (outer-context (gensym "OUTER-CONTEXT")))
-    `(block ,context-block
-       (let ((,outer-context *input-context*))
-         (flet ((,case-cont ,vars
-                  (declare (ignorable ,@vars))
-                  (let ((*input-context* ,outer-context))
-                    (return-from ,context-block
-                      (cond ,@(mapcar #'(lambda (pointer-case)
-                                          (destructuring-bind (case-type &body case-body)
-                                              pointer-case
-                                            `((presentation-subtypep ,type-var ',case-type)
-                                              ,@case-body)))
-                                      pointer-cases)))))
-                (,form-cont () ,form))
-           (invoke-with-input-context (function ,form-cont)
-                                      (function ,case-cont)
-                                      ,type ,@args))))))
+  (flet ((make-cond-clause (pointer-case)
+           (destructuring-bind (case-type &body case-body)
+               pointer-case
+             `((presentation-subtypep ,type-var ',case-type)
+               ,@case-body))))
+    (let ((vars `(,(or object-var (gensym "OBJECT"))
+                  ,(or type-var (gensym "TYPE"))
+                  ,(or event-var (gensym "EVENT"))
+                  ,(or options-var (gensym "OPTIONS"))))
+          (case-cont (gensym "POINTER-CASES"))
+          (form-cont (gensym "CONTINUATION"))
+          (context-block (gensym "CONTEXT-BLOCK"))
+          (outer-context (gensym "OUTER-CONTEXT"))
+          (cond-clauses (mapcar #'make-cond-clause pointer-cases)))
+      `(block ,context-block
+         (funcall
+          (block ,outer-context
+            (flet ((,case-cont ,vars
+                     (declare (ignorable ,@vars))
+                     ;; Unwind the stack before executing the continuation.
+                     (return-from ,outer-context
+                       (lambda () (cond ,@cond-clauses))))
+                   (,form-cont () ,form))
+              (return-from ,context-block
+                (invoke-with-input-context (function ,form-cont)
+                                           (function ,case-cont)
+                                           ,type ,@args)))))))))
 
 (defmacro with-null-input-context (() &body body)
   `(with-input-context ('null :override t)
