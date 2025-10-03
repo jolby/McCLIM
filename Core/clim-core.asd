@@ -8,7 +8,7 @@
 ;;; TODO split the file "protocol" for each module separately.
 (defsystem "clim-core/system"
   :depends-on ("bordeaux-threads" "trivial-gray-streams" "trivial-features"
-               "closer-mop" "cluffer")
+               "trivial-garbage" "closer-mop" "cluffer")
   :components ((:module "system"
                 :components
                 ((:file "patch")    ;first possible patches
