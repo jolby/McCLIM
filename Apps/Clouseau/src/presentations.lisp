@@ -181,33 +181,4 @@
       ;; Indicate number of omitted (i.e. not highlighted)
       ;; occurrences.
       (when (plusp omitted)
-        (draw-occurrence-count stream record omitted))))
-
-  (define-presentation-method highlight-presentation
-    :after ((type   inspected-object)
-            (record t)
-            (stream t)
-            (state  (eql :unhighlight)))
-    (multiple-value-bind (count omitted highlightp) (plan record)
-      ;; Repaint a region that is the union of the bounding regions of
-      ;; all bezier arcs.
-      (when highlightp
-        (let ((region +nowhere+))
-          (map-other-occurrences
-           (lambda (i other-presentation)
-             (let ((new-region
-                     (with-output-to-output-record (stream)
-                       (when (zerop i)
-                         (multiple-value-call #'draw-circle* stream
-                           (bounding-rectangle-position record) 5))
-                       (draw-arc-arrow
-                        stream record other-presentation +black+))))
-               (setf region (region-union region new-region))))
-           record :count count)
-          (unless (eq region +nowhere+)
-            (dispatch-repaint stream region))))
-      ;; Repaint region occupied by textual note.
-      (when (plusp omitted)
-        (let ((region (with-output-to-output-record (stream)
-                        (draw-occurrence-count stream record omitted))))
-          (dispatch-repaint stream region))))))
+        (draw-occurrence-count stream record omitted)))))
