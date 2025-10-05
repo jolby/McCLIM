@@ -15,6 +15,7 @@
 ;;; Utilities
 
 (defun call-with-preserved-cursor-x (thunk stream)
+  (finish-output stream)
   (let ((old-x (stream-cursor-position stream)))
     (prog1
         (funcall thunk stream)
@@ -28,9 +29,11 @@
   `(call-with-preserved-cursor-x (lambda (,stream) ,@body) ,stream))
 
 (defun call-with-preserved-cursor-y (thunk stream)
+  (finish-output stream)
   (let ((old-y (nth-value 1 (stream-cursor-position stream))))
     (prog1
         (funcall thunk stream)
+      (finish-output stream)
       (setf (stream-cursor-position stream)
             (values (stream-cursor-position stream) old-y)))))
 

@@ -324,7 +324,8 @@
           (format-place-cells stream object 'class-precedence-list-place nil
                               :label "Precedence List")
           (format-place-cells stream object 'prototype-place nil
-                              :label "Prototype"))))
+                              :label "Prototype")))
+      (fresh-line stream))
 
     (print-documentation object stream)
 
