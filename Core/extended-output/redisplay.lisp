@@ -460,10 +460,6 @@ in an equalp hash table")
          :check-overlapping check-overlapping))))
   (force-output stream))
 
-(defun redisplay-output-record* (unique-id stream)
-  (when-let ((record (get-from-map stream unique-id #'eql)))
-    (redisplay-output-record record stream)))
-
 ;;; Suppress the got-sheet/lost-sheet notices during redisplay.
 
 (defmethod note-output-record-lost-sheet :around

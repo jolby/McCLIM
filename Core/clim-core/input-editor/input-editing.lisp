@@ -17,7 +17,10 @@
   ((typeout-drawer :accessor typeout-drawer :initform nil)
    (editing-cursor :accessor editing-cursor)
    (activator :accessor stream-activator :initform nil)
-   (delimiter :accessor stream-delimiter :initform nil)))
+   (delimiter :accessor stream-delimiter :initform nil)
+   (input-sensitizer :accessor stream-input-sensitizer
+                     :initarg :input-sensitizer))
+  (:default-initargs :input-sensitizer nil))
 
 (defmethod initialize-instance :after ((self standard-input-editing-mixin) &key)
   (setf (editing-cursor self)
@@ -197,7 +200,8 @@
 (defmethod invoke-with-input-editing
     (stream continuation input-sensitizer initial-contents class)
   (if (interactive-stream-p stream)
-      (let ((editing-stream (make-instance class :stream stream)))
+      (let ((editing-stream (make-instance class :stream stream
+                                           :input-sensitizer input-sensitizer)))
         (unwind-protect
              (with-input-editing (editing-stream
                                   :input-sensitizer input-sensitizer

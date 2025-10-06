@@ -38,17 +38,29 @@
           (gethash :edit (cursors stream)) edit-cursor
           (gethash :fill (cursors stream)) fill-cursor
           (gethash :replace (slides stream)) replace-slide)
-    (let ((self stream))
-      (setf (%stream-editor-record stream)
-            (updating-output (stream :unique-id self :fixed-position t)
-              (present self 'standard-input-editing-stream
-                       :stream stream :single-box t))))))
+    (display-input-editing-stream stream)))
+
+;;; We invoke the input sensitizer inside UPDATING-OUTPUT to ensure the same
+;;; parent when the record is redisplayed after closing. -- jd 2025-10-06
+(defun display-input-editing-stream (stream)
+  (let ((self stream))
+    (setf (%stream-editor-record stream)
+          (updating-output (stream :unique-id self :fixed-position t)
+            (with-output-as-presentation (stream self 'standard-input-editing-stream
+                                                 :single-box t)
+              (flet ((present (self)
+                       (present self 'standard-input-editing-stream
+                                :stream stream :single-box t :sensitive nil)))
+                (if-let ((it (stream-input-sensitizer self)))
+                  (funcall it self #'present)
+                  (present self))))))))
 
 (define-presentation-method present ((self standard-input-editing-stream)
                                      (type standard-input-editing-stream)
                                      stream
                                      (view textual-view)
                                      &key acceptably for-context-type)
+  (declare (ignore acceptably for-context-type))
   (setf (%stream-prompt-record self)
         (updating-output (stream :unique-id :editor
                                  :cache-test #'eql
@@ -123,6 +135,7 @@
 
 (defmethod redraw-input-buffer
     ((stream standard-input-editing-stream) &optional (start-position 0))
+  (declare (ignore start-position))
   (if (stream-rescanning-p stream)
       (return-from redraw-input-buffer
         (setf (%stream-redraw-queued-p stream) t))
