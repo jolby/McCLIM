@@ -410,8 +410,7 @@
                                                  :default value
                                                  :default-type nil
                                                  :insert-default t)
-                  (erase-input-buffer ie-stream)
-                  (erase-output-record (%stream-editing-record ie-stream) ie-stream nil))
+                  (erase-input-buffer ie-stream))
               (setf (query-current-value query) value
                     (query-current-ptype query) ptype
                     (query-changed-p query) t

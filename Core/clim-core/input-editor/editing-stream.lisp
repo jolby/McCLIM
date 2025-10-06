@@ -19,7 +19,9 @@
    (rescanning-p :accessor %stream-rescanning-p :initform nil)
    (rescan-queued-p :accessor %stream-rescan-queued-p :initform nil)
    (redraw-queued-p :accessor %stream-redraw-queued-p :initform nil)
-   (editing-record :accessor %stream-editing-record :initform nil)))
+   (prompt-record :accessor %stream-prompt-record :initform nil)
+   (editor-record :accessor %stream-editor-record :initform nil)
+   (open-p :reader open-stream-p :initform t)))
 
 (defmethod initialize-instance :after ((stream standard-input-editing-stream) &key)
   (let* ((buffer (input-editor-buffer stream))
@@ -35,20 +37,42 @@
     (setf (gethash :scan (cursors stream)) scan-cursor
           (gethash :edit (cursors stream)) edit-cursor
           (gethash :fill (cursors stream)) fill-cursor
-          (gethash :replace (slides stream)) replace-slide)))
+          (gethash :replace (slides stream)) replace-slide)
+    (let ((self stream))
+      (setf (%stream-editor-record stream)
+            (updating-output (stream :unique-id self :fixed-position t)
+              (present self 'standard-input-editing-stream
+                       :stream stream :single-box t))))))
 
-(defmethod close :before ((stream standard-input-editing-stream) &key abort)
+(define-presentation-method present ((self standard-input-editing-stream)
+                                     (type standard-input-editing-stream)
+                                     stream
+                                     (view textual-view)
+                                     &key acceptably for-context-type)
+  (setf (%stream-prompt-record self)
+        (updating-output (stream :unique-id :editor
+                                 :cache-test #'eql
+                                 :cache-value (cluffer-standard-buffer::current-time
+                                               (input-editor-buffer self)))
+          (replay-input-buffer self 0)))
+  (fresh-line stream)
+  (increment-cursor-position (stream-text-cursor stream) 0 10)
+  (updating-output (stream :unique-id :typeout)
+    (replay-typeout self))
+  (replay-input-cursor self))
+
+(defmethod close ((stream standard-input-editing-stream) &key abort)
   (declare (ignore abort))
+  ;; Close the stream.
+  (setf (slot-value stream 'open-p) nil)
   ;; Don't inhibit redrawing when we close the stream.
-  (setf (%stream-rescanning-p stream) nil))
-
-(defmethod close :after ((stream standard-input-editing-stream) &key abort)
-  (declare (ignore abort))
+  (setf (%stream-rescanning-p stream) nil)
+  ;; Update the stream cursor position.
   (let ((cursor (stream-text-cursor stream)))
     (empty-stream-cursor stream cursor)
     (setf (cursor-position cursor)
-          (output-record-end-cursor-position (%stream-editing-record stream)))
-    (fresh-line stream))  )
+          (output-record-end-cursor-position (%stream-prompt-record stream)))
+    (fresh-line stream)))
 
 
 ;;; 24.1.1 The Input Editing Stream Protocol
@@ -103,24 +127,12 @@
       (return-from redraw-input-buffer
         (setf (%stream-redraw-queued-p stream) t))
       (setf (%stream-redraw-queued-p stream) nil))
-  (let ((self stream))
-    (updating-output (stream :unique-id self :fixed-position t)
-      (setf (%stream-editing-record self)
-            (updating-output (stream :unique-id :editor
-                                     :cache-test #'eql
-                                     :cache-value (cluffer-standard-buffer::current-time
-                                                   (input-editor-buffer self)))
-              (replay-input-buffer self start-position)))
-      (fresh-line stream)
-      (increment-cursor-position (stream-text-cursor stream) 0 10)
-      (updating-output (stream :unique-id :typeout)
-        (replay-typeout self))
-      (replay-input-cursor self))))
+  (redisplay-output-record (%stream-editor-record stream) stream))
 
 (defmethod erase-input-buffer
     ((stream standard-input-editing-stream) &optional (start-position 0))
   (declare (ignore start-position))
-  (updating-output (stream :unique-id stream :fixed-position t)))
+  (erase-output-record (%stream-editor-record stream) stream nil))
 
 (defun replay-typeout (stream)
   (when-let ((drawer (typeout-drawer stream)))
@@ -199,7 +211,7 @@
 (defun replay-input-cursor (stream)
   (multiple-value-bind (x y)
       (position-from-text-index stream
-                                (%stream-editing-record stream)
+                                (%stream-prompt-record stream)
                                 (stream-insertion-pointer stream))
     (let* ((ts (medium-text-style stream))
            (above (text-style-ascent ts stream))
@@ -226,7 +238,7 @@
   (unless (mark-attached-p slide)
     (updating-output (stream :unique-id slide))
     (return-from replay-input-select))
-  (let ((record (%stream-editing-record stream))
+  (let ((record (%stream-prompt-record stream))
         (start (cursor-linear-position (lcursor slide)))
         (end (cursor-linear-position (rcursor slide))))
     (updating-output (stream :unique-id slide)
@@ -239,7 +251,7 @@
 (defun update-cursor-position (cursor stream event)
   (let* ((x (pointer-event-x event))
          (y (pointer-event-y event))
-         (r (%stream-editing-record stream))
+         (r (%stream-prompt-record stream))
          (i (text-index-from-position stream r x y)))
     (smooth-set-position cursor i)
     (when-let ((item (%smooth-forward-item cursor)))
