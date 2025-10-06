@@ -133,7 +133,7 @@
     (otherwise +transparent-ink+)))
 
 (defmethod draw-design (sheet (cursor standard-text-cursor) &rest args)
-  (when (cursor-state cursor)
+  (when (cursor-active cursor)
     (with-bounding-rectangle* (x1 y1 x2 y2) cursor
       (let ((ink (compute-cursor-ink cursor)))
         (cond
