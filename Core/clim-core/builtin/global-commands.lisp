@@ -58,7 +58,9 @@
     ((obj 'expression
           :prompt "object"
           :gesture :describe))
-  (describe obj *query-io*))
+  (fresh-line *query-io*)
+  (describe obj *query-io*)
+  (fresh-line *query-io*))
 
 ;;; Another somewhat gratuitous command...
 (define-gesture-name :describe-presentation :pointer-button-press
