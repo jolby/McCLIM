@@ -475,21 +475,7 @@
                             &body body)
   (with-stream-designator (stream '*standard-input*)
     (with-gensyms (cont)
-      `(flet ((,cont (,stream)
-                ;; We intercept calls to ACCEPT and give them form-unique id
-                ;; during compilation if the QUERY-IDENTIFIER would be NIL.
-                (flet ((%accept-fun (type qid args)
-                         (destructuring-bind (&key prompt (query-identifier prompt)
-                                              &allow-other-keys)
-                             args
-                           (if query-identifier
-                               (apply #'accept type args)
-                               (apply #'accept type :query-identifier qid args)))))
-                  (macrolet ((%accept-mac (type args)
-                               `(%accept-fun ,type ',(gensym "QID") ,args)))
-                    (flet ((accept (type &rest args)
-                             (%accept-mac type args)))
-                      ,@body)))))
+      `(flet ((,cont (,stream) ,@body))
          (invoke-accepting-values ,stream (function ,cont) ,@args)))))
 
 
