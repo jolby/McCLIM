@@ -232,6 +232,7 @@
     ((arg 'accepting-values-query :gesture :select))
   (when-let ((av *accepting-values-stream*))
     (setf (selected-query av) arg)
+    (redisplay-output-record (av-record av) av)
     (com-edit-query arg)))
 
 (define-accept-values-command (com-deselect-query)
@@ -386,7 +387,7 @@
                              :cache-test (constantly nil))
       (unless (accepting-query av-stream)
         (if default-supplied-p
-            (present default type :stream stream :view view)
+            (present default type :stream stream :view view :sensitive nil)
             (with-text-face (stream :italic)
               (describe-presentation-type type stream 1)))))))
 
@@ -469,7 +470,8 @@
                     (output-record-start-cursor-position record)
                   (erase-output-record record stream nil)
                   (setf (stream-cursor-position stream)
-                        (values cx cy))))))))))
+                        (values cx cy))
+                  (finish-output stream)))))))))
 
 (defmacro accepting-values ((&optional (stream t) &rest args)
                             &body body)
