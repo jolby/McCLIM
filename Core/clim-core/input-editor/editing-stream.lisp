@@ -12,7 +12,6 @@
 (in-package "CLIM-INTERNALS")
 
 (defclass standard-input-editing-stream (edward-mixin
-                                         standard-input-editing-mixin
                                          standard-encapsulating-stream
                                          input-editing-stream)
   ((display-timestamp :accessor input-editor-display-timestamp :initform -1)
@@ -21,9 +20,28 @@
    (redraw-queued-p :accessor %stream-redraw-queued-p :initform nil)
    (prompt-record :accessor %stream-prompt-record :initform nil)
    (editor-record :accessor %stream-editor-record :initform nil)
-   (open-p :reader open-stream-p :initform t)))
+   (open-p :accessor stream-open-p :reader open-stream-p :initarg :open-p)
+   (typeout-drawer :accessor typeout-drawer :initform nil)
+   (editing-cursor :accessor editing-cursor)
+   (activator :accessor stream-activator :initform nil)
+   (delimiter :accessor stream-delimiter :initform nil)
+   ;; Initargs (not explicitly specified(!)).
+   (continuation :accessor stream-input-editing-continuation
+                 :initarg :continuation)
+   (input-sensitizer :accessor stream-input-sensitizer
+                     :initarg :input-sensitizer)
+   (initial-contents :accessor stream-initial-contents
+                     :initarg :initial-contents))
+  (:default-initargs :continuation #'identity
+                     :input-sensitizer nil
+                     :initial-contents nil
+                     :open-p t))
 
 (defmethod initialize-instance :after ((stream standard-input-editing-stream) &key)
+  (setf (editing-cursor stream)
+        (make-instance 'standard-text-cursor
+                       :sheet (encapsulating-stream-stream stream)
+                       :visibility :off))
   (let* ((buffer (input-editor-buffer stream))
          (line-0 (cluffer:find-line buffer 0))
          (scan-cursor (make-buffer-cursor :lsticky))
@@ -40,12 +58,39 @@
           (gethash :replace (slides stream)) replace-slide)
     (display-input-editing-stream stream)))
 
+(defmethod close ((stream standard-input-editing-stream) &key abort)
+  (declare (ignore abort))
+  (setf (stream-open-p stream) nil)
+  (reset-scan-pointer stream 0)
+  (erase-typeout stream)
+  (setf (cursor-visibility (editing-cursor stream)) nil)
+  ;; Update the stream cursor position.
+  (let ((cursor (stream-text-cursor stream)))
+    (empty-stream-cursor stream cursor)
+    (setf (cursor-position cursor)
+          (output-record-end-cursor-position (%stream-prompt-record stream)))
+    (fresh-line stream))
+  (setf (%stream-rescanning-p stream) nil)
+  (redraw-input-buffer stream))
+
+(defun restart-input-editing (stream)
+  (when (open-stream-p stream)
+    (reset-scan-pointer stream 0)
+    (let ((continuation (stream-input-editing-continuation stream)))
+      (unwind-protect
+           (invoke-with-input-editing stream continuation nil nil nil)
+        (when (stream-activated-p stream nil)
+          (close stream))))))
+
+(defmethod interactive-stream-p ((stream standard-input-editing-stream))
+  t)
+
 ;;; We invoke the input sensitizer inside UPDATING-OUTPUT to ensure the same
 ;;; parent when the record is redisplayed after closing. -- jd 2025-10-06
 (defun display-input-editing-stream (stream)
   (let ((self stream))
     (setf (%stream-editor-record stream)
-          (updating-output (stream :unique-id self :fixed-position t)
+          (updating-output (stream :unique-id self)
             (with-output-as-presentation (stream self 'standard-input-editing-stream
                                                  :single-box t)
               (flet ((present (self)
@@ -73,18 +118,39 @@
     (replay-typeout self))
   (replay-input-cursor self))
 
-(defmethod close ((stream standard-input-editing-stream) &key abort)
-  (declare (ignore abort))
-  ;; Close the stream.
-  (setf (slot-value stream 'open-p) nil)
-  ;; Don't inhibit redrawing when we close the stream.
-  (setf (%stream-rescanning-p stream) nil)
-  ;; Update the stream cursor position.
-  (let ((cursor (stream-text-cursor stream)))
-    (empty-stream-cursor stream cursor)
-    (setf (cursor-position cursor)
-          (output-record-end-cursor-position (%stream-prompt-record stream)))
-    (fresh-line stream)))
+(defmethod invoke-with-input-editor-typeout ((self standard-input-editing-stream)
+                                             continuation &key erase)
+  (if erase
+      (setf (typeout-drawer self) continuation)
+      (setf (typeout-drawer self)
+            (if-let ((old (typeout-drawer self)))
+              (lambda (stream)
+                (funcall old stream)
+                (funcall continuation stream))
+              continuation)))
+  (redraw-input-buffer self))
+
+(defmethod invoke-with-input-editing :around ((stream standard-input-editing-stream)
+                                              continuation
+                                              input-sensitizer
+                                              initial-contents
+                                              class)
+  (declare (ignore continuation input-sensitizer initial-contents class))
+  (if-let ((old-stream *input-editing-stream*))
+    (if (eql old-stream stream)
+        (call-next-method)
+        (unwind-protect
+             (letf (((cursor-visibility (editing-cursor old-stream)) :off)
+                    ((cursor-visibility (editing-cursor stream)) :on))
+               (redraw-input-buffer old-stream)
+               (redraw-input-buffer stream)
+               (call-next-method))
+          (redraw-input-buffer old-stream)
+          (redraw-input-buffer stream)))
+    (unwind-protect
+         (letf (((cursor-visibility (editing-cursor stream)) :on))
+           (call-next-method))
+      (redraw-input-buffer stream))))
 
 
 ;;; 24.1.1 The Input Editing Stream Protocol
@@ -262,18 +328,19 @@
        record :start start :end end))))
 
 (defun update-cursor-position (cursor stream event)
-  (let* ((x (pointer-event-x event))
-         (y (pointer-event-y event))
-         (r (%stream-prompt-record stream))
-         (i (text-index-from-position stream r x y)))
-    (smooth-set-position cursor i)
-    (when-let ((item (%smooth-forward-item cursor)))
-      (%smooth-backward-item cursor)
-      (when (accept-result-p item)
-        (smooth-delete-item cursor)
-        (smooth-insert-line cursor (accept-result-string item))
-        (redraw-input-buffer stream)
-        (update-cursor-position cursor stream event)))))
+  (let ((x (pointer-event-x event))
+        (y (pointer-event-y event)))
+    (if-let ((record (%stream-prompt-record stream)))
+      (smooth-set-position cursor (text-index-from-position stream record x y))
+      (smooth-set-position cursor 0)))
+  ;; Unparse the accept result.
+  (when-let ((item (%smooth-forward-item cursor)))
+    (%smooth-backward-item cursor)
+    (when (accept-result-p item)
+      (smooth-delete-item cursor)
+      (smooth-insert-line cursor (accept-result-string item))
+      (redraw-input-buffer stream)
+      (update-cursor-position cursor stream event))))
 
 
 ;;; Specialized methods for the input editor.

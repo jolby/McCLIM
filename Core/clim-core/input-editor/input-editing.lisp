@@ -13,33 +13,6 @@
 
 (in-package "CLIM-INTERNALS")
 
-(defclass standard-input-editing-mixin ()
-  ((typeout-drawer :accessor typeout-drawer :initform nil)
-   (editing-cursor :accessor editing-cursor)
-   (activator :accessor stream-activator :initform nil)
-   (delimiter :accessor stream-delimiter :initform nil)
-   (input-sensitizer :accessor stream-input-sensitizer
-                     :initarg :input-sensitizer))
-  (:default-initargs :input-sensitizer nil))
-
-(defmethod initialize-instance :after ((self standard-input-editing-mixin) &key)
-  (setf (editing-cursor self)
-        (make-instance 'standard-text-cursor
-                       :sheet (encapsulating-stream-stream self))))
-
-(defun stream-activated-p (editing-stream &optional (delimited-too t))
-  (or (and delimited-too (stream-delimiter editing-stream))
-      (stream-activator editing-stream)))
-
-(defmethod interactive-stream-p ((stream standard-input-editing-mixin))
-  t)
-
-(defmethod close :after ((stream standard-input-editing-mixin) &key abort)
-  (declare (ignore abort))
-  (erase-typeout stream)
-  (setf (cursor-visibility (editing-cursor stream)) nil)
-  (redraw-input-buffer stream))
-
 (defvar *rescan-loop-start-position* 0)
 (defmethod stream-zero-pointer ((self input-editing-stream))
   *rescan-loop-start-position*)
@@ -67,18 +40,6 @@
   (with-stream-designator (stream '*standard-input*)
     `(invoke-with-input-editor-typeout
       ,stream #'(lambda (,stream) ,@body) ,@args)))
-
-(defmethod invoke-with-input-editor-typeout ((self standard-input-editing-mixin)
-                                             continuation &key erase)
-  (if erase
-      (setf (typeout-drawer self) continuation)
-      (setf (typeout-drawer self)
-            (if-let ((old (typeout-drawer self)))
-              (lambda (stream)
-                (funcall old stream)
-                (funcall continuation stream))
-              continuation)))
-  (redraw-input-buffer self))
 
 (defmacro with-input-editing ((&optional (stream t)
                                &rest args
@@ -111,17 +72,24 @@
 ;;; the rescan will be signaled. Otherwise we wait until the stream is activated
 ;;; and fix the scan pointer to the position immedietely after the continuation
 ;;; returned. It is necessary to not confused the caller in recursive edit.
+(defun stream-activated-p (editing-stream &optional (delimited-too t))
+  (or (and delimited-too (stream-delimiter editing-stream))
+      (stream-activator editing-stream)))
+
 (defun stream-read-until-activated-p (editing-stream &optional (delimited-too t))
   (letf (((stream-scan-pointer editing-stream)
           (stream-fill-pointer editing-stream)))
     (loop until (stream-activated-p editing-stream delimited-too)
           do (stream-read-gesture editing-stream))))
 
+(defvar *input-editing-stream* nil)
+
 (defun input-editing-rescan-loop (editing-stream continuation initial-contents)
   (let* ((sp (stream-scan-pointer editing-stream))
-         (*rescan-loop-start-position* sp))
+         (*rescan-loop-start-position* sp)
+         (*input-editing-stream* editing-stream))
     (unless (stream-rescanning-p editing-stream)
-      (let ((sp (stream-scan-pointer editing-stream)))
+      (when initial-contents
         (if (stringp initial-contents)
             (replace-input editing-stream initial-contents :buffer-start sp)
             (presentation-replace-input editing-stream
@@ -131,6 +99,8 @@
                                         :buffer-start sp)))
       (redraw-input-buffer editing-stream))
     (loop
+      (unless (open-stream-p editing-stream)
+        (return-from input-editing-rescan-loop))
       (block rescan
         (labels
             ((handle-rescan-condition (c)
@@ -146,6 +116,8 @@
                (signal c)
                (return-from input-editing-rescan-loop))
              (handle-parse-error (c)
+               (unless (eql editing-stream *input-editing-stream*)
+                 (return-from handle-parse-error))
                ;; FIXME color theme integration?
                ;; FIXME eat activator gestures from the inner stream?
                (with-input-editor-typeout (editing-stream :erase t)
@@ -162,6 +134,8 @@
                ;; We do not return, so the handler declines the signal.
                ;; Note that the delimiter ends only the current rescan
                ;; context, while the activator finishes the whole line.
+               (unless (eql editing-stream *input-editing-stream*)
+                 (return-from handle-accelerator-gesture))
                (let ((gesture (accelerator-gesture-event c)))
                  (cond ((delimiter-gesture-p gesture)
                         (setf (stream-delimiter editing-stream) gesture))
@@ -181,17 +155,19 @@
                           (parse-error #'handle-parse-error)
                           (abort-gesture #'handle-abort-gesture)
                           (accelerator-gesture #'handle-accelerator-gesture))
-            ;; Before rescan we deactivate the stream. This is to ensure that
-            ;; pressing an activation gesture before the gesture that terminates
-            ;; the continuation does not cause the activation -- jd 2025-06-10.
-            (setf (stream-delimiter editing-stream) nil
-                  (stream-activator editing-stream) nil)
             (return-from input-editing-rescan-loop
               (input-editing-rescan-step editing-stream continuation sp))))))))
 
 ;;; A single step of iteration of the rescan loop.
 (defun input-editing-rescan-step (editing-stream continuation sp)
   (reset-scan-pointer editing-stream sp)
+  ;; Before rescan we deactivate the stream. This is to ensure that
+  ;; pressing an activation gesture before the gesture that terminates
+  ;; the continuation does not cause the activation -- jd 2025-06-10.
+  (setf (stream-delimiter editing-stream) nil
+        (stream-activator editing-stream) nil)
+  ;; Since we are here, it means that this prompt is active
+  (setf (cursor-visibility (editing-cursor editing-stream)) :on)
   ;; When the continuation reads a real gesture it signals rescan and we escape
   ;; to the next iteration of the INPUT-EDITING-RESCAN-LOOP. -- jd 2025-06-12
   (multiple-value-prog1 (funcall continuation editing-stream)
@@ -200,8 +176,11 @@
 (defmethod invoke-with-input-editing
     (stream continuation input-sensitizer initial-contents class)
   (if (interactive-stream-p stream)
-      (let ((editing-stream (make-instance class :stream stream
-                                           :input-sensitizer input-sensitizer)))
+      (let ((editing-stream (make-instance class
+                                           :stream stream
+                                           :continuation continuation
+                                           :input-sensitizer input-sensitizer
+                                           :initial-contents initial-contents)))
         (unwind-protect
              (with-input-editing (editing-stream
                                   :input-sensitizer input-sensitizer
@@ -209,7 +188,8 @@
                                   :class class)
                (multiple-value-prog1 (funcall continuation editing-stream)
                  (stream-read-until-activated-p editing-stream nil)))
-          (close editing-stream)))
+          (when (stream-activated-p editing-stream nil)
+            (close editing-stream))))
       (funcall continuation stream)))
 
 (defmethod invoke-with-input-editing ((stream input-editing-stream)
