@@ -122,9 +122,7 @@
                                                (input-editor-buffer self)))
           (replay-input-buffer self 0)))
   (fresh-line stream)
-  (increment-cursor-position (stream-text-cursor stream) 0 10)
-  (updating-output (stream :unique-id :typeout)
-    (replay-typeout self))
+  (replay-typeout self)
   (replay-input-cursor self))
 
 (defmethod invoke-with-input-editor-typeout ((self standard-input-editing-stream)
@@ -224,16 +222,18 @@
 
 (defun replay-typeout (stream)
   (when-let ((drawer (typeout-drawer stream)))
-    (fresh-line stream)
-    ;; We open the record in advance and reset the cursor, so that it does not
-    ;; impose a default baseline on us. -- jd 2025-07-16
-    (stream-text-output-record stream nil)
-    (empty-stream-cursor stream (stream-text-cursor stream))
-    (surrounding-output-with-border
-        (stream :filled t :ink *default-pointer-documentation-background*)
-      (with-drawing-options (stream :ink *default-pointer-documentation-foreground*)
-        (funcall drawer stream)))
-    (fresh-line stream)))
+    (increment-cursor-position (stream-text-cursor stream) 0 10)
+    (updating-output (stream :unique-id :typeout)
+      (fresh-line stream)
+      ;; We open the record in advance and reset the cursor, so that it does not
+      ;; impose a default baseline on us. -- jd 2025-07-16
+      (stream-text-output-record stream nil)
+      (empty-stream-cursor stream (stream-text-cursor stream))
+      (surrounding-output-with-border
+          (stream :filled t :ink *default-pointer-documentation-background*)
+        (with-drawing-options (stream :ink *default-pointer-documentation-foreground*)
+          (funcall drawer stream)))
+      (fresh-line stream))))
 
 (defun erase-typeout (stream)
   (setf (typeout-drawer stream) nil)
