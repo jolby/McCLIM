@@ -88,16 +88,15 @@
   (let* ((sp (stream-scan-pointer editing-stream))
          (*rescan-loop-start-position* sp)
          (*input-editing-stream* editing-stream))
-    (unless (stream-rescanning-p editing-stream)
-      (when initial-contents
+    (if initial-contents
         (if (stringp initial-contents)
             (replace-input editing-stream initial-contents :buffer-start sp)
             (presentation-replace-input editing-stream
                                         (first initial-contents)
                                         (second initial-contents)
                                         (stream-default-view editing-stream)
-                                        :buffer-start sp)))
-      (redraw-input-buffer editing-stream))
+                                        :buffer-start sp))
+        (redraw-input-buffer editing-stream))
     (loop
       (unless (open-stream-p editing-stream)
         (return-from input-editing-rescan-loop))
@@ -182,10 +181,7 @@
                                            :input-sensitizer input-sensitizer
                                            :initial-contents initial-contents)))
         (unwind-protect
-             (with-input-editing (editing-stream
-                                  :input-sensitizer input-sensitizer
-                                  :initial-contents initial-contents
-                                  :class class)
+             (with-input-editing (editing-stream)
                (multiple-value-prog1 (funcall continuation editing-stream)
                  (stream-read-until-activated-p editing-stream nil)))
           (when (stream-activated-p editing-stream nil)

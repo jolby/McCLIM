@@ -15,7 +15,7 @@
                                          standard-encapsulating-stream
                                          input-editing-stream)
   ((display-timestamp :accessor input-editor-display-timestamp :initform -1)
-   (rescanning-p :accessor %stream-rescanning-p :initform nil)
+   (rescanning-p :accessor %stream-rescanning-p :initform t)
    (rescan-queued-p :accessor %stream-rescan-queued-p :initform nil)
    (redraw-queued-p :accessor %stream-redraw-queued-p :initform nil)
    (prompt-record :accessor %stream-prompt-record :initform nil)
@@ -37,7 +37,8 @@
                      :initial-contents nil
                      :open-p t))
 
-(defmethod initialize-instance :after ((stream standard-input-editing-stream) &key)
+(defmethod initialize-instance :after ((stream standard-input-editing-stream)
+                                       &key initial-contents)
   (setf (editing-cursor stream)
         (make-instance 'standard-text-cursor
                        :sheet (encapsulating-stream-stream stream)
@@ -56,6 +57,14 @@
           (gethash :edit (cursors stream)) edit-cursor
           (gethash :fill (cursors stream)) fill-cursor
           (gethash :replace (slides stream)) replace-slide)
+    (when initial-contents
+      (if (stringp initial-contents)
+          (replace-input stream initial-contents)
+          (presentation-replace-input stream
+                                      (first initial-contents)
+                                      (second initial-contents)
+                                      (stream-default-view stream)))
+      (reset-scan-pointer stream))
     (display-input-editing-stream stream)))
 
 (defmethod close ((stream standard-input-editing-stream) &key abort)
