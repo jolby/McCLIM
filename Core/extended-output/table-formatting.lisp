@@ -184,7 +184,8 @@
      (ensure-gutter stream 0 0
                     (cell-min-width record)
                     (cell-min-height record)))
-   (stream-add-output-record stream record)))
+   (stream-add-output-record stream record)
+   record))
 
 (defmethod note-output-record-child-changed :before
     ((record table-output-record) child mode old-position old-bounding-rectangle stream
@@ -252,7 +253,8 @@
    ;; FIXME cols/rows should format cells and table should format blocks.
    (with-output-to-output-record (stream nil nil :parent record)
      (ensure-gutter stream 0 0))
-   (stream-add-output-record stream record)))
+   (stream-add-output-record stream record)
+   record))
 
 
 ;;; Column formatting
@@ -273,7 +275,8 @@
    ;; FIXME cols/rows should format cells and table should format blocks.
    (with-output-to-output-record (stream nil nil :parent record)
      (ensure-gutter stream 0 0))
-   (stream-add-output-record stream record)))
+   (stream-add-output-record stream record)
+   record))
 
 
 ;;; Table formatting
