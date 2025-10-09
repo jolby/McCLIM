@@ -16,6 +16,29 @@
     ()
   nil)
 
+;;; Let's leave it enabled for now.. -- jd 2025-10-07
+(define-presentation-action act-reopen-input-editing-stream
+    (standard-input-editing-stream nil global-command-table
+     :tester ((object)
+              (not (open-stream-p object)))
+     :gesture nil)
+    (object)
+  (setf (stream-open-p object) t)
+  (restart-input-editing object)
+  (when-let ((old-stream *input-editing-stream*))
+    (restart-input-editing old-stream)))
+
+(define-presentation-action act-focus-input-editing-stream
+    (standard-input-editing-stream nil global-command-table
+     :tester ((object)
+              (and (open-stream-p object)
+                   (not (eql object *input-editing-stream*)))))
+    (object event)
+  (stream-process-gesture object event t)
+  (restart-input-editing object)
+  (when-let ((old-stream *input-editing-stream*))
+    (restart-input-editing old-stream)))
+
 (define-command (com-help :command-table global-command-table :name "Help")
     ((kind '(completion (("Keyboard" keyboard) ("Commands" commands))
              :value-key cadr)
