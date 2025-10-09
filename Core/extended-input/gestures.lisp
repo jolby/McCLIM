@@ -188,6 +188,8 @@
   (check-gesture-name gesture-name)
   (labels ((gestures-for-pointer-documentation-1 (gesture)
              (typecase gesture
+               (null
+                '())
                (symbol
                 (gestures-for-pointer-documentation-1 (find-gesture gesture)))
                ((cons pointer-button-gesture-type)
