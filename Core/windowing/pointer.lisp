@@ -10,13 +10,17 @@
 (defclass standard-pointer (pointer)
   ((port :reader port :initarg :port)
    (sheet :initform nil :initarg :sheet :accessor pointer-sheet)
-   (cursor :initform nil :initarg :cursor :accessor pointer-cursor)))
+   (cursor :initform nil :initarg :cursor :accessor pointer-cursor))
+  (:default-initargs :cursor :default))
 
 (defmethod pointer-button-state ((pointer standard-pointer))
   +pointer-no-button+)
 
 (defmethod pointer-position ((pointer standard-pointer))
   (values 0 0))
+
+(defmethod (setf pointer-cursor) :after (new-value (pointer standard-pointer))
+  (port-refresh-current-pointer-cursor (port pointer) pointer))
 
 (defmethod* (setf pointer-position) (x y (pointer standard-pointer))
   (declare (ignore x y))

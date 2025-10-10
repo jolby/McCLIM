@@ -70,7 +70,7 @@
                   :initform nil)
    (pointer-cursor :accessor sheet-pointer-cursor
                    :initarg  :pointer-cursor
-                   :initform :default)
+                   :initform nil)
    (enabled-p :type boolean
               :initarg :enabled-p
               :initform t
@@ -465,9 +465,9 @@
 
 (defmethod (setf sheet-pointer-cursor) :after (cursor (sheet basic-sheet))
   (declare (ignore cursor))
-  (unless (sheet-direct-mirror sheet)
-    (let ((msheet (sheet-mirrored-ancestor sheet)))
-      (set-sheet-pointer-cursor (port msheet) msheet (sheet-pointer-cursor msheet)))))
+  (let* ((port (port sheet))
+         (pointer (port-pointer port)))
+    (port-refresh-current-pointer-cursor port pointer)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;

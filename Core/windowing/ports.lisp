@@ -402,7 +402,8 @@
              (let* ((event-sheet (event-sheet event))
                     (old-pointer-cursor
                       (port-lookup-current-pointer-cursor port event-sheet))
-                    (new-pointer-cursor (sheet-pointer-cursor cursor-sheet)))
+                    (new-pointer-cursor
+                      (port-lookup-sheet-pointer-cursor port cursor-sheet)))
                (unless (eql old-pointer-cursor new-pointer-cursor)
                  (set-sheet-pointer-cursor port event-sheet new-pointer-cursor))))))
     (when-let ((grabbed-sheet (port-grabbed-sheet port)))
@@ -574,6 +575,21 @@
 
 (defmethod port-lookup-current-pointer-cursor ((port basic-port) sheet)
   (gethash sheet (port-cursors port)))
+
+(defmethod port-lookup-sheet-pointer-cursor ((port basic-port) sheet)
+  (or (sheet-pointer-cursor sheet)
+      (if-let ((parent (sheet-parent sheet)))
+        (port-lookup-sheet-pointer-cursor port parent)
+        (pointer-cursor (port-pointer port)))))
+
+(defun port-refresh-current-pointer-cursor (port pointer)
+  (let* ((event (synthesize-pointer-motion-event port pointer))
+         (esheet (event-sheet event))
+         (msheet (sheet-mirrored-ancestor esheet))
+         (old-cursor (port-lookup-current-pointer-cursor port msheet))
+         (new-cursor (port-lookup-sheet-pointer-cursor port esheet)))
+    (unless (eql old-cursor new-cursor)
+      (set-sheet-pointer-cursor port msheet new-cursor))))
 
 (defmethod destroy-mirror :after ((port basic-port) sheet)
   (remhash sheet (slot-value port 'cursors)))

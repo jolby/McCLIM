@@ -53,8 +53,7 @@
     (restart-port port)))
 
 (defclass clx-basic-pointer (standard-pointer)
-  ()
-  (:default-initargs :cursor :upper-left))
+  ())
 
 (defun clx-error-handler (display error-name
                           &rest args
