@@ -17,20 +17,50 @@
 
 ;;; Standard-Extended-Output-Stream class
 
+;;; Page layout is stored in a TLS record. This class adds necessary
+;;; specializations and passes initargs to this object.
+
 (defclass standard-extended-output-stream (extended-output-stream
                                            standard-output-stream
-                                           standard-page-layout
                                            filling-output-mixin
                                            standard-output-recording-stream)
-  ((view :initarg :default-view :accessor stream-default-view)
-   (vspace :initarg :vertical-spacing :accessor stream-vertical-spacing)
-   (hspace :initarg :horizontal-spacing :accessor stream-horizontal-spacing)
-   (end-of-line-action :accessor stream-end-of-line-action)
-   (end-of-page-action :accessor stream-end-of-page-action))
-  (:default-initargs
-   :foreground +black+ :background +white+ :text-style *default-text-style*
-   :vertical-spacing 2 :horizontal-spacing 2
-   :default-view +textual-view+))
+  ((view :initarg :default-view :accessor stream-default-view))
+  (:default-initargs :default-view +textual-view+
+                     :foreground +black+
+                     :background +white+
+                     :text-style *default-text-style*
+                     :margins +default-margins+
+                     :line-direction :left-to-right
+                     :page-direction :top-to-bottom
+                     :end-of-line-action :wrap*
+                     :end-of-page-action :scroll
+                     :vertical-spacing 2
+                     :horizontal-spacing 2))
+
+(defmethod initialize-instance :after
+    ((stream standard-extended-output-stream) &rest args)
+  (with-keywords-selected (args (:margins :text-margins
+                                 :line-direction :page-direction
+                                 :end-of-line-action :end-of-page-action
+                                 :vertical-spacing :horizontal-spacing))
+    (setf (stream-page-layout stream)
+          (apply #'make-instance 'standard-page-layout :sheet stream args))))
+
+;;; Layout trampolines to TLS record
+(macrolet ((def-accessor (name other)
+             `(progn
+                (defmethod ,name ((stream standard-output-recording-stream))
+                  (,other (stream-page-layout stream)))
+                (defmethod (setf ,name) (value (stream standard-output-recording-stream))
+                  (setf (,other (stream-page-layout stream)) value)))))
+  (def-accessor stream-text-margins layout-text-margins)
+  (def-accessor stream-page-region  layout-page-region)
+  (def-accessor stream-line-direction layout-line-direction)
+  (def-accessor stream-page-direction layout-page-direction)
+  (def-accessor stream-end-of-line-action layout-end-of-line-action)
+  (def-accessor stream-end-of-page-action layout-end-of-page-action)
+  (def-accessor stream-vertical-spacing layout-vertical-spacing)
+  (def-accessor stream-horizontal-spacing layout-horizontal-spacing))
 
 (defmethod stream-cursor-position ((stream standard-extended-output-stream))
   (cursor-position (stream-text-cursor stream)))

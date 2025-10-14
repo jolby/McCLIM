@@ -371,25 +371,6 @@
 (def-stream-method (setf stream-end-of-page-action)
     (action (stream standard-encapsulating-stream)))
 
-(defmethod invoke-with-temporary-page ((stream standard-encapsulating-stream)
-                                       continuation
-                                       &rest args &key margins move-cursor)
-  (declare (ignore margins move-cursor))
-  (flet ((trampoline (old-stream)
-           (declare (ignore old-stream))
-           (funcall continuation stream)))
-    (declare (dynamic-extent #'trampoline))
-    (apply #'invoke-with-temporary-page
-           (slot-value stream 'stream) #'trampoline args)))
-
-(defmethod invoke-with-pristine-viewport ((stream standard-encapsulating-stream)
-                                          continuation)
-  (flet ((trampoline (old-stream)
-           (declare (ignore old-stream))
-           (funcall continuation stream)))
-    (declare (dynamic-extent #'trampoline))
-    (invoke-with-pristine-viewport (slot-value stream 'stream) #'trampoline)))
-
 (def-stream-method medium-buffering-output-p
     ((stream standard-encapsulating-stream)))
 

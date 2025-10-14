@@ -185,6 +185,10 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
     :dynamic t                          ; global value is shared
     :initarg :text-cursor
     :accessor context-text-cursor)
+   (page-layout
+    :dynamic t                          ; global value is shared
+    :initarg :page-layout
+    :accessor context-page-layout)
    #+ (or)                              ; unused
    (text-buffer
     :dynamic t                          ; global value is shared
@@ -226,6 +230,7 @@ add output recording facilities. It is not instantiable."))
         (context-medium context))
       (call-next-method)))
 
+;;; TLS accessors
 (macrolet ((def-accessor (stream-op context-op)
              `(progn
                 (defmethod ,stream-op
@@ -238,7 +243,8 @@ add output recording facilities. It is not instantiable."))
   (def-accessor stream-drawing-p context-draw-p)
   (def-accessor stream-current-output-record context-draw-output-record)
   (def-accessor stream-current-text-output-record context-text-output-record)
-  (def-accessor stream-text-cursor context-text-cursor))
+  (def-accessor stream-text-cursor context-text-cursor)
+  (def-accessor stream-page-layout context-page-layout))
 
 (defmethod initialize-instance :after
     ((stream standard-output-recording-stream) &rest args
@@ -258,8 +264,9 @@ add output recording facilities. It is not instantiable."))
          (binding (loop for (slot-name slot-value) in bindings
                         collect `((,context ',slot-name) ,slot-value))))
     (destructuring-bind (stream) (ensure-list stream-and-options)
-      `(let ((,context (stream-record-context ,stream)))
-         (slot-dlet ,binding ,@body)))))
+      (with-stream-designator (stream '*standard-output*)
+        `(let ((,context (stream-record-context ,stream)))
+           (slot-dlet ,binding ,@body))))))
 
 (defmacro with-stream-draw-record ((stream record) &body body)
   `(with-stream-context ,stream ((draw-output-record ,record))
@@ -269,11 +276,24 @@ add output recording facilities. It is not instantiable."))
   `(with-stream-context ,stream ((text-output-record ,record))
      ,@body))
 
-(defmacro with-stream-page-layout ((stream &key (cursor nil cursor-supplied-p))
-                                   &body body)
-  (unless cursor-supplied-p
-    (setf cursor `(make-instance 'standard-text-cursor :sheet ,stream)))
-  `(with-stream-context ,stream ((text-cursor ,cursor))
+(defmacro with-stream-page-layout ((stream &key cursor layout) &body body)
+  `(with-stream-context ,stream
+       ((text-cursor (or ,cursor (make-instance 'standard-text-cursor :sheet ,stream)))
+        (page-layout (or ,layout (stream-page-layout ,stream))))
+     ,@body))
+
+(defmacro with-end-of-line-action ((stream action) &body body)
+  (when (eq stream t)
+    (setq stream '*standard-output*))
+  (check-type stream symbol)
+  `(letf (((stream-end-of-line-action ,stream) ,action))
+     ,@body))
+
+(defmacro with-end-of-page-action ((stream action) &body body)
+  (when (eq stream t)
+    (setq stream '*standard-output*))
+  (check-type stream symbol)
+  `(letf (((stream-end-of-page-action ,stream) ,action))
      ,@body))
 
 ;;; FIXME make this macro a base for CHANGING-SPACE-REQUIREMENTS (w/o frames)

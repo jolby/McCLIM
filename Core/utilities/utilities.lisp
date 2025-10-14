@@ -481,31 +481,41 @@ sequence.  The iteration is then \"stepped\" by the specified number."
   "If FUNCTION is not NIL, apply it."
   (when function (apply #'apply function args)))
 
-;;; Remove keyword pairs from an argument list, consing as little as
-;;; possible.
-(defun remove-keywords (arg-list keywords)
-  (let ((clean-tail arg-list))
-    ;; First, determine a tail in which there are no keywords to be removed.
-    (loop for arg-tail on arg-list by #'cddr
-          for (key) = arg-tail
-          do (when (member key keywords :test #'eq)
-               (setq clean-tail (cddr arg-tail))))
-    ;; Cons up the new arg list until we hit the clean-tail, then nconc that on
-    ;; the end.
-    (loop for arg-tail on arg-list by #'cddr
-          for (key value) = arg-tail
-          if (eq arg-tail clean-tail)
-            nconc clean-tail
-            and do (loop-finish)
-          else if (not (member key keywords :test #'eq))
-                 nconc (list key value)
-          end)))
+;;; Remove keyword pairs from an argument list, consing as little as possible.
+(macrolet ((def (name test)
+             `(defun ,name (arg-list keywords)
+                (let ((clean-tail arg-list))
+                  ;; First, determine a tail in which there are no keywords to
+                  ;; be removed.
+                  (loop for arg-tail on arg-list by #'cddr
+                        for (key) = arg-tail
+                        do (when ,test
+                             (setq clean-tail (cddr arg-tail))))
+                  ;; Cons up the new arg list until we hit the clean-tail, then
+                  ;; nconc that on the end.
+                  (loop for arg-tail on arg-list by #'cddr
+                        for (key value) = arg-tail
+                        if (eq arg-tail clean-tail)
+                          nconc clean-tail
+                          and do (loop-finish)
+                        else if (not ,test)
+                               nconc (list key value)
+                        end)))))
+  (def remove-keywords (member key keywords :test #'eq))
+  (def select-keywords (not (member key keywords :test #'eq))))
 
 (defmacro with-keywords-removed ((var keywords &optional (new-var var))
                                  &body body)
   "Binds NEW-VAR (defaults to VAR) to VAR with the keyword arguments specified
 in KEYWORDS removed."
   `(let ((,new-var (remove-keywords ,var ',keywords)))
+     ,@body))
+
+(defmacro with-keywords-selected ((var keywords &optional (new-var var))
+                                   &body body)
+  "Binds NEW-VAR (defaults to VAR) to VAR with the keyword arguments specified
+in KEYWORDS preserved (other keywords are removed)."
+  `(let ((,new-var (select-keywords ,var ',keywords)))
      ,@body))
 
 (defun symbol-concat (&rest symbols)
