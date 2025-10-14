@@ -2283,8 +2283,31 @@ the associated sheet can be determined."
     :initform (make-bounding-rectangle 0.0d0 0.0d0 0.0d0 0.0d0)
     :documentation "Holds the old bounds of an updating output record if that
                     can no longer be determined from the old-children.")
-   ;; on-screen state?
-   ))
+   ;; on-screen state? -- moore 2002-07-31
+   ;; on-screen state is captured in RECORD-PAGE-LAYOUT. -- jd 2025-10-14
+   (layout :initarg :layout :accessor record-page-layout)))
+
+(defmethod* (setf output-record-position) :before
+  (nx ny (self standard-updating-output-record))
+  (multiple-value-bind (ox oy) (output-record-position self)
+    (let ((layout (record-page-layout self))
+          (dx (- nx ox))
+          (dy (- ny oy)))
+      (collect (new-margins)
+        (destructuring-bind (&key left top right bottom)
+            (layout-text-margins layout)
+          (macrolet ((up (var key dt)
+                       `(destructuring-bind (rel val) ,var
+                          (ecase rel
+                            (:absolute
+                             (new-margins ,key (list rel (+ val ,dt))))
+                            (:relative
+                             (new-margins ,key (list rel val)))))))
+            (up left :left dx)
+            (up top :top dy)
+            (up right :right dx)
+            (up bottom :bottom dy)))
+        (setf (layout-text-margins layout) (new-margins))))))
 
 (defmethod print-object ((obj standard-updating-output-record) stream)
   (print-unreadable-object (obj stream :type t :identity t)

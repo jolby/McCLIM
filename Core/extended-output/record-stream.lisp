@@ -258,10 +258,10 @@ add output recording facilities. It is not instantiable."))
   `(with-stream-context ,stream ((text-output-record ,record))
      ,@body))
 
-(defmacro with-stream-page-layout ((stream &key cursor layout) &body body)
+(defmacro with-stream-page-layout ((stream cursor layout) &body body)
   `(with-stream-context ,stream
-       ((text-cursor (or ,cursor (make-instance 'standard-text-cursor :sheet ,stream)))
-        (page-layout (or ,layout (stream-page-layout ,stream))))
+       ((text-cursor ,cursor)
+        (page-layout ,layout))
      ,@body))
 
 (defmacro with-end-of-line-action ((stream action) &body body)
