@@ -190,7 +190,7 @@
 
 (defclass interactor-pane (clim-stream-pane)
   ()
-  (:default-initargs :end-of-line-action :scroll
+  (:default-initargs :end-of-line-action :wrap
                      :incremental-redisplay t))
 
 ;;; KLUDGE: this is a hack to get keyboard focus (click-to-focus)
