@@ -83,7 +83,7 @@
         (ptype `(mark-area-gadget ,record ,area)))
     (updating-output (stream :unique-id *mark-area-unique-id*)
       (draw-area-feedback stream record area)
-      (present t ptype :view +gadget-view+ :stream stream))
+      (present area ptype :view +gadget-view+ :stream stream))
     #+ (or) (publish-selection stream :primary (format nil "~a" records) 'string)
     (publish-selection stream :local-selection records '(sequence output-record))))
 
@@ -147,13 +147,13 @@
   (ecase state
     (:highlight
      (updating-output (stream :unique-id *mark-area-unique-id*)
-       (multiple-value-bind (record new-area pk)
+       (multiple-value-bind (record area pk)
            (drag-area-new-range stream from x2 y2)
          (scroll-extent* stream pk)
-         (draw-area-feedback stream record new-area)
-         (present t `(mark-area-gadget ,record ,new-area) :view +gadget-view+
-                                                          :stream stream
-                                                          :sensitive nil))))
+         (draw-area-feedback stream record area)
+         (present area `(mark-area-gadget ,record ,area) :view +gadget-view+
+                                                         :stream stream
+                                                         :sensitive nil))))
     (:unhighlight
      (updating-output (stream :unique-id *mark-area-unique-id*)))))
 
