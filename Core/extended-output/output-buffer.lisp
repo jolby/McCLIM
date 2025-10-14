@@ -49,6 +49,7 @@
 (defmethod (setf layout-text-margins) (margins (self standard-page-layout))
   (let* ((old (layout-text-margins self))
          (new (normalize-margin-spec margins old)))
+    (setf (layout-last-viewport self) +nowhere+)
     (unless (equal old new)
       (setf (slot-value self 'margins) new)
       (recompute-page-region (layout-sheet self)))))
