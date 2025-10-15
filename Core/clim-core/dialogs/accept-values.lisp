@@ -215,7 +215,12 @@
            (if-let ((query (av-stream-query stream)))
              (with-input-context ((query-ptype query))
                  (object object-type)
-                 (restart-input-editing stream)
+                 (let ((old-value (stream-input-buffer stream)))
+                   (handler-case (restart-input-editing stream)
+                     (abort-gesture ()
+                       (setf (stream-scan-pointer stream)
+                             (stream-fill-pointer stream))
+                       (replace-input stream old-value))))
                (t
                 (av-update-query query object object-type)
                 (av-reset-stream stream query)
