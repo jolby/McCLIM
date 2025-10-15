@@ -69,6 +69,8 @@
 
 (defmethod close ((stream standard-input-editing-stream) &key abort)
   (declare (ignore abort))
+  (unless (stream-open-p stream)
+    (return-from close))
   (setf (stream-open-p stream) nil)
   (reset-scan-pointer stream 0)
   (erase-typeout stream)
