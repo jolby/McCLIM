@@ -121,7 +121,6 @@
                                  :cache-value (cluffer-standard-buffer::current-time
                                                (input-editor-buffer self)))
           (replay-input-buffer self 0)))
-  (fresh-line stream)
   (replay-typeout self)
   (replay-input-cursor self))
 
