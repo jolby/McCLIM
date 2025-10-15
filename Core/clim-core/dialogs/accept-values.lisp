@@ -18,7 +18,6 @@
    (queries :accessor queries :initform (make-array 0 :adjustable t :fill-pointer t))
    (av-record :accessor av-record :initform nil)
    (selected-query :accessor selected-query :initform nil)
-   (accepting-query :accessor accepting-query :initform nil)
    (continuation :reader continuation :initarg :continuation)
    (last-results :accessor last-results :initform nil)
    (generation :accessor generation :initform 0)
@@ -60,6 +59,7 @@
    (query-ptype :accessor query-ptype :initarg :query-ptype)
    (query-record :accessor query-record :initarg :query-record)
    (query-view :accessor query-view :initarg :query-view)
+   (query-prompt :accessor query-prompt :initarg :query-prompt) ;ie-stream
    ;;
    (query-default-value :accessor query-default-value :initarg :query-default-value)
    (query-default-ptype :accessor query-default-ptype :initarg :query-default-ptype)
@@ -75,6 +75,7 @@
    :query-identifier    (alexandria:required-argument :query-identifier)
    :query-ptype         (alexandria:required-argument :query-ptype)
    :query-record        nil
+   :query-prompt        nil
    :query-default-value (alexandria:required-argument :query-default-value)
    :query-default-ptype (alexandria:required-argument :query-default-ptype)
    :query-current-value (alexandria:required-argument :query-current-value)
@@ -166,23 +167,48 @@
   (:method ((stream accept-values) query &rest args)
     (declare (ignore args))
     (let ((real-stream (encapsulating-stream-stream stream)))
-      (if (accepting-query stream)
-          ;; We estabilishes the same environment in which the query record has
-          ;; been created. This is necessary for UPDATING-OUTPUT to work.
-          (let* ((record (query-record query))
-                 (parent (output-record-parent record))
-                 (*current-updating-output* (parent-cache record)))
-            (with-stream-draw-record (real-stream parent)
-              (funcall-presentation-generic-function
-               accept (query-ptype query) real-stream (query-view query)
-               :query-identifier (query-identifier query))))
-          (accept-present-default (query-ptype query)
-                                  real-stream
-                                  (query-view query)
-                                  (query-current-value query)
-                                  (query-current-ptype query)
-                                  query
-                                  (query-identifier query))))))
+      (accept-present-default (query-ptype query)
+                              real-stream
+                              (query-view query)
+                              (query-current-value query)
+                              (query-current-ptype query)
+                              query
+                              (query-identifier query)))))
+
+
+
+;;; FIXME implement selecting presentations on the screen, that is estabilish
+;;; the input context. When accepted, then reset the stream. -- jd 2025-10-15
+(defun av-focus-stream (stream event)
+  (let ((old-stream *input-editing-stream*))
+    (unless (eql stream old-stream)
+      (when (and old-stream (stream-open-p old-stream))
+        (close old-stream))
+      (setf (stream-open-p stream) t)
+      (when event
+        (stream-process-gesture stream event t))
+      (unwind-protect (restart-input-editing stream)
+        (close stream)))))
+
+(defun av-reset-stream (stream query)
+  (setf (stream-scan-pointer stream)
+        (stream-fill-pointer stream))
+  (let* ((view (query-view query))
+         (val (query-current-value query))
+         (typ (query-current-ptype query))
+         (str (if typ (present-to-string val typ :view view) "")))
+    (replace-input stream str)))
+
+(define-presentation-action act-focus-stream
+    (standard-input-editing-stream nil accept-values :gesture :select :menu nil)
+    (object event)
+  (av-focus-stream object event))
+
+(define-presentation-method highlight-presentation
+    ((type standard-input-editing-stream) record stream state)
+  (ecase state
+    (:highlight (setf (sheet-pointer-cursor stream) :prompt))
+    (:unhighlight (setf (sheet-pointer-cursor stream) :default))))
 
 
 (define-accept-values-command (com-change-query)
@@ -200,18 +226,6 @@
               (query-invalid-p query) t
               (query-changed-p query) t))))
 
-(define-accept-values-command (com-edit-query)
-    ((query 'accepting-values-query :gesture :edit))
-  (when-let* ((av *accepting-values-stream*))
-    (letf (((accepting-query av) query))
-      (query-for-accept av query))))
-
-(define-accept-values-command (com-edit-selected-query :keystroke :return)
-    ()
-  (when-let* ((av *accepting-values-stream*)
-              (query (selected-query av)))
-    (com-edit-query query)))
-
 (define-accept-values-command (com-reset-query)
     ((query 'accepting-values-query :gesture :delete))
   (when-let ((av *accepting-values-stream*))
@@ -220,7 +234,23 @@
           (query-replace-p query) t
           (query-changed-p query) t
           (query-invalid-p query) nil)
-    (query-for-accept av query)))
+    (when-let ((prompt (query-prompt query)))
+      (av-reset-stream prompt query))))
+
+(define-accept-values-command (com-edit-query)
+    ((query 'accepting-values-query :gesture :edit))
+  (when-let* ((av *accepting-values-stream*)
+              (prompt (query-prompt query)))
+    (let ((event (make-instance 'lambda-event
+                                :sheet av
+                                :thunk (lambda () (av-focus-stream prompt nil)))))
+      (queue-event av event))))
+
+(define-accept-values-command (com-edit-selected-query :keystroke :edit)
+    ()
+  (when-let* ((av *accepting-values-stream*)
+              (query (selected-query av)))
+    (com-edit-query query)))
 
 (define-accept-values-command (com-reset-selected-query :keystroke :delete)
     ()
@@ -232,17 +262,12 @@
     ((arg 'accepting-values-query :gesture :select))
   (when-let ((av *accepting-values-stream*))
     (setf (selected-query av) arg)
-    (redisplay-output-record (av-record av) av)
     (com-edit-query arg)))
 
 (define-accept-values-command (com-deselect-query)
     ()
   (when-let ((av *accepting-values-stream*))
     (setf (selected-query av) nil)))
-
-(define-presentation-to-command-translator tr-deselect-query
-    (blank-area com-deselect-query* accept-values) (object)
-  '())
 
 (define-accept-values-command (com-next-query :keystroke (#\n :meta))
     ()
@@ -306,26 +331,19 @@
 ;;; to call ACCEPT.
 (defmethod stream-accept ((stream accept-values) ptype &rest args
                           &key default default-type
+                               prompt (query-identifier prompt)
                           &allow-other-keys)
   (assert (presentation-subtypep default-type ptype))
   (when (and (null default-type) (presentation-typep default ptype))
     (setf default-type ptype))
-  (let ((query (apply #'ensure-query stream ptype args)))
-    (let* ((selected (selected-query stream))
-           (selectedp (equal selected query))
-           (real-stream (encapsulating-stream-stream stream)))
-      (with-output-as-presentation
-          (real-stream query 'accepting-values-query :single-box t)
-        (with-drawing-options (stream :ink (if (query-invalid-p query)
-                                               +dark-red+
-                                               +foreground-ink+)
-                                      :text-face (if selectedp
-                                                     :bold
-                                                     :roman))
-          (apply #'prompt-for-accept stream ptype (query-view query)
-                 :display-default nil args)
-          (setf (query-record query)
-                (apply #'query-for-accept stream query args)))))
+  (let ((query (find-av-query query-identifier stream))
+        (real-stream (encapsulating-stream-stream stream)))
+    (with-output-as-presentation
+        (real-stream query 'accepting-values-query :single-box t)
+      (apply #'prompt-for-accept stream ptype (query-view query)
+             :display-default nil args)
+      (setf (query-record query)
+            (apply #'query-for-accept stream query args)))
     (let ((changed-p (query-changed-p query)))
       (setf (query-changed-p query) nil)
       (values (query-current-value query)
@@ -375,51 +393,67 @@
 ;;; internally to pass the query object that contains the current value, the
 ;;; record etc. Less sophisticated methods may ignore it.
 ;;;
-;;; When user edits the query then we pass its presentation type and value as
+;;; When user edits the query, then we pass its presentation type and value as
 ;;; the presentation-type and default parameters. This method may be ignorant
 ;;; whether it is really the "default" value.
 (define-default-presentation-method accept-present-default
     (type stream (view textual-dialog-view)
-          default default-supplied-p present-p query-identifier)
-  (let ((av-stream *accepting-values-stream*))
+     default default-supplied-p present-p query-identifier)
+  (labels ((ensure-min (ie-stream)
+             ;; Ensure a minimal size of the editor.
+             (multiple-value-bind (cx cy) (stream-cursor-position ie-stream)
+               (let ((min-hs 24)
+                     (min-ws 48))
+                 (with-translation (stream cx cy)
+                   (draw-rectangle* stream 0 0 min-ws min-hs :ink +transparent-ink+)))))
+           (try-accept (ie-stream)
+             (handler-case
+                 (let ((string (stream-input-buffer ie-stream)))
+                   (multiple-value-bind (object object-type)
+                       (if default-supplied-p
+                           (accept-from-string type string :default default
+                                                           :default-type type)
+                           (accept-from-string type string :default-type type))
+                     (com-change-query query-identifier object)
+                     (present object object-type :stream ie-stream :view view
+                                                 :sensitive nil)))
+               (:no-error (&rest results)
+                 (declare (ignore results))
+                 t)
+               (error (condition)
+                 (declare (ignore condition))
+                 nil)))
+           (sensitizer (ie-stream cont)
+             (ensure-min ie-stream)
+             (cond
+               ((open-stream-p ie-stream)
+                (funcall cont ie-stream))
+               ((try-accept ie-stream))
+               ((let ((string (stream-input-buffer ie-stream)))
+                  (with-drawing-options (stream :ink +dark-red+)
+                    (if (emptyp string)
+                        (with-text-face (stream :italic)
+                          (describe-presentation-type type stream 1))
+                        (format stream string))))))))
     (updating-output (stream :unique-id query-identifier
                              :id-test #'equal
-                             :cache-test (constantly nil))
-      (unless (accepting-query av-stream)
-        (if default-supplied-p
-            (present default type :stream stream :view view :sensitive nil)
-            (with-text-face (stream :italic)
-              (describe-presentation-type type stream 1)))))))
+                             :cache-test (constantly t)
+                             :parent-cache stream)
+      (let ((initial-contents (when default-supplied-p
+                                (present-to-string default type :view view))))
+        (setf (query-prompt present-p)
+              (make-instance 'standard-input-editing-stream
+                             :stream stream :open-p nil
+                             :initial-contents initial-contents
+                             :input-sensitizer #'sensitizer))))))
 
 (define-default-presentation-method accept
-    (type stream (view textual-dialog-view) &key query-identifier)
-  (let* ((av-stream *accepting-values-stream*)
-         (query (find-av-query query-identifier av-stream))
-         (cursor (stream-text-cursor stream))
-         (record (query-record query)))
-    (with-cursor-off (cursor)
-      (setf (cursor-position cursor)
-            (output-record-position record))
-      (redisplay-output-record record stream)
-      (handler-case
-          (let* ((value (unless (query-replace-p query)
-                          (query-current-value query)))
-                 (ie-stream (make-instance 'standard-input-editing-stream :stream stream)))
-            (multiple-value-bind (value ptype)
-                (unwind-protect
-                     (accept (query-ptype query) :stream ie-stream :prompt nil
-                                                 :default value
-                                                 :default-type nil
-                                                 :insert-default t)
-                  (erase-input-buffer ie-stream))
-              (setf (query-current-value query) value
-                    (query-current-ptype query) ptype
-                    (query-changed-p query) t
-                    (query-replace-p query) nil
-                    (query-invalid-p query) nil)))
-        (error (c)
-          (format *debug-io* "error is ~a~%" c)
-          (setf (query-invalid-p query) c))))))
+    (type stream (view textual-dialog-view) &key default query-identifier)
+  (if-let ((av-stream *accepting-values-stream*))
+    (query-record (find-av-query query-identifier av-stream))
+    (accepting-values (stream)
+      (accept type :stream stream :view view :default default
+                   :query-identifier query-identifier :prompt nil))))
 
 (defmethod accept-values-resynchronize ((frame accept-values))
   (incf (generation frame)))
@@ -484,13 +518,26 @@
 ;;; Support for ALIGN-PROMPTS.
 
 (defmethod stream-accept :around ((stream accept-values) ptype &rest args)
-  (declare (ignore ptype args))
-  (if (align-prompts stream)
-      (let (result)
-        (formatting-row (stream)
-          (setq result (multiple-value-list (call-next-method))))
-        (apply #'values result))
-      (call-next-method)))
+  (let ((query (apply #'ensure-query stream ptype args))
+        result)
+    (labels ((accept-value ()
+               (setf result (multiple-value-list (call-next-method))))
+             (accept-state ()
+               (let ((ink (cond
+                            ((eql (selected-query stream) query)
+                             +blue+)
+                            ((query-invalid-p query)
+                             +dark-red+)
+                            (+foreground-ink+))))
+                 (with-drawing-options (stream :ink ink)
+                   (accept-value))))
+             (maybe-table ()
+               (if (align-prompts stream)
+                   (formatting-row (stream)
+                     (accept-state))
+                   (accept-state))))
+      (maybe-table)
+      (apply #'values result))))
 
 (defmethod prompt-for-accept :around ((stream accept-values) ptype view &rest args)
   (declare (ignore args))
@@ -503,8 +550,7 @@
 
 (defmethod query-for-accept :around ((stream accept-values) query &rest args)
   (declare (ignore query args))
-  (if (and (align-prompts stream)
-           (not (accepting-query stream)))
+  (if (align-prompts stream)
       (let (result)
         (formatting-cell (stream :align-x :left :align-y :center)
           (setq result (multiple-value-list (call-next-method))))
