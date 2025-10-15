@@ -175,7 +175,28 @@
                               query
                               (query-identifier query)))))
 
-
+;;; FIXME generation is not used in updating-output cache values
+;;; FIXME should calling this function queue a command like AV-RESYNCHRONIZE?
+(defmethod accept-values-resynchronize ((av accept-values))
+  (incf (generation av)))
+
+;;; FIXME when RESYNCHRONIZE-EVERY-PASS is true use ACCEPT-VALUES-RESYNCHRONIZE,
+;;; otherwise we should update only the query record. -- jd 2025-10-15
+(defun av-resynchronize (query)
+  (declare (ignore query))
+  (when-let* ((av *accepting-values-stream*))
+    (flet ((resync ()
+             (throw-object-ptype `(com-null-command)
+                                 '(command :command-table accept-values))))
+      (let ((event (make-instance 'lambda-event :sheet av :thunk #'resync)))
+        (queue-event av event)))))
+
+(defun av-update-query (query value ptype)
+  (setf (query-current-ptype query) ptype
+        (query-current-value query) value
+        (query-invalid-p query) (null ptype)
+        (query-changed-p query) t))
+
 (defun av-stream-query (stream)
   (when-let* ((av *accepting-values-stream*)
               (edit-record (%stream-editor-record stream))
@@ -192,30 +213,13 @@
         (stream-process-gesture stream event t))
       (unwind-protect
            (if-let ((query (av-stream-query stream)))
-             #+ (or)
-             ;; This version uses ACCEPT and is very nice in that it provides
-             ;; completions and signals parser errors. There are a few caveats
-             ;; though: ABORT exits whole ACCEPTING-VALUES context, typeout is
-             ;; below other query records and activator on invalid input does
-             ;; not return from the prompt (input editing loop handles parser
-             ;; errors). That's why it is disabled for now. -- jd 2025-10-15
-             (multiple-value-bind (object object-type)
-                 (accept (query-ptype query) :stream stream
-                                             :prompt nil)
-               (av-reset-stream stream query)
-               (av-update-query query object object-type)
-               (av-resynchronize))
-             ;; The version below works fine and it does not invoke ACCEPT
-             ;; machinery (completions, parsing etc), yet it still allows the
-             ;; user to select a matching presentation with the pointer.
-             #- (or)
              (with-input-context ((query-ptype query))
                  (object object-type)
                  (restart-input-editing stream)
                (t
-                (av-reset-stream stream query)
                 (av-update-query query object object-type)
-                (av-resynchronize)))
+                (av-reset-stream stream query)
+                (av-resynchronize query)))
              (restart-input-editing stream))
         (close stream)))))
 
@@ -228,6 +232,7 @@
          (str (if typ (present-to-string val typ :view view) "")))
     (replace-input stream str)))
 
+
 (define-presentation-action act-focus-stream
     (standard-input-editing-stream nil accept-values :gesture :select :menu nil)
     (object event)
@@ -240,20 +245,6 @@
     (:unhighlight (setf (sheet-pointer-cursor stream) :default))))
 
 
-(defun av-update-query (query value ptype)
-  (setf (query-current-ptype query) ptype
-        (query-current-value query) value
-        (query-invalid-p query) (null ptype)
-        (query-changed-p query) t))
-
-(defun av-resynchronize ()
-  (when-let* ((av *accepting-values-stream*))
-    (flet ((resync ()
-             (throw-object-ptype `(com-null-command)
-                                 '(command :command-table accept-values))))
-      (let ((event (make-instance 'lambda-event :sheet av :thunk #'resync)))
-        (queue-event av event)))))
-
 (define-accept-values-command (com-change-query)
     ((query-identifier 't)
      (new-value 't))
@@ -421,7 +412,7 @@
             (query-default-value query) default)
       (unless (presentation-subtypep (query-current-ptype query) ptype)
         (av-update-query query default default-type)
-        (av-resynchronize)))
+        (av-resynchronize query)))
     query))
 
 ;;; The parameter present-p is not described in the specification. We use it
@@ -452,12 +443,12 @@
                      (present object object-type :stream ie-stream :view view
                                                  :sensitive nil)
                      (av-update-query present-p object object-type)
-                     (av-resynchronize)
+                     (av-resynchronize present-p)
                      t))
                (error (condition)
                  (declare (ignore condition))
                  (av-update-query present-p nil nil)
-                 (av-resynchronize)
+                 (av-resynchronize present-p)
                  nil)))
            (sensitizer (ie-stream cont)
              (ensure-min ie-stream)
@@ -490,9 +481,6 @@
     (accepting-values (stream)
       (accept type :stream stream :view view :default default
                    :query-identifier query-identifier :prompt nil))))
-
-(defmethod accept-values-resynchronize ((frame accept-values))
-  (incf (generation frame)))
 
 (defmethod invoke-accept-values-command-button
     ((stream accept-values) continuation view prompt
@@ -554,17 +542,18 @@
 ;;; Support for ALIGN-PROMPTS.
 
 (defmethod stream-accept :around ((stream accept-values) ptype &rest args)
-  (let ((query (apply #'ensure-query stream ptype args))
+  (let* ((query (apply #'ensure-query stream ptype args))
+         (selectedp (eql (selected-query stream) query))
+         (invalidp (query-invalid-p query))
         result)
     (labels ((accept-value ()
                (setf result (multiple-value-list (call-next-method))))
              (accept-state ()
                (let ((ink (cond
-                            ((eql (selected-query stream) query)
-                             +blue+)
-                            ((query-invalid-p query)
-                             +dark-red+)
-                            (+foreground-ink+))))
+                            ((and selectedp invalidp) +deep-pink+)
+                            (selectedp +blue+)
+                            (invalidp +dark-red+)
+                            (t +foreground-ink+))))
                  (with-drawing-options (stream :ink ink)
                    (accept-value))))
              (maybe-table ()
