@@ -199,20 +199,23 @@
              ;; below other query records and activator on invalid input does
              ;; not return from the prompt (input editing loop handles parser
              ;; errors). That's why it is disabled for now. -- jd 2025-10-15
-             (let ((object (accept (query-ptype query) :stream stream
-                                                       :prompt nil)))
-               (com-change-query (query-identifier query) object)
-               (av-reset-stream stream query))
+             (multiple-value-bind (object object-type)
+                 (accept (query-ptype query) :stream stream
+                                             :prompt nil)
+               (av-reset-stream stream query)
+               (av-update-query query object object-type)
+               (av-resynchronize))
              ;; The version below works fine and it does not invoke ACCEPT
              ;; machinery (completions, parsing etc), yet it still allows the
              ;; user to select a matching presentation with the pointer.
              #- (or)
              (with-input-context ((query-ptype query))
-                 (object)
+                 (object object-type)
                  (restart-input-editing stream)
                (t
-                (com-change-query (query-identifier query) object)
-                (av-reset-stream stream query)))
+                (av-reset-stream stream query)
+                (av-update-query query object object-type)
+                (av-resynchronize)))
              (restart-input-editing stream))
         (close stream)))))
 
@@ -242,6 +245,14 @@
         (query-current-value query) value
         (query-invalid-p query) (null ptype)
         (query-changed-p query) t))
+
+(defun av-resynchronize ()
+  (when-let* ((av *accepting-values-stream*))
+    (flet ((resync ()
+             (throw-object-ptype `(com-null-command)
+                                 '(command :command-table accept-values))))
+      (let ((event (make-instance 'lambda-event :sheet av :thunk #'resync)))
+        (queue-event av event)))))
 
 (define-accept-values-command (com-change-query)
     ((query-identifier 't)
@@ -409,7 +420,8 @@
       (setf (query-default-ptype query) default-type
             (query-default-value query) default)
       (unless (presentation-subtypep (query-current-ptype query) ptype)
-        (av-update-query query default default-type)))
+        (av-update-query query default default-type)
+        (av-resynchronize)))
     query))
 
 ;;; The parameter present-p is not described in the specification. We use it
@@ -437,15 +449,15 @@
                            (accept-from-string type string :default default
                                                            :default-type type)
                            (accept-from-string type string :default-type type))
-                     (av-update-query present-p object object-type)
                      (present object object-type :stream ie-stream :view view
-                                                 :sensitive nil)))
-               (:no-error (&rest results)
-                 (declare (ignore results))
-                 t)
+                                                 :sensitive nil)
+                     (av-update-query present-p object object-type)
+                     (av-resynchronize)
+                     t))
                (error (condition)
                  (declare (ignore condition))
                  (av-update-query present-p nil nil)
+                 (av-resynchronize)
                  nil)))
            (sensitizer (ie-stream cont)
              (ensure-min ie-stream)
