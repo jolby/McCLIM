@@ -237,29 +237,29 @@
     (:unhighlight (setf (sheet-pointer-cursor stream) :default))))
 
 
+(defun av-update-query (query value ptype)
+  (setf (query-current-ptype query) ptype
+        (query-current-value query) value
+        (query-invalid-p query) (null ptype)
+        (query-changed-p query) t))
+
 (define-accept-values-command (com-change-query)
     ((query-identifier 't)
      (new-value 't))
   (when-let* ((av *accepting-values-stream*)
               (query (find-av-query query-identifier av)))
-    (if (presentation-typep new-value (query-ptype query))
-        (setf (query-current-ptype query) (query-ptype query)
-              (query-current-value query) new-value
-              (query-invalid-p query) nil
-              (query-changed-p query) t)
-        (setf (query-current-ptype query) nil
-              (query-current-value query) new-value
-              (query-invalid-p query) t
-              (query-changed-p query) t))))
+    (let ((ptype (query-ptype query)))
+      (if (presentation-typep new-value ptype)
+          (av-update-query query new-value ptype)
+          (av-update-query query new-value nil)))))
 
 (define-accept-values-command (com-reset-query)
     ((query 'accepting-values-query :gesture :delete))
   (when-let ((av *accepting-values-stream*))
-    (setf (query-current-ptype query) (query-default-ptype query)
-          (query-current-value query) (query-default-value query)
-          (query-replace-p query) t
-          (query-changed-p query) t
-          (query-invalid-p query) nil)
+    (av-update-query query
+                     (query-default-value query)
+                     (query-default-ptype query))
+    (setf (query-replace-p query) t)
     (when-let ((prompt (query-prompt query)))
       (av-reset-stream prompt query))))
 
@@ -409,10 +409,7 @@
       (setf (query-default-ptype query) default-type
             (query-default-value query) default)
       (unless (presentation-subtypep (query-current-ptype query) ptype)
-        (setf (query-current-ptype query) default-type
-              (query-current-value query) default
-              (query-changed-p query) t
-              (query-invalid-p query) nil)))
+        (av-update-query query default default-type)))
     query))
 
 ;;; The parameter present-p is not described in the specification. We use it
@@ -440,7 +437,7 @@
                            (accept-from-string type string :default default
                                                            :default-type type)
                            (accept-from-string type string :default-type type))
-                     (com-change-query query-identifier object)
+                     (av-update-query present-p object object-type)
                      (present object object-type :stream ie-stream :view view
                                                  :sensitive nil)))
                (:no-error (&rest results)
@@ -448,6 +445,7 @@
                  t)
                (error (condition)
                  (declare (ignore condition))
+                 (av-update-query present-p nil nil)
                  nil)))
            (sensitizer (ie-stream cont)
              (ensure-min ie-stream)
