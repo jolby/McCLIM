@@ -176,9 +176,12 @@
                               (query-identifier query)))))
 
 
+(defun av-stream-query (stream)
+  (when-let* ((av *accepting-values-stream*)
+              (edit-record (%stream-editor-record stream))
+              (query-record (parent-cache edit-record)))
+    (find-av-query (output-record-unique-id query-record) av)))
 
-;;; FIXME implement selecting presentations on the screen, that is estabilish
-;;; the input context. When accepted, then reset the stream. -- jd 2025-10-15
 (defun av-focus-stream (stream event)
   (let ((old-stream *input-editing-stream*))
     (unless (eql stream old-stream)
@@ -187,7 +190,30 @@
       (setf (stream-open-p stream) t)
       (when event
         (stream-process-gesture stream event t))
-      (unwind-protect (restart-input-editing stream)
+      (unwind-protect
+           (if-let ((query (av-stream-query stream)))
+             #+ (or)
+             ;; This version uses ACCEPT and is very nice in that it provides
+             ;; completions and signals parser errors. There are a few caveats
+             ;; though: ABORT exits whole ACCEPTING-VALUES context, typeout is
+             ;; below other query records and activator on invalid input does
+             ;; not return from the prompt (input editing loop handles parser
+             ;; errors). That's why it is disabled for now. -- jd 2025-10-15
+             (let ((object (accept (query-ptype query) :stream stream
+                                                       :prompt nil)))
+               (com-change-query (query-identifier query) object)
+               (av-reset-stream stream query))
+             ;; The version below works fine and it does not invoke ACCEPT
+             ;; machinery (completions, parsing etc), yet it still allows the
+             ;; user to select a matching presentation with the pointer.
+             #- (or)
+             (with-input-context ((query-ptype query))
+                 (object)
+                 (restart-input-editing stream)
+               (t
+                (com-change-query (query-identifier query) object)
+                (av-reset-stream stream query)))
+             (restart-input-editing stream))
         (close stream)))))
 
 (defun av-reset-stream (stream query)
