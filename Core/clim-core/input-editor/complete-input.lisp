@@ -71,6 +71,12 @@
   (with-input-editing (stream)
     (apply #'complete-input stream function args)))
 
+(defmethod complete-input ((stream string-input-stream) function &rest args)
+  (declare (ignore args))
+  (multiple-value-bind (string successp object)
+      (funcall function (stream-input-buffer stream) :complete)
+    (values object successp string)))
+
 (defmethod complete-input :around ((stream input-editing-stream) function
                                    &key partial-completers
                                      allow-any-input
