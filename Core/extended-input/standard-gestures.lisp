@@ -34,6 +34,11 @@
 (define-gesture-name :scroll-left   :pointer-scroll       (:wheel-left))
 (define-gesture-name :scroll-right  :pointer-scroll       (:wheel-right))
 
+;;;
+(define-gesture-name :help          :keyboard             (:f1) :unique nil)
+(define-gesture-name :edit          :keyboard             (:f2) :unique nil)
+(define-gesture-name :possibilities :keyboard             (:f3) :unique nil)
+
 ;;; Define so we have a gesture for #\newline that we can use in
 ;;; *standard-activation-gestures*
 
