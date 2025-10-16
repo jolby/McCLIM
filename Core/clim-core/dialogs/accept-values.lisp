@@ -166,14 +166,13 @@
 (defgeneric query-for-accept (stream query &rest args)
   (:method ((stream accept-values) query &rest args)
     (declare (ignore args))
-    (let ((real-stream (encapsulating-stream-stream stream)))
-      (accept-present-default (query-ptype query)
-                              real-stream
-                              (query-view query)
-                              (query-current-value query)
-                              (query-current-ptype query)
-                              query
-                              (query-identifier query)))))
+    (accept-present-default (query-ptype query)
+                            stream
+                            (query-view query)
+                            (query-current-value query)
+                            (query-current-ptype query)
+                            query
+                            (query-identifier query))))
 
 ;;; FIXME generation is not used in updating-output cache values
 ;;; FIXME should calling this function queue a command like AV-RESYNCHRONIZE?
@@ -202,6 +201,15 @@
               (edit-record (%stream-editor-record stream))
               (query-record (parent-cache edit-record)))
     (find-av-query (output-record-unique-id query-record) av)))
+
+(defun av-query-ink (stream query)
+  (let ((selectedp (eql (selected-query stream) query))
+        (invalidp (query-invalid-p query)))
+    (cond
+      ((and selectedp invalidp) +deep-pink+)
+      (selectedp +blue+)
+      (invalidp +dark-red+)
+      (t +foreground-ink+))))
 
 (defun av-focus-stream (stream event)
   (let ((old-stream *input-editing-stream*))
@@ -462,22 +470,23 @@
                 (funcall cont ie-stream))
                ((try-accept ie-stream))
                ((let ((string (stream-input-buffer ie-stream)))
-                  (with-drawing-options (stream :ink +dark-red+)
+                  (with-drawing-options (stream :ink (av-query-ink stream present-p))
                     (if (emptyp string)
                         (with-text-face (stream :italic)
                           (describe-presentation-type type stream 1))
                         (format stream string))))))))
-    (updating-output (stream :unique-id query-identifier
-                             :id-test #'equal
-                             :cache-test (constantly t)
-                             :parent-cache stream)
-      (let ((initial-contents (when default-supplied-p
-                                (present-to-string default type :view view))))
-        (setf (query-prompt present-p)
-              (make-instance 'standard-input-editing-stream
-                             :stream stream :open-p nil
-                             :initial-contents initial-contents
-                             :input-sensitizer #'sensitizer))))))
+    (let ((real-stream (encapsulating-stream-stream stream)))
+      (updating-output (real-stream :unique-id query-identifier
+                                    :id-test #'equal
+                                    :cache-test (constantly t)
+                                    :parent-cache real-stream)
+        (let ((initial-contents (when default-supplied-p
+                                  (present-to-string default type :view view))))
+          (setf (query-prompt present-p)
+                (make-instance 'standard-input-editing-stream
+                               :stream real-stream :open-p nil
+                               :initial-contents initial-contents
+                               :input-sensitizer #'sensitizer)))))))
 
 (define-default-presentation-method accept
     (type stream (view textual-dialog-view) &key default query-identifier)
@@ -548,19 +557,12 @@
 
 (defmethod stream-accept :around ((stream accept-values) ptype &rest args)
   (let* ((query (apply #'ensure-query stream ptype args))
-         (selectedp (eql (selected-query stream) query))
-         (invalidp (query-invalid-p query))
-        result)
+         result)
     (labels ((accept-value ()
                (setf result (multiple-value-list (call-next-method))))
              (accept-state ()
-               (let ((ink (cond
-                            ((and selectedp invalidp) +deep-pink+)
-                            (selectedp +blue+)
-                            (invalidp +dark-red+)
-                            (t +foreground-ink+))))
-                 (with-drawing-options (stream :ink ink)
-                   (accept-value))))
+               (with-drawing-options (stream :ink (av-query-ink stream query))
+                 (accept-value)))
              (maybe-table ()
                (if (align-prompts stream)
                    (formatting-row (stream)
