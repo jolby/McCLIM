@@ -132,6 +132,13 @@
                                 :text-style (make-text-style nil :italic :normal)
                                 :errorp nil)
 
+(defmacro accepting-values ((&optional (stream t) &rest args)
+                            &body body)
+  (with-stream-designator (stream '*standard-input*)
+    (with-gensyms (cont)
+      `(flet ((,cont (,stream) ,@body))
+         (invoke-accepting-values ,stream (function ,cont) ,@args)))))
+
 (defvar *accepting-values-stream* nil)
 
 ;;; Display sections of the accepting values gadget.
@@ -573,13 +580,6 @@
                   (setf (stream-cursor-position stream)
                         (values cx cy))
                   (finish-output stream)))))))))
-
-(defmacro accepting-values ((&optional (stream t) &rest args)
-                            &body body)
-  (with-stream-designator (stream '*standard-input*)
-    (with-gensyms (cont)
-      `(flet ((,cont (,stream) ,@body))
-         (invoke-accepting-values ,stream (function ,cont) ,@args)))))
 
 
 ;;; Support for ALIGN-PROMPTS.
