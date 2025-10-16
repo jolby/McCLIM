@@ -211,6 +211,14 @@
       (invalidp +dark-red+)
       (t +foreground-ink+))))
 
+(defun av-query-ok-p (query)
+  (let ((ptype (query-ptype query))
+        (current-ptype (query-current-ptype query))
+        (current-value (query-current-value query)))
+    (and current-ptype
+         (presentation-subtypep current-ptype ptype)
+         (presentation-typep current-value ptype))))
+
 (defun av-focus-stream (stream event)
   (let ((old-stream *input-editing-stream*))
     (unless (eql stream old-stream)
@@ -344,14 +352,9 @@
   (when-let ((av *accepting-values-stream*))
     (let ((all-good-p t))
       (domap (query (queries av))
-        (let ((ptype (query-ptype query))
-              (current-ptype (query-current-ptype query))
-              (current-value (query-current-value query)))
-          (unless (and current-ptype
-                       (presentation-subtypep current-ptype ptype)
-                       (presentation-typep current-value ptype))
-            (setf (query-invalid-p query) t
-                  all-good-p nil))))
+        (unless (av-query-ok-p query)
+          (setf (query-invalid-p query) t
+                all-good-p nil)))
       (if all-good-p
           (setf (last-results av) t)
           (accept-values-resynchronize av)))))
