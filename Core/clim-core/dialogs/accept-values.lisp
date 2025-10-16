@@ -250,7 +250,7 @@
       (av-resynchronize query)
       nil)))
 
-(defun av-focus-stream (stream event)
+(defun av-focus-stream (stream query event)
   (let ((old-stream *input-editing-stream*))
     (unless (eql stream old-stream)
       (when (and old-stream (stream-open-p old-stream))
@@ -258,25 +258,24 @@
       (setf (stream-open-p stream) t)
       (when event
         (stream-process-gesture stream event t))
-      (when-let ((query (av-stream-query stream)))
-        (unwind-protect
-             (with-input-context ((query-ptype query))
-                 (object object-type)
-                 (let ((old-value (stream-input-buffer stream)))
-                   (handler-case (restart-input-editing stream)
-                     (:no-error (&rest values)
-                       (declare (ignore values))
-                       (av-close-stream stream query)
-                       (redraw-input-buffer stream))
-                     (abort-gesture ()
-                       (setf (stream-scan-pointer stream)
-                             (stream-fill-pointer stream))
-                       (replace-input stream old-value))))
-               (t
-                (av-update-query query object object-type)
-                (av-reset-stream stream query)
-                (av-resynchronize query)))
-          (close stream))))))
+      (unwind-protect
+           (with-input-context ((query-ptype query))
+               (object object-type)
+               (let ((old-value (stream-input-buffer stream)))
+                 (handler-case (restart-input-editing stream)
+                   (:no-error (&rest values)
+                     (declare (ignore values))
+                     (av-close-stream stream query)
+                     (redraw-input-buffer stream))
+                   (abort-gesture ()
+                     (setf (stream-scan-pointer stream)
+                           (stream-fill-pointer stream))
+                     (replace-input stream old-value))))
+             (t
+              (av-update-query query object object-type)
+              (av-reset-stream stream query)
+              (av-resynchronize query)))
+        (close stream)))))
 
 (defun av-reset-stream (stream query)
   (setf (stream-scan-pointer stream)
@@ -289,9 +288,13 @@
 
 
 (define-presentation-action act-focus-stream
-    (standard-input-editing-stream nil accept-values :gesture :select :menu nil)
+    (standard-input-editing-stream nil accept-values
+     :gesture :select
+     :menu nil
+     :tester ((object) (get-property object 'av-query)))
     (object event)
-  (av-focus-stream object event))
+  (let ((query (get-property object 'av-query)))
+    (av-focus-stream object query event)))
 
 (define-presentation-method highlight-presentation
     ((type standard-input-editing-stream) record stream state)
@@ -324,9 +327,10 @@
     ((query 'accepting-values-query :gesture :edit))
   (when-let* ((av *accepting-values-stream*)
               (prompt (query-prompt query)))
-    (let ((event (make-instance 'lambda-event
-                                :sheet av
-                                :thunk (lambda () (av-focus-stream prompt nil)))))
+    (let* ((thunk (lambda () (av-focus-stream prompt query nil)))
+           (event (make-instance 'lambda-event
+                                 :sheet av
+                                 :thunk thunk)))
       (queue-event av event))))
 
 (define-accept-values-command (com-edit-selected-query :keystroke :edit)
@@ -503,13 +507,15 @@
                                     :id-test #'equal
                                     :cache-test (constantly t)
                                     :parent-cache real-stream)
-        (let ((initial-contents (when default-supplied-p
-                                  (present-to-string default type :view view))))
-          (setf (query-prompt present-p)
-                (make-instance 'standard-input-editing-stream
-                               :stream real-stream :open-p nil
-                               :initial-contents initial-contents
-                               :input-sensitizer #'sensitizer)))))))
+        (let* ((initial-contents (when default-supplied-p
+                                   (present-to-string default type :view view)))
+               (ie-stream (make-instance 'standard-input-editing-stream
+                                         :stream real-stream :open-p nil
+                                         :initial-contents initial-contents
+                                         :input-sensitizer #'sensitizer))
+               (ie-record (%stream-editor-record ie-stream)))
+          (set-property ie-record 'av-query present-p)
+          (setf (query-prompt present-p) ie-stream))))))
 
 (define-default-presentation-method accept
     (type stream (view textual-dialog-view) &key default query-identifier)
