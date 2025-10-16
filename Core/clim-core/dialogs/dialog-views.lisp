@@ -197,12 +197,13 @@
    :items sequence
    :value-changed-callback (%standard-value-changed-callback query-identifier)))
 
-(define-dialog-accept-methods (real slider-view)
+(define-dialog-accept-methods (real slider-view low)
   (make-output-record-from-view view stream query-identifier
    :value default
    :max-value high ; presentation parameter
    :min-value low  ; presentation parameter
    :show-value-p t
+   :orientation :horizontal
    :value-changed-callback (%standard-value-changed-callback query-identifier)))
 
 (define-dialog-accept-methods (integer slider-view low)
@@ -212,6 +213,7 @@
    :min-value low  ; presentation parameter
    :show-value-p t
    :number-of-quanta (1+ (- high low))
+   :orientation :horizontal
    :value-changed-callback (%standard-value-changed-callback query-identifier #'round)))
 
 (define-dialog-accept-methods (string text-field-view "")
