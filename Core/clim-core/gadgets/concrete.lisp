@@ -1461,10 +1461,10 @@ if INVOKE-CALLBACK is given."))
                       (enable-frame menu-frame)
                       (unwind-protect (progn ,@body)
                         ;; Cleanup and exit
+                        (disown-frame manager menu-frame)
                         (when retain-value
                           (setf (gadget-value parent :invoke-callback t)
-                                (gadget-value list-pane)))
-                        (disown-frame manager menu-frame))))))
+                                (gadget-value list-pane))))))))
       (with-popup ()
         (labels ((in-window (window child x y)
                    (and window
@@ -1539,8 +1539,8 @@ if INVOKE-CALLBACK is given."))
                                               (handle-event (event-sheet event) event)))))))))))
 
 (defmethod handle-event ((pane generic-option-pane) (event pointer-button-press-event))
-  (popup-list-box pane)
-  (disarm-gadget pane))
+  (unwind-protect (popup-list-box pane)
+    (disarm-gadget pane)))
 
 (defmethod handle-event ((pane generic-option-pane) (event pointer-scroll-event))
   (when (list-pane-exclusive-p pane)
