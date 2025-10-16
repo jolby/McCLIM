@@ -88,7 +88,10 @@
   (let* ((*command-parser* #'menu-command-parser)
          (*partial-command-parser* #'menu-read-remaining-arguments-for-partial-command)
          (stream (encapsulating-stream-stream frame))
-         (needs-redisplay t)
+         (needs-redisplay nil)
+         (*standard-input* stream)
+         (*standard-output* stream)
+         (*query-io* stream)
          (av-record (updating-output (stream)
                       (display-accept-values frame stream)
                       (fresh-line stream))))
@@ -186,6 +189,14 @@
   (when-let* ((av *accepting-values-stream*))
     (flet ((resync ()
              (throw-object-ptype `(com-null-command)
+                                 '(command :command-table accept-values))))
+      (let ((event (make-instance 'lambda-event :sheet av :thunk #'resync)))
+        (queue-event av event)))))
+
+(defun av-change-query (query-identifier new-value)
+  (when-let* ((av *accepting-values-stream*))
+    (flet ((resync ()
+             (throw-object-ptype `(com-change-query ,query-identifier ,new-value)
                                  '(command :command-table accept-values))))
       (let ((event (make-instance 'lambda-event :sheet av :thunk #'resync)))
         (queue-event av event)))))
@@ -521,7 +532,7 @@
         (function (funcall prompt))))))
 
 (defmacro accept-values-command-button
-    ((&optional stream &rest args
+    ((&optional (stream t) &rest args
       &key documentation query-identifier cache-value cache-test resynchronize)
      prompt &body body)
   (declare (ignore documentation query-identifier cache-value cache-test

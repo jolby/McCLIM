@@ -78,8 +78,7 @@
     (let ((new-value (if value-transform
                          (funcall value-transform value)
                          value)))
-      (throw-object-ptype `(com-change-query ,query-identifier ,new-value)
-                          '(command :command-table accept-values)))))
+      (av-change-query query-identifier new-value))))
 
 (defmacro define-dialog-accept-methods ((type view &optional default) &body body)
   `(progn
@@ -168,7 +167,7 @@
   (flet ((generate-callback (query-identifier)
            (lambda (pane item)
              (declare (ignore pane))
-             (com-change-query query-identifier item))))
+             (av-change-query query-identifier item))))
     (make-output-record-from-view view stream query-identifier
      :mode :exclusive
      :test test
@@ -282,4 +281,4 @@ COMPLETION presentation type as a pop-up menu."))
                      :associated-window stream)
       (declare (ignore item))
       (when event
-        (com-change-query query-identifier new-value)))))
+        (av-change-query query-identifier new-value)))))
