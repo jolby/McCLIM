@@ -219,6 +219,26 @@
          (presentation-subtypep current-ptype ptype)
          (presentation-typep current-value ptype))))
 
+(defun av-close-stream (stream query)
+  (handler-case
+      (let ((string (stream-input-buffer stream))
+            (type (query-ptype query))
+            (default (query-current-value query))
+            (default-supplied-p (query-current-ptype query)))
+        (multiple-value-bind (object object-type)
+            (if default-supplied-p
+                (accept-from-string type string :default default
+                                                :default-type type)
+                (accept-from-string type string :default-type type))
+          (av-update-query query object object-type)
+          (av-resynchronize query)
+          t))
+    (error (condition)
+      (declare (ignore condition))
+      (av-update-query query nil nil)
+      (av-resynchronize query)
+      nil)))
+
 (defun av-focus-stream (stream event)
   (let ((old-stream *input-editing-stream*))
     (unless (eql stream old-stream)
@@ -227,12 +247,16 @@
       (setf (stream-open-p stream) t)
       (when event
         (stream-process-gesture stream event t))
-      (unwind-protect
-           (if-let ((query (av-stream-query stream)))
+      (when-let ((query (av-stream-query stream)))
+        (unwind-protect
              (with-input-context ((query-ptype query))
                  (object object-type)
                  (let ((old-value (stream-input-buffer stream)))
                    (handler-case (restart-input-editing stream)
+                     (:no-error (&rest values)
+                       (declare (ignore values))
+                       (av-close-stream stream query)
+                       (redraw-input-buffer stream))
                      (abort-gesture ()
                        (setf (stream-scan-pointer stream)
                              (stream-fill-pointer stream))
@@ -241,8 +265,7 @@
                 (av-update-query query object object-type)
                 (av-reset-stream stream query)
                 (av-resynchronize query)))
-             (restart-input-editing stream))
-        (close stream)))))
+          (close stream))))))
 
 (defun av-reset-stream (stream query)
   (setf (stream-scan-pointer stream)
@@ -448,31 +471,17 @@
                      (min-ws 48))
                  (with-translation (stream cx cy)
                    (draw-rectangle* stream 0 0 min-ws min-hs :ink +transparent-ink+)))))
-           (try-accept (ie-stream)
-             (handler-case
-                 (let ((string (stream-input-buffer ie-stream)))
-                   (multiple-value-bind (object object-type)
-                       (if default-supplied-p
-                           (accept-from-string type string :default default
-                                                           :default-type type)
-                           (accept-from-string type string :default-type type))
-                     (present object object-type :stream ie-stream :view view
-                                                 :sensitive nil)
-                     (av-update-query present-p object object-type)
-                     (av-resynchronize present-p)
-                     t))
-               (error (condition)
-                 (declare (ignore condition))
-                 (av-update-query present-p nil nil)
-                 (av-resynchronize present-p)
-                 nil)))
            (sensitizer (ie-stream cont)
              (ensure-min ie-stream)
              (cond
                ((open-stream-p ie-stream)
                 (funcall cont ie-stream))
-               ((try-accept ie-stream))
-               ((let ((string (stream-input-buffer ie-stream)))
+               ((av-query-ok-p present-p)
+                (let ((value (query-current-value present-p))
+                      (ptype (query-current-ptype present-p)))
+                  (present value ptype :stream stream :view view :sensitive nil)))
+               (t
+                (let ((string (stream-input-buffer ie-stream)))
                   (with-drawing-options (stream :ink (av-query-ink stream present-p))
                     (if (emptyp string)
                         (with-text-face (stream :italic)
