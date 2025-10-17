@@ -109,7 +109,7 @@
          (setf (rectangle-edges* (old-bounds r))
                (rectangle-edges* sub-record))))
    record nil)
-  (setf (old-records record) (compute-children-set record :old)))
+  (setf (old-records record) (compute-children-set record)))
 
 (defun compute-new-output-records/drop-stalled (record stream)
   (declare (ignore stream))
@@ -152,10 +152,10 @@
           (funcall (output-record-displayer record) stream)))))
   (setf (output-record-dirty record) :updated))
 
-(defun compute-children-set (record set)
+(defun compute-children-set (record)
   (let ((table (make-hash-table)))
     (labels ((collect-1 (record-1)
-               (setf (gethash record-1 table) set))
+               (setf (gethash record-1 table) t))
              (gather-records (record-1)
                (typecase record-1
                  (displayed-output-record
@@ -176,10 +176,7 @@
                     ((:clean :moved)
                      (collect-1 record-1))
                     ((:updating :updated)
-                     (let ((sub (ecase set
-                                  (:old (old-children record-1))
-                                  (:new (sub-record record-1)))))
-                       (map-over-output-records #'gather-records sub)))))
+                     (map-over-output-records #'gather-records record-1))))
                  (otherwise
                   (map-over-output-records #'gather-records record-1)))))
       (gather-records record))
@@ -188,7 +185,7 @@
 (defmethod compute-difference-set ((record standard-updating-output-record)
                                    &optional (check-overlapping t))
   (let ((old-table (old-records record))
-        (new-table (compute-children-set record :new))
+        (new-table (compute-children-set record))
         (all-table (make-hash-table)))
     (dohash ((record set) old-table)
       (declare (ignore set))
@@ -202,7 +199,7 @@
                    (ecase (output-record-dirty rec)
                      (:moved
                       ;; If we ever use the new position for something
-                      ;; then the specification says it stick it here.
+                      ;; then the specification says to stick it here.
                       (moves (list rec (old-bounds rec) #|new-position|#)))
                      (:clean
                       ;; no need to redraw clean records.
