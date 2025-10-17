@@ -26,7 +26,7 @@
 ;;; Redisplay proceeds thus:
 ;;;
 ;;; All the updating output records are visited. Their state is changed to
-;;; :UPDATING and the OLD-CHILDREN slot is set to the current children.
+;;; :UPDATING and the OLD-RECORD slot is set to the current record sub-tree.
 ;;;
 ;;; The closure of the root updating output record is called. None of the closures
 ;;; the child updating output records are called because any free variables
@@ -60,34 +60,15 @@
 ;;; Next, COMPUTE-DIFFERENCE-SET compares the old and new trees. Output records
 ;;; may be removed, added or moved. Their region union must be erased and then
 ;;; replayed from the history to ensure the correctness. COMPUTE-DIFFERENCE-SET
-;;; compares all display output records that are the record descendants.
-;;;
-;;; Finally, the old tree is walked. All updating output records in the state
-;;; :UPDATING that were not visited at all and thus are deleted from their
-;;; parent caches.
-;;;
+;;; compares only UPDATING-OUTPUT-RECORDS and corresponding old and new subtree.
 ;;;
 ;;; Problems / Future work
-;;;
-;;; COMPUTE-DIFFERENCE-SET is very expensive because we compare the old history
-;;; and the new history to compute an exact difference. Unless drawing heavily
-;;; dominates computations (i.e a plotter), it makes more sense to just record
-;;; the bounding rectangle before and after redisplay and dispatch a repaint.
 ;;;
 ;;; It is not possible to concurrently redisplay and replay the stream history,
 ;;; because the updating output record has a position that is relative to the
 ;;; stream and not to the output record parent. If we store relative coordinates
 ;;; and compute stream coordinates lazily, then we can move compound output
 ;;; records for free, and present old children for replay and new for redisplay.
-;;;
-;;; vv Below are past "Future" entries I don't understand.. -- jd 2024-11-26
-;;;
-;;; The complete traversals of the output history tree could be avoided by
-;;; keeping a generation number in the updating output record and updating
-;;; that everytime the node is visited.
-;;;
-;;; The search for equal display nodes is expensive in part because we have no
-;;; spatially organized data structure.
 
 (defvar *current-updating-output* nil)
 
@@ -96,8 +77,7 @@
   (with-output-recording-options (stream :record t :draw nil)
     (with-stream-history-locked (stream :compute)
       (compute-new-output-records/mark-updating record stream)
-      (compute-new-output-records/invoke-displayer record stream))
-    (compute-new-output-records/drop-stalled record stream)))
+      (compute-new-output-records/invoke-displayer record stream))))
 
 (defun compute-new-output-records/mark-updating (record stream)
   (declare (ignore stream))
@@ -105,22 +85,11 @@
    #'(lambda (r)
        (setf (output-record-dirty r) :updating)
        (when-let ((sub-record (sub-record r)))
-         (setf (old-children r) sub-record)
+         (setf (old-record r) sub-record)
          (setf (rectangle-edges* (old-bounds r))
                (rectangle-edges* sub-record))))
    record nil)
-  (setf (old-records record) (compute-children-set record)))
-
-(defun compute-new-output-records/drop-stalled (record stream)
-  (declare (ignore stream))
-  (map-over-updating-output
-   #'(lambda (r)
-       (when (eq (output-record-dirty r) :updating)
-         (delete-from-map (parent-cache r)
-                          (output-record-unique-id r)
-                          (output-record-id-test r))))
-   record
-   t))
+  (setf (old-marked record) (compute-children-set record)))
 
 (defun compute-new-output-records/update-parent (record stream)
   ;; Don't add this record repeatedly to a parent updating-output-record.
@@ -153,69 +122,49 @@
   (setf (output-record-dirty record) :updated))
 
 (defun compute-children-set (record)
-  (let ((table (make-hash-table)))
-    (labels ((collect-1 (record-1)
-               (setf (gethash record-1 table)
-                     (copy-bounding-rectangle record-1)))
-             (gather-records (record-1)
-               (typecase record-1
-                 (displayed-output-record
-                  ;; DISPLAYED-OUTPUT-RECORD descendants may be an updating
-                  ;; output records. When redisplayed, they may change parent.
-                  ;;
-                  ;; Problems:
-                  ;;
-                  ;; - when UPDATING-CHILD is redisplayed and changes its
-                  ;;   parent, then old children are discared while they are not
-                  ;;   referenced in the old set, hence they do not receive
-                  ;;   NOTE-OUTPUT-RECORD-LOST-SHEET. Critical for gadgets.
-                  (collect-1 record-1))
-                 (updating-output-record
-                  (ecase (output-record-dirty record-1)
-                    ((:clean :moved)
-                     (collect-1 record-1))
-                    ((:updating :updated)
-                     (map-over-output-records #'gather-records record-1))))
-                 (otherwise
-                  (map-over-output-records #'gather-records record-1)))))
-      (gather-records record))
+  (let ((table (make-hash-table))
+        (top-p t))
+    (labels ((mapper (record-1)
+               (when (updating-output-record-p record-1)
+                 (setf (gethash record-1 table) top-p))
+               (letf ((top-p nil))
+                 (map-over-output-records #'mapper record-1))))
+      (when-let ((sub-record (sub-record record)))
+        (mapper sub-record)))
     table))
 
 (defmethod compute-difference-set ((record standard-updating-output-record)
                                    &optional (check-overlapping t))
-  (let ((old-table (old-records record))
+  (let ((old-table (old-marked record))
         (new-table (compute-children-set record))
         (all-table (make-hash-table)))
-    (dohash ((record region) old-table)
-      (setf (gethash record all-table)
-            (list :erase region)))
-    (dohash ((record region) new-table)
-      (setf (gethash record all-table)
-            (if-let ((entry (gethash record all-table)))
-              (list :move (region-union region (second entry)))
-              (list :draw region))))
+    (dohash ((record value) old-table)
+      (setf (gethash record all-table) value))
+    (dohash ((record value) new-table)
+      (setf (gethash record all-table) value))
     (collect (erases moves draws)
-      (flet ((add-record (record-1 entry)
-               (if (updating-output-record-p record-1)
-                   (ecase (output-record-dirty record-1)
-                     (:moved
-                      (setf (car entry) record-1)
-                      (moves entry))
-                     (:clean
-                      ;; no need to redraw clean records.
-                      nil)
-                     #+ (or)
-                     ((:updating :updated)
-                      ;; UPDATING-OUTPUT-RECORDs with the state :UPDATED
-                      ;; are not collected (their children are collected).
-                      (error "Updated recoreds are not collected!")))
-                   (let ((op (car entry)))
-                     (setf (car entry) record-1)
-                     (ecase op
-                       (:erase (erases entry))
-                       (:draw  (draws entry))
-                       (:move  (when check-overlapping
-                                 (moves entry))))))))
+      (ecase (output-record-dirty record)
+        (:clean)
+        (:moved
+         (moves (list record (old-bounds record))))
+        (:updated
+         (when-let ((old-record (old-record record)))
+           (erases (list old-record (old-bounds record))))
+         (when-let ((sub-record (sub-record record)))
+           (draws  (list sub-record sub-record)))))
+      (flet ((add-record (record-1 inner)
+               (declare (ignore inner))
+               (assert (updating-output-record-p record-1))
+               (ecase (output-record-dirty record-1)
+                 ((:clean :moved))
+                 (:updated
+                  (when-let ((old-record (old-record record-1)))
+                    (erases (list old-record (old-bounds record-1)))))
+                 (:updating
+                  (erases (list record-1 (old-bounds record-1)))
+                  (delete-from-map (parent-cache record-1)
+                                   (output-record-unique-id record-1)
+                                   (output-record-id-test record-1))))))
         (maphash #'add-record all-table))
       (if (null check-overlapping)
           (list (erases) (moves) (draws)      nil    nil)

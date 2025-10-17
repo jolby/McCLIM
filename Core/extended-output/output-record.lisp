@@ -2258,12 +2258,6 @@ the associated sheet can be determined."
    (displayer
     :accessor output-record-displayer
     :initarg :displayer)
-   (old-children
-    :accessor old-children
-    :documentation "Contains the output record tree for the current display.")
-   (old-records
-    :accessor old-records
-    :initform nil)
    (output-record-dirty
     :accessor output-record-dirty
     :initform :updating
@@ -2280,12 +2274,19 @@ the associated sheet can be determined."
     :accessor parent-updating-output
     :initarg :parent-updating-output :initform nil
     :documentation "A backlink to the updating-output-parent above this one in the tree.")
-   ;; Results of (setf output-record-position) while updating
+   ;; Slots for remembering the state from before the redisplay.
+   (old-marked
+    :accessor old-marked
+    :initform nil)
+   (old-record
+    :accessor old-record
+    :initform nil
+    :documentation "Contains the output record tree for the current display.")
    (old-bounds
     :accessor old-bounds
-    :initform (make-bounding-rectangle 0.0d0 0.0d0 0.0d0 0.0d0)
+    :initform (make-bounding-rectangle 0 0 0 0)
     :documentation "Holds the old bounds of an updating output record if that
-                    can no longer be determined from the old-children.")
+                    can no longer be determined from OLD-RECORD.")
    ;; on-screen state? -- moore 2002-07-31
    ;; on-screen state is captured in RECORD-PAGE-LAYOUT. -- jd 2025-10-14
    (layout :initarg :layout :accessor record-page-layout)))
@@ -2322,23 +2323,20 @@ the associated sheet can be determined."
         (format stream " ~S" (output-record-unique-id obj))))))
 
 ;;; Function for getting the only child of the updating output record.
-(defgeneric sub-record (record)
-  (:method ((record standard-updating-output-record))
-    (let ((children (output-record-children record)))
-      (if (zerop (length children))
-          nil
-          (aref children 0)))))
+(defun sub-record (record)
+  (let ((children (output-record-children record)))
+    (ecase (length children)
+      (0 nil)
+      (1 (aref children 0)))))
 
 ;;; Function for visiting updating-output records in a tree.
 (defgeneric map-over-updating-output (function root use-old-records)
   (:method (function (record standard-updating-output-record) use-old-records)
     (funcall function record)
-    (let ((children (cond (use-old-records
-                           (when (slot-boundp record 'old-children)
-                             (old-children record)))
-                          (t (sub-record record)))))
-      (when children
-        (map-over-updating-output function children use-old-records))))
+    (when-let ((children (if use-old-records
+                             (old-record record)
+                             (sub-record record))))
+      (map-over-updating-output function children use-old-records)))
   (:method (function (record compound-output-record) use-old-records)
     (flet ((mapper (r) (map-over-updating-output function r use-old-records)))
       (declare (dynamic-extent #'mapper))
@@ -2352,12 +2350,10 @@ the associated sheet can be determined."
 (defgeneric map-over-updating-output* (function root use-old-records)
   (:method (function (record standard-updating-output-record) use-old-records)
     (funcall function record)
-    (let ((children (cond (use-old-records
-                           (when (slot-boundp record 'old-children)
-                             (old-children record)))
-                          (t (sub-record record)))))
-      (when children
-        (map-over-updating-output* function children use-old-records))))
+    (when-let ((children (if use-old-records
+                             (old-record record)
+                             (sub-record record))))
+      (map-over-updating-output* function children use-old-records)))
   (:method (function (record compound-output-record) use-old-records)
     (funcall function record)
     (flet ((mapper (r) (map-over-updating-output* function r use-old-records)))
