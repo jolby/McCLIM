@@ -2261,6 +2261,9 @@ the associated sheet can be determined."
    (old-children
     :accessor old-children
     :documentation "Contains the output record tree for the current display.")
+   (old-records
+    :accessor old-records
+    :initform nil)
    (output-record-dirty
     :accessor output-record-dirty
     :initform :updating
