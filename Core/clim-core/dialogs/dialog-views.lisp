@@ -86,13 +86,9 @@
          ((type ,type) stream (view ,view) default default-supplied-p
           present-p query-identifier)
        (declare (ignore present-p))
-       (updating-output (stream
-                         :cache-test (constantly t)
-                         :unique-id query-identifier
-                         :id-test #'equal)
-         (unless default-supplied-p
-           (setq default ,default))
-         ,@body))
+       (unless default-supplied-p
+         (setq default ,default))
+       ,@body)
      (define-presentation-method accept
          ((type ,type) stream (view ,view) &key default query-identifier)
        (if-let ((av-stream *accepting-values-stream*))

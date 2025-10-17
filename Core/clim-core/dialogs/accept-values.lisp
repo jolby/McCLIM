@@ -176,13 +176,19 @@
 (defgeneric query-for-accept (stream query &rest args)
   (:method ((stream accept-values) query &rest args)
     (declare (ignore args))
-    (accept-present-default (query-ptype query)
-                            stream
-                            (query-view query)
-                            (query-current-value query)
-                            (query-current-ptype query)
-                            query
-                            (query-identifier query))))
+    (let ((real-stream (encapsulating-stream-stream stream))
+          (query-identifier (query-identifier query))
+          (ptype (query-ptype query))
+          (view (query-view query)))
+      (updating-output (real-stream :unique-id query-identifier
+                                    :id-test #'equal
+                                    :cache-value (list ptype view)
+                                    :cache-test #'equal
+                                    :parent-cache real-stream)
+        (accept-present-default ptype real-stream view
+                                (query-current-value query)
+                                (query-current-ptype query)
+                                query query-identifier)))))
 
 ;;; FIXME generation is not used in updating-output cache values
 ;;; FIXME should calling this function queue a command like AV-RESYNCHRONIZE?
@@ -526,26 +532,24 @@
                       (ptype (query-current-ptype present-p)))
                   (present value ptype :stream stream :view view :sensitive nil)))
                (t
-                (let ((string (stream-input-buffer ie-stream)))
-                  (with-drawing-options (stream :ink (av-query-ink stream present-p))
+                (let ((string (stream-input-buffer ie-stream))
+                      (av *accepting-values-stream*))
+                  (with-drawing-options (stream :ink (av-query-ink av present-p))
                     (if (emptyp string)
                         (with-text-face (stream :italic)
                           (describe-presentation-type type stream 1))
                         (format stream string))))))))
-    (let ((real-stream (encapsulating-stream-stream stream)))
-      (updating-output (real-stream :unique-id query-identifier
-                                    :id-test #'equal
-                                    :cache-test (constantly t)
-                                    :parent-cache real-stream)
-        (let* ((initial-contents (when default-supplied-p
-                                   (present-to-string default type :view view)))
-               (ie-stream (make-instance 'standard-input-editing-stream
-                                         :stream real-stream :open-p nil
-                                         :initial-contents initial-contents
-                                         :input-sensitizer #'sensitizer))
-               (ie-record (%stream-editor-record ie-stream)))
-          (set-property ie-record 'av-query present-p)
-          (setf (query-prompt present-p) ie-stream))))))
+    (let* ((initial-contents (cond (default-supplied-p
+                                    (present-to-string default type :view view))
+                                   ((stringp default)
+                                    default)))
+           (ie-stream (make-instance 'standard-input-editing-stream
+                                     :stream stream :open-p nil
+                                     :initial-contents initial-contents
+                                     :input-sensitizer #'sensitizer))
+           (ie-record (%stream-editor-record ie-stream)))
+      (set-property ie-record 'av-query present-p)
+      (setf (query-prompt present-p) ie-stream))))
 
 (define-default-presentation-method accept
     (type stream (view textual-dialog-view) &key default query-identifier)
