@@ -155,7 +155,8 @@
 (defun compute-children-set (record)
   (let ((table (make-hash-table)))
     (labels ((collect-1 (record-1)
-               (setf (gethash record-1 table) t))
+               (setf (gethash record-1 table)
+                     (copy-bounding-rectangle record-1)))
              (gather-records (record-1)
                (typecase record-1
                  (displayed-output-record
@@ -163,8 +164,6 @@
                   ;; output records. When redisplayed, they may change parent.
                   ;;
                   ;; Problems:
-                  ;;
-                  ;; - bounds of RECORD-1 may change (we need to save them)
                   ;;
                   ;; - when UPDATING-CHILD is redisplayed and changes its
                   ;;   parent, then old children are discared while they are not
@@ -187,20 +186,21 @@
   (let ((old-table (old-records record))
         (new-table (compute-children-set record))
         (all-table (make-hash-table)))
-    (dohash ((record set) old-table)
-      (declare (ignore set))
-      (setf (gethash record all-table) :old))
-    (dohash ((record set) new-table)
-      (declare (ignore set))
-      (setf (gethash record all-table) :new))
+    (dohash ((record region) old-table)
+      (setf (gethash record all-table)
+            (list :erase region)))
+    (dohash ((record region) new-table)
+      (setf (gethash record all-table)
+            (if-let ((entry (gethash record all-table)))
+              (list :move (region-union region (second entry)))
+              (list :draw region))))
     (collect (erases moves draws)
-      (flet ((add-record (rec set)
-               (if (updating-output-record-p rec)
-                   (ecase (output-record-dirty rec)
+      (flet ((add-record (record-1 entry)
+               (if (updating-output-record-p record-1)
+                   (ecase (output-record-dirty record-1)
                      (:moved
-                      ;; If we ever use the new position for something
-                      ;; then the specification says to stick it here.
-                      (moves (list rec (old-bounds rec) #|new-position|#)))
+                      (setf (car entry) record-1)
+                      (moves entry))
                      (:clean
                       ;; no need to redraw clean records.
                       nil)
@@ -209,19 +209,13 @@
                       ;; UPDATING-OUTPUT-RECORDs with the state :UPDATED
                       ;; are not collected (their children are collected).
                       (error "Updated recoreds are not collected!")))
-                   (let* (;; The bounding rectangle is always the same.
-                          (entry (list rec (bounding-rectangle rec)))
-                          (old-p (gethash rec old-table))
-                          (new-p (gethash rec new-table)))
-                     (cond ((null new-p)
-                            (erases entry))
-                           ((null old-p)
-                            (draws entry))
-                           ;; Siblings might have been reordered so we
-                           ;; need to "move it" in place.
-                           ;; Don't add the same output record twice  v
-                           (t (when (and check-overlapping (eq set :new))
-                                (moves entry))))))))
+                   (let ((op (car entry)))
+                     (setf (car entry) record-1)
+                     (ecase op
+                       (:erase (erases entry))
+                       (:draw  (draws entry))
+                       (:move  (when check-overlapping
+                                 (moves entry))))))))
         (maphash #'add-record all-table))
       (if (null check-overlapping)
           (list (erases) (moves) (draws)      nil    nil)
