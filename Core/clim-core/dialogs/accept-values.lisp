@@ -220,23 +220,20 @@
         (query-invalid-p query) (null ptype)
         (query-changed-p query) t))
 
-(defun av-recast-query (query ptype)
-  (let ((current-value (query-current-value query))
-        (current-ptype (query-current-ptype query)))
-    (assert (and (not (presentation-subtypep current-ptype ptype))
-                 (not (presentation-typep current-value ptype))))
-    (let ((string (present-to-string current-value current-ptype)))
-      (handler-case
-          (let ((value (accept-from-string ptype string)))
-            (setf (query-current-ptype query) ptype
-                  (query-current-value query) value
-                  (query-invalid-p query) (null ptype)
-                  (query-changed-p query) t))
-        (error ()
-          (setf (query-current-value query) string
-                (query-current-ptype query) nil
-                (query-invalid-p query) t
-                (query-changed-p query) t))))))
+(defun av-recast-query (query value ptype)
+  (assert (not (presentation-typep value ptype)))
+  (let ((string (present-to-string value (query-current-ptype query))))
+    (handler-case
+        (let ((value (accept-from-string ptype string)))
+          (setf (query-current-value query) value
+                (query-current-ptype query) ptype
+                (query-invalid-p query) (null ptype)
+                (query-changed-p query) t))
+      (error ()
+        (setf (query-current-value query) string
+              (query-current-ptype query) nil
+              (query-invalid-p query) t
+              (query-changed-p query) t)))))
 
 (defun av-stream-query (stream)
   (when-let* ((av *accepting-values-stream*)
@@ -262,24 +259,24 @@
          (presentation-typep current-value ptype))))
 
 (defun av-close-stream (stream query)
-  (handler-case
-      (let ((string (stream-input-buffer stream))
-            (type (query-ptype query))
-            (default (query-current-value query))
-            (default-supplied-p (query-current-ptype query)))
-        (multiple-value-bind (object object-type)
-            (if default-supplied-p
-                (accept-from-string type string :default default
-                                                :default-type type)
-                (accept-from-string type string :default-type type))
-          (av-update-query query object object-type)
-          (av-resynchronize query)
-          t))
-    (error (condition)
-      (declare (ignore condition))
-      (av-update-query query nil nil)
-      (av-resynchronize query)
-      nil)))
+  (let ((string (stream-input-buffer stream))
+        (type (query-ptype query))
+        (default (query-current-value query))
+        (default-supplied-p (query-current-ptype query)))
+   (handler-case
+       (multiple-value-bind (object object-type)
+           (if default-supplied-p
+               (accept-from-string type string :default default
+                                               :default-type type)
+               (accept-from-string type string :default-type type))
+         (av-update-query query object object-type)
+         (av-resynchronize query)
+         t)
+     (error (condition)
+       (declare (ignore condition))
+       (av-update-query query string nil)
+       (av-resynchronize query)
+       nil))))
 
 (defun av-focus-stream (stream query event)
   (let ((old-stream *input-editing-stream*))
@@ -497,12 +494,13 @@
             (query-view query) view
             (query-default-ptype query) default-type
             (query-default-value query) default)
-      (unless (presentation-subtypep (query-current-ptype query) ptype)
-        (let ((value (query-current-value query)))
-          (if (presentation-typep value ptype)
-              (av-update-query query value ptype)
-              (av-recast-query query ptype)))
-        (av-resynchronize query)))
+      (let ((current-value (query-current-value query))
+            (current-ptype (query-current-ptype query)))
+        (when (or (null current-ptype)
+                  (not (presentation-subtypep current-ptype ptype)))
+          (if (presentation-typep current-value ptype)
+              (av-update-query query current-value ptype)
+              (av-recast-query query current-value ptype)))))
     query))
 
 ;;; The parameter present-p is not described in the specification. We use it
