@@ -214,6 +214,24 @@
         (query-invalid-p query) (null ptype)
         (query-changed-p query) t))
 
+(defun av-recast-query (query ptype)
+  (let ((current-value (query-current-value query))
+        (current-ptype (query-current-ptype query)))
+    (assert (and (not (presentation-subtypep current-ptype ptype))
+                 (not (presentation-typep current-value ptype))))
+    (let ((string (present-to-string current-value current-ptype)))
+      (handler-case
+          (let ((value (accept-from-string ptype string)))
+            (setf (query-current-ptype query) ptype
+                  (query-current-value query) value
+                  (query-invalid-p query) (null ptype)
+                  (query-changed-p query) t))
+        (error ()
+          (setf (query-current-value query) string
+                (query-current-ptype query) nil
+                (query-invalid-p query) t
+                (query-changed-p query) t))))))
+
 (defun av-stream-query (stream)
   (when-let* ((av *accepting-values-stream*)
               (edit-record (%stream-editor-record stream))
@@ -469,10 +487,15 @@
     ;; re-set before each iteration.
     (vector-push-extend query (queries stream))
     (when presentp
-      (setf (query-default-ptype query) default-type
+      (setf (query-ptype query) ptype
+            (query-view query) view
+            (query-default-ptype query) default-type
             (query-default-value query) default)
       (unless (presentation-subtypep (query-current-ptype query) ptype)
-        (av-update-query query default default-type)
+        (let ((value (query-current-value query)))
+          (if (presentation-typep value ptype)
+              (av-update-query query value ptype)
+              (av-recast-query query ptype)))
         (av-resynchronize query)))
     query))
 
