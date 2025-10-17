@@ -161,7 +161,8 @@
                   (when-let ((old-record (old-record record-1)))
                     (erases (list old-record (old-bounds record-1)))))
                  (:updating
-                  (erases (list record-1 (old-bounds record-1)))
+                  ;; RECORD-1 that is in the :UPDATING was removed along with
+                  ;; RECORDs old children. We don't want to erase it twice.
                   (delete-from-map (parent-cache record-1)
                                    (output-record-unique-id record-1)
                                    (output-record-id-test record-1))))))
