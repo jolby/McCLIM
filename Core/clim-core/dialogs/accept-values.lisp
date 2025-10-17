@@ -222,7 +222,9 @@
 
 (defun av-recast-query (query value ptype)
   (assert (not (presentation-typep value ptype)))
-  (let ((string (present-to-string value (query-current-ptype query))))
+  (let* ((current-ptype (query-current-ptype query))
+         (string (when value
+                   (present-to-string value current-ptype))))
     (handler-case
         (let ((value (accept-from-string ptype string)))
           (setf (query-current-value query) value
@@ -232,7 +234,7 @@
       (error ()
         (setf (query-current-value query) string
               (query-current-ptype query) nil
-              (query-invalid-p query) t
+              (query-invalid-p query) (not (null string))
               (query-changed-p query) t)))))
 
 (defun av-stream-query (stream)
