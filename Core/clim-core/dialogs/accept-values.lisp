@@ -179,14 +179,17 @@
     (let ((real-stream (encapsulating-stream-stream stream))
           (query-identifier (query-identifier query))
           (ptype (query-ptype query))
-          (view (query-view query)))
+          (view (query-view query))
+          (value (query-current-value query))
+          (invalidp (query-invalid-p query))
+          (selected (eql query (selected-query stream))))
       (updating-output (real-stream :unique-id query-identifier
                                     :id-test #'equal
-                                    :cache-value (list ptype view)
+                                    :cache-value (list ptype view value
+                                                       invalidp selected)
                                     :cache-test #'equal
                                     :parent-cache real-stream)
-        (accept-present-default ptype real-stream view
-                                (query-current-value query)
+        (accept-present-default ptype real-stream view value
                                 (query-current-ptype query)
                                 query query-identifier)))))
 
