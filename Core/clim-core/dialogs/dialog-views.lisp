@@ -80,17 +80,16 @@
                          value)))
       (av-change-query query-identifier new-value))))
 
-(defmacro define-dialog-accept-methods ((type view &optional default) &body body)
+(defmacro define-dialog-accept-methods
+    ((type view &optional (gadget-default nil gadget-default-p)) &body body)
   `(progn
      (define-presentation-method accept-present-default
          ((type ,type) stream (view ,view) default default-supplied-p
           present-p query-identifier)
-       (declare (ignore present-p))
-       ;; FIXME some gadgets can't operate with NIL initial value and specify
-       ;; the default if none is supplied, but that value is not propagated back
-       ;; to the query. Propagate the value back to the query. -- jd 2025-10-20
-       (unless default-supplied-p
-         (setq default ,default))
+       ,(when gadget-default-p
+          `(unless default-supplied-p
+             (setf default ,gadget-default)
+             (av-change-query (query-identifier present-p) default)))
        (let* ((redisplayed-p nil)
               (record (updating-output (stream :unique-id :dialog-gadget
                                                :cache-value (list type view)
