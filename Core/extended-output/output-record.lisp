@@ -2260,8 +2260,8 @@ the associated sheet can be determined."
     :initarg :displayer)
    (output-record-dirty
     :accessor output-record-dirty
-    :initform :updating
-    :documentation ":updating :updated :clean :moved")
+    :initform :select
+    :documentation ":create :select :modify :update :delete")
    (parent-cache
     :accessor parent-cache :initarg :parent-cache
     :documentation "The parent cache in which this updating output record is
