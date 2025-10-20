@@ -284,6 +284,9 @@ the associated sheet can be determined."
   (when parent
     (add-output-record record parent)))
 
+(defmethod print-object ((self basic-output-record) stream)
+  (print-unreadable-object (self stream :type t :identity t)))
+
 (defun output-record-origin (record)
   (with-slots (x y) record
     (values x y)))
