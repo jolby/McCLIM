@@ -390,6 +390,10 @@
           (stream-cursor (stream-text-cursor stream)))
       (setf (cursor-position stream-cursor)
             (output-record-start-cursor-position record))
+      (when (stream-redisplaying-p stream)
+        (compute-new-output-records/invoke-displayer record stream)
+        (set-updating-output-status record :update)
+        (return-from redisplay-output-record))
       (with-stream-redisplaying (stream)
         (compute-new-output-records record stream))
       (let ((difference-set (compute-difference-set record check-overlapping)))
@@ -531,6 +535,8 @@
 (defmethod note-output-record-child-changed
     (record child mode old-position old-bounding-rectangle stream
      &key difference-set check-overlapping)
+  (when (stream-redisplaying-p stream)
+    (return-from note-output-record-child-changed))
   (if (propagate-output-record-changes-p
        record child mode old-position old-bounding-rectangle)
       (let ((old-bbox (copy-bounding-rectangle record)))
