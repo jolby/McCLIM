@@ -185,6 +185,19 @@
         (try (get-from-map cache unique-id unique-id-test))
         (map-over-updating-output* #'try cache use-old-records))))
 
+(defmethod find-child-output-record
+    ((cache updating-output-record) use-old-records record-type
+     &key unique-id unique-id-test)
+  (let ((sub-tree (if use-old-records
+                      (old-record cache)
+                      (sub-record cache))))
+    (flet ((try (record)
+             (when (typep record record-type)
+               (return-from find-child-output-record record))))
+      (if unique-id
+          (try (get-from-map sub-tree unique-id unique-id-test))
+          (map-over-updating-output* #'try sub-tree use-old-records)))))
+
 (defmethod find-cached-output-record
     ((cache updating-output-map-mixin) use-old-records record-type
      &rest args &key unique-id unique-id-test &allow-other-keys)
