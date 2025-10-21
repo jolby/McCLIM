@@ -115,6 +115,7 @@
     (lambda (r)
       (setf (output-record-dirty r) :delete)
       (setf (old-record r) (sub-record r))
+      (setf (new-record record) nil)
       (push r old-marked))
     record nil)
     (setf (old-marked record) old-marked)))
@@ -147,7 +148,8 @@
   (let ((cursor (stream-text-cursor stream)))
     (tracking-cursor (stream cursor record)
       (with-stream-draw-record (stream record)
-        (with-new-output-record (stream)
+        (with-new-output-record (stream 'standard-sequence-output-record r)
+          (setf (new-record record) r)
           (funcall (output-record-displayer record) stream))))))
 
 (defmethod compute-difference-set ((record standard-updating-output-record)

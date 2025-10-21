@@ -2277,19 +2277,23 @@ the associated sheet can be determined."
     :accessor parent-updating-output
     :initarg :parent-updating-output :initform nil
     :documentation "A backlink to the updating-output-parent above this one in the tree.")
-   ;; Slots for remembering the state from before the redisplay.
+   ;; Slots for remembering the state from before and after the redisplay.
    (old-marked
     :accessor old-marked
     :initform nil)
-   (old-record
-    :accessor old-record
-    :initform nil
-    :documentation "Contains the output record tree for the current display.")
    (old-bounds
     :accessor old-bounds
     :initform (make-bounding-rectangle 0 0 0 0)
     :documentation "Holds the old bounds of an updating output record if that
                     can no longer be determined from OLD-RECORD.")
+   (old-record
+    :accessor old-record
+    :initform nil
+    :documentation "The sub-tree from before the redisplay.")
+   (new-record
+    :accessor new-record
+    :initform nil
+    :documentation "The sub-tree from during the redisplay.")
    ;; on-screen state? -- moore 2002-07-31
    ;; on-screen state is captured in RECORD-PAGE-LAYOUT. -- jd 2025-10-14
    (layout :initarg :layout :accessor record-page-layout)))
@@ -2329,7 +2333,7 @@ the associated sheet can be determined."
 (defun sub-record (record)
   (let ((children (output-record-children record)))
     (ecase (length children)
-      (0 nil)
+      (0 (new-record record))
       (1 (aref children 0)))))
 
 ;;; Function for visiting updating-output records in a tree.
@@ -2371,7 +2375,7 @@ the associated sheet can be determined."
 (defmethod add-output-record :before
     (child (record standard-updating-output-record))
   (declare (ignore child))
-  (assert (null (sub-record record))))
+  (assert (zerop (output-record-count record))))
 
 ;;; Prevent deleted output records from coming back from the dead.
 (defmethod delete-output-record :after
