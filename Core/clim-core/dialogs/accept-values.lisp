@@ -272,7 +272,8 @@
          (presentation-subtypep current-ptype ptype)
          (presentation-typep current-value ptype))))
 
-(defun av-close-stream (stream query)
+;;; Synchronizes a query to the current editing stream value.
+(defun av-apply-stream (stream query)
   (let ((string (stream-input-buffer stream))
         (type (query-ptype query))
         (default (query-current-value query))
@@ -307,11 +308,9 @@
                    (handler-case (restart-input-editing stream)
                      (:no-error (&rest values)
                        (declare (ignore values))
-                       (av-close-stream stream query))
+                       (av-apply-stream stream query))
                      (abort-gesture ()
-                       (setf (stream-scan-pointer stream)
-                             (stream-fill-pointer stream))
-                       (replace-input stream old-value)
+                       (av-reset-stream stream old-value)
                        (av-resynchronize query))))
                (t
                 (av-update-query query object object-type)
@@ -319,10 +318,10 @@
                 (av-resynchronize query)))
            (refocus-stream (new-stream new-query new-event)
              (unless (eql stream new-stream)
-               ;; FIXME AV-CLOSE-STREAM will call AV-RESYNCHRONIZE. Rework this
+               ;; FIXME AV-APPLY-STREAM will call AV-RESYNCHRONIZE. Rework this
                ;; part after enabling individual query redisplay.
                ;; FIXME we should reopen stream using initially-seleced-query.
-               #+ (or) (av-close-stream stream query)
+               #+ (or) (av-apply-stream stream query)
                (close stream))
              (setf stream new-stream query new-query event new-event))))
     (close stream)))
@@ -330,11 +329,13 @@
 (defun av-reset-stream (stream query)
   (setf (stream-scan-pointer stream)
         (stream-fill-pointer stream))
-  (let* ((view (query-view query))
-         (val (query-current-value query))
-         (typ (query-current-ptype query))
-         (str (if typ (present-to-string val typ :view view) "")))
-    (replace-input stream str)))
+  (if (stringp query)
+      (replace-input stream query)
+      (let* ((view (query-view query))
+             (val (query-current-value query))
+             (typ (query-current-ptype query))
+             (str (if typ (present-to-string val typ :view view) "")))
+        (replace-input stream str))))
 
 
 (define-presentation-action act-focus-query
