@@ -126,11 +126,6 @@
 (defmethod stream-default-view ((stream accept-values))
   +textual-dialog-view+)
 
-(add-menu-item-to-command-table 'accept-values "Accepting Values"
-                                :divider nil
-                                :text-style (make-text-style nil :italic :normal)
-                                :errorp nil)
-
 (defmacro accepting-values ((&optional (stream t) &rest args)
                             &body body)
   (with-stream-designator (stream '*standard-input*)
