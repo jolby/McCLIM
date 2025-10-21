@@ -59,6 +59,7 @@
    (query-ptype :accessor query-ptype :initarg :query-ptype)
    (query-record :accessor query-record :initarg :query-record)
    (query-view :accessor query-view :initarg :query-view)
+   (query-stream :accessor query-stream :initarg :query-stream)
    ;;
    (query-default-value :accessor query-default-value :initarg :query-default-value)
    (query-default-ptype :accessor query-default-ptype :initarg :query-default-ptype)
@@ -199,8 +200,7 @@
 ;;; FIXME when RESYNCHRONIZE-EVERY-PASS is true use ACCEPT-VALUES-RESYNCHRONIZE,
 ;;; otherwise we should update only the query record. -- jd 2025-10-15
 (defun av-resynchronize (query)
-  (declare (ignore query))
-  (when-let* ((av *accepting-values-stream*))
+  (let ((av (query-stream query)))
     (flet ((resync ()
              (throw-object-ptype `(com-null-command)
                                  '(command :command-table accept-values))))
@@ -208,7 +208,7 @@
         (queue-event av event)))))
 
 (defun av-change-query (query-identifier new-value)
-  (when-let* ((av *accepting-values-stream*))
+  (when-let ((av *accepting-values-stream*))
     (flet ((resync ()
              (throw-object-ptype `(com-change-query ,query-identifier ,new-value)
                                  '(command :command-table accept-values))))
@@ -343,10 +343,10 @@
      :gesture :select
      :menu nil)
     (object event)
-  (when-let ((av *accepting-values-stream*))
-    (setf (selected-query av) object))
-  (when-let ((stream (av-query-prompt object)))
-    (av-focus-stream stream object event)))
+  (let ((av (query-stream object)))
+    (setf (selected-query av) object)
+    (when-let ((stream (av-query-prompt object)))
+      (av-focus-stream stream object event))))
 
 (define-presentation-action act-focus-stream
     (standard-input-editing-stream nil accept-values
@@ -354,9 +354,9 @@
      :menu nil
      :tester ((object) (av-stream-query object)))
     (object event)
-  (let ((query (av-stream-query object)))
-    (when-let ((av *accepting-values-stream*))
-      (setf (selected-query av) query))
+  (let* ((query (av-stream-query object))
+         (av (query-stream query)))
+    (setf (selected-query av) query)
     (av-focus-stream object query event)))
 
 (define-presentation-method highlight-presentation
@@ -378,20 +378,19 @@
 
 (define-accept-values-command (com-reset-query)
     ((query 'accepting-values-query :gesture :delete))
-  (when-let ((av *accepting-values-stream*))
-    (av-update-query query
-                     (query-default-value query)
-                     (query-default-ptype query))
-    (setf (query-replace-p query) t)
-    (setf (query-invalid-p query) nil)
-    (when-let ((prompt (av-query-prompt query)))
-      (av-reset-stream prompt query))))
+  (av-update-query query
+                   (query-default-value query)
+                   (query-default-ptype query))
+  (setf (query-replace-p query) t)
+  (setf (query-invalid-p query) nil)
+  (when-let ((prompt (av-query-prompt query)))
+    (av-reset-stream prompt query)))
 
 (define-accept-values-command (com-edit-query)
     ((query 'accepting-values-query :gesture :edit))
-  (when-let* ((av *accepting-values-stream*)
-              (prompt (av-query-prompt query)))
-    (let* ((thunk (lambda () (av-focus-stream prompt query nil)))
+  (when-let ((prompt (av-query-prompt query)))
+    (let* ((av (query-stream query))
+           (thunk (lambda () (av-focus-stream prompt query nil)))
            (event (make-instance 'lambda-event
                                  :sheet av
                                  :thunk thunk)))
@@ -411,7 +410,7 @@
 
 (define-accept-values-command (com-select-query)
     ((arg 'accepting-values-query))
-  (when-let ((av *accepting-values-stream*))
+  (let ((av (query-stream arg)))
     (setf (selected-query av) arg)
     (com-edit-query arg)))
 
@@ -516,6 +515,7 @@
                       (make-instance 'accepting-values-query
                                      :query-ptype ptype
                                      :query-view view
+                                     :query-stream stream
                                      :query-identifier query-identifier
                                      :query-default-ptype default-type
                                      :query-default-value default
@@ -567,7 +567,7 @@
                   (present value ptype :stream stream :view view :sensitive nil)))
                (t
                 (let ((string (stream-input-buffer ie-stream))
-                      (av *accepting-values-stream*))
+                      (av (query-stream present-p)))
                   (with-drawing-options (stream :ink (av-query-ink av present-p))
                     (if (emptyp string)
                         (with-text-face (stream :italic)
