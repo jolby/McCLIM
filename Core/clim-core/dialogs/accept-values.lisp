@@ -237,8 +237,9 @@
       (error ()
         (setf (query-current-value query) string
               (query-current-ptype query) nil
-              (query-invalid-p query) (not (null string))
-              (query-changed-p query) t)))))
+              (query-changed-p query) t)
+        (when (not (null string))
+          (query-invalid-p query) t)))))
 
 (defun av-stream-query (stream)
   (when-let* ((av *accepting-values-stream*)
@@ -250,7 +251,7 @@
   (let ((selectedp (eql (selected-query stream) query))
         (invalidp (query-invalid-p query)))
     (cond
-      ((and selectedp invalidp) +deep-pink+)
+      ((and selectedp invalidp) +red+)
       (selectedp +blue+)
       (invalidp +dark-red+)
       (t +foreground-ink+))))
@@ -353,6 +354,7 @@
                      (query-default-value query)
                      (query-default-ptype query))
     (setf (query-replace-p query) t)
+    (setf (query-invalid-p query) nil)
     (when-let ((prompt (query-prompt query)))
       (av-reset-stream prompt query))))
 
@@ -545,8 +547,7 @@
     (let ((redisplayed-p nil))
       (updating-output (stream :unique-id :dialog-gadget
                                :cache-value (list type view)
-                               ;:cache-test #'equal
-                               :cache-test (constantly t))
+                               :cache-test #'equal)
         (setf redisplayed-p t)
         (let* ((initial-contents (cond (default-supplied-p
                                         (present-to-string default type :view view))
@@ -560,7 +561,8 @@
           (set-property ie-record 'av-query present-p)
           (setf (query-prompt present-p) ie-stream)))
       (unless redisplayed-p
-        (redraw-input-buffer (query-prompt present-p))))))
+        (when-let ((stream (query-prompt present-p)))
+         (redraw-input-buffer stream))))))
 
 (define-default-presentation-method accept
     (type stream (view textual-dialog-view) &key default query-identifier)
