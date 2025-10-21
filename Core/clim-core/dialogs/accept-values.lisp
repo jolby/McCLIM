@@ -542,17 +542,25 @@
                         (with-text-face (stream :italic)
                           (describe-presentation-type type stream 1))
                         (format stream string))))))))
-    (let* ((initial-contents (cond (default-supplied-p
-                                    (present-to-string default type :view view))
-                                   ((stringp default)
-                                    default)))
-           (ie-stream (make-instance 'standard-input-editing-stream
-                                     :stream stream :open-p nil
-                                     :initial-contents initial-contents
-                                     :input-sensitizer #'sensitizer))
-           (ie-record (%stream-editor-record ie-stream)))
-      (set-property ie-record 'av-query present-p)
-      (setf (query-prompt present-p) ie-stream))))
+    (let ((redisplayed-p nil))
+      (updating-output (stream :unique-id :dialog-gadget
+                               :cache-value (list type view)
+                               ;:cache-test #'equal
+                               :cache-test (constantly t))
+        (setf redisplayed-p t)
+        (let* ((initial-contents (cond (default-supplied-p
+                                        (present-to-string default type :view view))
+                                       ((stringp default)
+                                        default)))
+               (ie-stream (make-instance 'standard-input-editing-stream
+                                         :stream stream :open-p nil
+                                         :initial-contents initial-contents
+                                         :input-sensitizer #'sensitizer))
+               (ie-record (%stream-editor-record ie-stream)))
+          (set-property ie-record 'av-query present-p)
+          (setf (query-prompt present-p) ie-stream)))
+      (unless redisplayed-p
+        (redraw-input-buffer (query-prompt present-p))))))
 
 (define-default-presentation-method accept
     (type stream (view textual-dialog-view) &key default query-identifier)
