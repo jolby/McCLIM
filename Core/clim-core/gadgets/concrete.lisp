@@ -622,19 +622,34 @@
                      (draw-text* pane text (1+ x) (1+ y)
                                  :ink *3d-light-color*)
                      (draw-text* pane text x y
-                                 :ink *3d-dark-color*))))))
+                                 :ink *3d-dark-color*)))))
+           (draw-tick-marks (bounding-rect)
+             ;; having ticks with values displayed an implementor's choice? redundant?
+             (when-let ((n-ticks (slider-number-of-tick-marks pane)))
+               ;; lerp the number of ticks starting from left edge?
+               (with-bounding-rectangle* (x1 y1 :height h) bounding-rect
+                 ;; or get the right edge and lerp along it...
+                 (loop with tick-lerp = (/ (- n-ticks 1))
+                       with offset = (floor slider-button-short-dim 2)
+                       for i from 0 below n-ticks
+                       for tick-y = (+ y1
+                                       (lerp (* i tick-lerp) offset (- h offset)))
+                       do (draw-line* pane (- x1 8) tick-y (- x1 4) tick-y
+                                      :line-thickness 2
+                                      :ink *3d-dark-color*))))))
       (multiple-value-bind (x1 y1 x2 y2) (bounding-rectangle* (sheet-region pane))
         (display-gadget-background pane background-color 0 0 (- x2 x1) (- y2 y1))
         (ecase (gadget-orientation pane)
           ((:vertical)
-           (let ((middle (round (- x2 x1) 2)))
+           (let* ((middle (round (- x2 x1) 2))
+                  (track (make-rectangle*
+                          (- middle 2) (+ y1 slider-button-half-short-dim)
+                          (+ middle 2) (- y2 slider-button-half-short-dim))))
              (draw-bordered-polygon pane
-                                    (polygon-points
-                                     (make-rectangle*
-                                      (- middle 2) (+ y1 slider-button-half-short-dim)
-                                      (+ middle 2) (- y2 slider-button-half-short-dim)))
+                                    (polygon-points track)
                                     :style :inset
                                     :border-width 2)
+             (draw-tick-marks track)
              (draw-knob middle position)
              (when (gadget-show-value-p pane)
                (draw-value (+ middle 10.0)

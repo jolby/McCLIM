@@ -103,7 +103,10 @@
                    :reader slider-decimal-places)
    (number-of-quanta :initform nil
                      :initarg :number-of-quanta
-                     :reader slider-number-of-quanta))
+                     :reader slider-number-of-quanta)
+   (number-of-tick-marks :initform nil
+                         :initarg :number-of-tick-marks
+                         :reader slider-number-of-tick-marks))
   (:documentation "The value is a real number, and default value for orientation is :vertical,
 and must never be nil.")
   (:default-initargs :orientation :vertical))
