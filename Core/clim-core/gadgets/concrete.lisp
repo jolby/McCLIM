@@ -674,7 +674,7 @@
       (let* ((clamped (alexandria:clamp position good-dim1 good-dim2))
              (displacement (unlerp clamped good-dim1 good-dim2))
              (quantized (if-let ((quanta (slider-number-of-quanta pane)))
-                          (/ (round (* displacement quanta)) quanta)
+                          (/ (round (* displacement (1- quanta))) (1- quanta))
                           displacement)))
         (alexandria:lerp quantized (gadget-min-value pane) (gadget-max-value pane))))))
 

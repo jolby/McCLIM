@@ -237,7 +237,7 @@
                                 :max-value high ; presentation parameter
                                 :min-value low  ; presentation parameter
                                 :show-value-p t
-                                :number-of-quanta (- high low)
+                                :number-of-quanta (1+ (- high low))
                                 :value-changed-callback
                                 (%standard-value-changed-callback query-identifier #'round)))
 
