@@ -174,7 +174,6 @@
   (with-gensyms (with-menu-cont)
     `(flet ((,with-menu-cont (,menu)
               ,@body))
-       (declare (dynamic-extent #',with-menu-cont))
        (invoke-with-menu #',with-menu-cont
                          ,associated-window ; XXX
                          ',deexpose         ; XXX!!!

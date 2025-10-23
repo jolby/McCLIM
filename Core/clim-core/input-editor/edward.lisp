@@ -89,7 +89,6 @@
 (defmacro do-cursors ((cursor editor) &body body)
   (with-gensyms (cont)
     `(flet ((,cont (,cursor) ,@body))
-       (declare (dynamic-extent (function ,cont)))
        (dohash ((key val) (cursors ,editor))
          (declare (ignore key))
          (,cont val))
@@ -159,7 +158,6 @@
     (flet ((account-for-line (line)
              (incf maximal-y line-height)
              (maxf maximal-x (text-size editor (line-string line)))))
-      (declare (dynamic-extent (function account-for-line)))
       (map-over-lines #'account-for-line (input-editor-buffer editor))
       (values maximal-x maximal-y))))
 

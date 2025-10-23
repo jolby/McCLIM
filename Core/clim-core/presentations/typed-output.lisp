@@ -20,7 +20,6 @@
         (get-body-declarations body)
       (with-gensyms (continuation)
         `(flet ((,continuation () ,@decls ,@with-body))
-           (declare (dynamic-extent (function ,continuation)))
            (invoke-with-output-as-presentation
             (function ,continuation) ,stream ,object ,type ,@key-args))))))
 
@@ -185,7 +184,6 @@
              (stream-present s object real-type
                              :view view :acceptably acceptably
                              :for-context-type context-type)))
-      (declare (dynamic-extent #'do-present))
       (let ((result (if stringp
                         (with-output-to-string (stream string)
                           (do-present stream))

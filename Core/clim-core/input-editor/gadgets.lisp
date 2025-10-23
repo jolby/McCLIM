@@ -219,7 +219,6 @@
                  (draw-text* sheet string 0 current-y :align-x :left :align-y :top)
                  (and edit-cursor  (fix-cursor line string)))
                (incf current-y line-height)))
-      (declare (dynamic-extent (function draw-line)))
       (map-over-lines #'draw-line (input-editor-buffer sheet)))))
 
 (defmethod compose-space ((sheet text-editing-gadget) &key width height)

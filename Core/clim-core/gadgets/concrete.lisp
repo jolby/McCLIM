@@ -1669,7 +1669,6 @@ if INVOKE-CALLBACK is given."))
       `(flet ((,cont (,stream)
                 (declare (ignorable ,stream))
                 ,@body))
-         (declare (dynamic-extent (function ,cont)))
          (invoke-with-output-as-gadget (function ,cont) ,stream ,@options)))))
 
 (defclass orientation-from-parent-mixin () ())

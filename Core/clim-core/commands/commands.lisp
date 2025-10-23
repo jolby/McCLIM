@@ -265,7 +265,6 @@
                    ,@decls
                    (flet ((,destination-continuation ()
                             ,@new-body))
-                     (declare (dynamic-extent #',destination-continuation))
                      (invoke-with-standard-output #',destination-continuation
                                                   output-destination))))))
           `(%define-command (,func ,@options)
