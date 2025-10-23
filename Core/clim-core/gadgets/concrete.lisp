@@ -530,9 +530,11 @@
                                          (s2 (format-value (gadget-max-value pane) dp)))
                                     (* (max (length s1) (length s2))
                                        (text-size pane #\0))))))
+         (knob-size 8.0)
+         (tick-bar-size (if (slider-number-of-tick-marks pane) 10.0 0.0)) ; 4 spacing; 6 tick-mark
          (minor (if (gadget-show-value-p pane)
-                    (* 2 (+ 10.0 value-size)) ; the value
-                    (* 2 (1+ 8.0)))) ; the knob
+                    (* 2 (+ 10.0 value-size))                ; the value
+                    (+ (* 2 (1+ knob-size)) tick-bar-size))) ; the knob
          (major 128))
     (if (eq (gadget-orientation pane) :vertical)
         (make-space-requirement :min-width  minor :width  minor
