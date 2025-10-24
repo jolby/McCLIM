@@ -530,11 +530,17 @@
                                          (s2 (format-value (gadget-max-value pane) dp)))
                                     (* (max (length s1) (length s2))
                                        (text-size pane #\0))))))
+         (label-size (if (or (slider-min-label pane) (slider-max-label pane))
+                         (ecase (gadget-orientation pane)
+                           (:horizontal (text-style-ascent (pane-text-style pane) pane))
+                           (:vertical (max (text-size pane (slider-min-label pane))
+                                           (text-size pane (slider-max-label pane)))))
+                         0))
          (knob-size 8.0)
-         (tick-bar-size (if (slider-number-of-tick-marks pane) 10.0 0.0)) ; 4 spacing; 6 tick-mark
+         (tick-bar-size (if (slider-number-of-tick-marks pane) 10.0 0.0))
          (minor (if (gadget-show-value-p pane)
-                    (* 2 (+ 10.0 value-size))                ; the value
-                    (+ (* 2 (1+ knob-size)) tick-bar-size))) ; the knob
+                    (+ (* 2 (+ 10.0 value-size)) label-size)
+                    (+ (* 2 (1+ knob-size)) tick-bar-size label-size)))
          (major 128))
     (if (eq (gadget-orientation pane) :vertical)
         (make-space-requirement :min-width  minor :width  minor
@@ -632,7 +638,7 @@
                                              :ink *3d-dark-color*)
                    (loop
                      with tick-lerp = (/ (- n-ticks 1))
-                     with offset = (floor slider-button-short-dim 2)
+                     with offset = slider-button-half-short-dim
                      for i from 0 below n-ticks
                      for tick-y = (+ y1
                                      (lerp (* i tick-lerp) offset (- h offset)))
@@ -645,7 +651,7 @@
                                              :ink *3d-dark-color*)
                    (loop
                      with tick-lerp = (/ (- n-ticks 1))
-                     with offset = (floor slider-button-short-dim 2)
+                     with offset = slider-button-half-short-dim
                      for i from 0 below n-ticks
                      for tick-x = (+ x1
                                      (lerp (* i tick-lerp) offset (- w offset)))
@@ -666,7 +672,13 @@
              (draw-knob middle position)
              (when (gadget-show-value-p pane)
                (draw-value (+ middle 10.0)
-                           (- y2 slider-button-short-dim)))))
+                           (- y2 slider-button-short-dim)))
+             (when-let ((min-label (slider-min-label pane)))
+               (draw-text* pane min-label (- middle 12) y1
+                           :align-x :right :align-y :top))
+             (when-let ((max-label (slider-max-label pane)))
+               (draw-text* pane max-label (- middle 12) y2
+                           :align-x :right :align-y :bottom))))
           ((:horizontal)
            (let* ((middle (round (- y2 y1) 2))
                   (track (make-rectangle*
@@ -680,7 +692,15 @@
              (draw-knob position middle)
              (when (gadget-show-value-p pane)
                (draw-value (+ x1 slider-button-short-dim)
-                           (- middle 10.0))))))))))
+                           (- middle 10.0)))
+             (when-let ((min-label (slider-min-label pane))
+                        (x x1)
+                        (y (+ middle 12.0)))
+               (draw-text* pane min-label x y :align-x :left :align-y :top))
+             (when-let ((max-label (slider-max-label pane))
+                        (x x2)
+                        (y (+ middle 12.0)))
+               (draw-text* pane max-label x y :align-x :right :align-y :top)))))))))
 
 (flet ((compute-dims (slider)
          (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region slider)
