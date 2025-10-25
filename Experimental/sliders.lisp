@@ -12,10 +12,10 @@
                    :value 0
                    :show-value-p t
                    :orientation :vertical
-                   :number-of-tick-marks 20
-                   :number-of-quanta 20
+                   :number-of-tick-marks 21
+                   :number-of-quanta 21
                    :min-label "Vmin"
-                   :max-label "Vmax"))
+                   :max-label "Pathological Vmax Label"))
    (sv2 (make-pane :slider
                    :min-value 0
                    :max-value 100
@@ -24,7 +24,8 @@
                    :orientation :vertical
                    :number-of-tick-marks 20
                    :min-label "Vmin"
-                   :max-label "Vmax"))
+                   :max-label "Vmax"
+                   :range-label-text-style (make-text-style nil nil :small)))
    (sv8 (make-pane :slider
                    :min-value 0
                    :max-value 100
@@ -35,8 +36,8 @@
                    :min-label "Vmin"
                    :max-label "Vmax"))
    (sh3 (make-pane :slider
-                   :min-value 0
-                   :max-value 100
+                   :min-value 100
+                   :max-value 0
                    :value 0
                    :show-value-p t
                    :orientation :horizontal
