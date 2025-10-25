@@ -13,14 +13,27 @@
                    :show-value-p t
                    :orientation :vertical
                    :number-of-tick-marks 20
-                   :number-of-quanta 20))
+                   :number-of-quanta 20
+                   :min-label "Vmin"
+                   :max-label "Vmax"))
    (sv2 (make-pane :slider
                    :min-value 0
                    :max-value 100
                    :value 0
                    :show-value-p t
                    :orientation :vertical
-                   :number-of-tick-marks 20))
+                   :number-of-tick-marks 20
+                   :min-label "Vmin"
+                   :max-label "Vmax"))
+   (sv8 (make-pane :slider
+                   :min-value 0
+                   :max-value 100
+                   :value 0
+                   :show-value-p t
+                   :orientation :vertical
+                   :number-of-tick-marks 21
+                   :min-label "Vmin"
+                   :max-label "Vmax"))
    (sh3 (make-pane :slider
                    :min-value 0
                    :max-value 100
@@ -35,14 +48,44 @@
                    :value 0
                    :show-value-p t
                    :orientation :horizontal
-                   :number-of-tick-marks 40)))
+                   :number-of-tick-marks 40))
+   (sh5 (make-pane :slider
+                   :min-value 0
+                   :max-value 100
+                   :value 0
+                   :show-value-p t
+                   :orientation :horizontal
+                   :number-of-tick-marks 11
+                   :min-label "Min"
+                   :max-label "Max"))
+   (sh6 (make-pane :slider
+                   :min-value 0
+                   :max-value 100
+                   :value 0
+                   :show-value-p t
+                   :orientation :horizontal
+                   :min-label "Min"
+                   :max-label "Max"))
+   (sh7 (make-pane :slider
+                   :min-value 0
+                   :max-value 100
+                   :value 0
+                   :show-value-p t
+                   :orientation :horizontal
+                   :number-of-tick-marks 11
+                   :min-label "wholabelsthelabels"
+                   :max-label "foobarbazlispparens")))
   (:layouts
    (default (vertically (:spacing 20)
               (+fill+ (horizontally ()
                         (1/70 sv1)
-                        (+fill+ sv2)))
+                        (+fill+ sv2)
+                        (+fill+ sv8)))
               (1/70 (vertically (:spacing 3)
                       (1/6 sh3)
-                      (+fill+ sh4)))))))
+                      (+fill+ sh4)
+                      (+fill+ sh5)
+                      (+fill+ sh6)
+                      (+fill+ sh7)))))))
 
 (find-application-frame 'slider-test)
