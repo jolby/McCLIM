@@ -631,31 +631,30 @@
                                  :ink *3d-light-color*)
                      (draw-text* pane text x y
                                  :ink *3d-dark-color*)))))
-           (draw-tick-marks (bounding-rect)
+           (draw-tick-marks (bounding-rect orientation)
              (when-let ((n-ticks (slider-number-of-tick-marks pane)))
-               (with-bounding-rectangle* (x1 y1 :height h) bounding-rect
+               (with-bounding-rectangle* (x1 y1 x2 y2 :width w :height h)
+                   bounding-rect
                  (with-drawing-options (pane :line-thickness 2
                                              :ink *3d-dark-color*)
                    (loop
                      with tick-lerp = (/ (- n-ticks 1))
                      with offset = slider-button-half-short-dim
                      for i from 0 below n-ticks
-                     for tick-y = (+ y1
-                                     (lerp (* i tick-lerp) offset (- h offset)))
-                     do (draw-line* pane (- x1 10) tick-y (- x1 4) tick-y))))))
-           (draw-horizontal-tick-marks (bounding-rect)
-             (when-let ((n-ticks (slider-number-of-tick-marks pane)))
-               (with-bounding-rectangle* (x1 y1 x2 y2 :width w) bounding-rect
-                 (declare (ignore y1))
-                 (with-drawing-options (pane :line-thickness 2
-                                             :ink *3d-dark-color*)
-                   (loop
-                     with tick-lerp = (/ (- n-ticks 1))
-                     with offset = slider-button-half-short-dim
-                     for i from 0 below n-ticks
-                     for tick-x = (+ x1
-                                     (lerp (* i tick-lerp) offset (- w offset)))
-                     do (draw-line* pane tick-x (+ y2 4) tick-x (+ y2 10))))))))
+                     for lerp-t = (* i tick-lerp)
+                     do (ecase orientation
+                          (:horizontal
+                           (let ((tick-x (+ x1
+                                            (lerp lerp-t offset (- w offset)))))
+                             (draw-line* pane
+                                         tick-x (+ y2 4)
+                                         tick-x (+ y2 10))))
+                          (:vertical
+                           (let ((tick-y (+ y1
+                                            (lerp lerp-t offset (- h offset)))))
+                             (draw-line* pane
+                                         (- x1 10) tick-y
+                                         (- x1 4) tick-y))))))))))
       (multiple-value-bind (x1 y1 x2 y2) (bounding-rectangle* (sheet-region pane))
         (display-gadget-background pane background-color 0 0 (- x2 x1) (- y2 y1))
         (ecase (gadget-orientation pane)
@@ -668,7 +667,7 @@
                                     (polygon-points track)
                                     :style :inset
                                     :border-width 2)
-             (draw-tick-marks track)
+             (draw-tick-marks track :vertical)
              (draw-knob middle position)
              (when (gadget-show-value-p pane)
                (draw-value (+ middle 10.0)
@@ -688,7 +687,7 @@
                                     (polygon-points track)
                                     :style :inset
                                     :border-width 2)
-             (draw-horizontal-tick-marks track)
+             (draw-tick-marks track :horizontal)
              (draw-knob position middle)
              (when (gadget-show-value-p pane)
                (draw-value (+ x1 slider-button-short-dim)
