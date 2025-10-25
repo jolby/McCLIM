@@ -112,7 +112,10 @@
               :reader slider-min-label)
    (max-label :initform nil
               :initarg :max-label
-              :reader slider-max-label))
+              :reader slider-max-label)
+   (range-label-text-style :initform nil
+                           :initarg :range-label-text-style
+                           :reader slider-range-label-text-style))
   (:documentation "The value is a real number, and default value for orientation is :vertical,
 and must never be nil.")
   (:default-initargs :orientation :vertical))

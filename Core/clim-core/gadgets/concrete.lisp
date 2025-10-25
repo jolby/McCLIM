@@ -674,10 +674,12 @@
                            (- y2 slider-button-short-dim)))
              (when-let ((min-label (slider-min-label pane)))
                (draw-text* pane min-label (- middle 12) y1
-                           :align-x :right :align-y :top))
+                           :align-x :right :align-y :top
+                           :text-style (slider-range-label-text-style pane)))
              (when-let ((max-label (slider-max-label pane)))
                (draw-text* pane max-label (- middle 12) y2
-                           :align-x :right :align-y :bottom))))
+                           :align-x :right :align-y :bottom
+                           :text-style (slider-range-label-text-style pane)))))
           ((:horizontal)
            (let* ((middle (round (- y2 y1) 2))
                   (track (make-rectangle*
@@ -692,14 +694,14 @@
              (when (gadget-show-value-p pane)
                (draw-value (+ x1 slider-button-short-dim)
                            (- middle 10.0)))
-             (when-let ((min-label (slider-min-label pane))
-                        (x x1)
-                        (y (+ middle 12.0)))
-               (draw-text* pane min-label x y :align-x :left :align-y :top))
-             (when-let ((max-label (slider-max-label pane))
-                        (x x2)
-                        (y (+ middle 12.0)))
-               (draw-text* pane max-label x y :align-x :right :align-y :top)))))))))
+             (when-let ((min-label (slider-min-label pane)))
+               (draw-text* pane min-label x1 (+ middle 12.0)
+                           :align-x :left :align-y :top
+                           :text-style (slider-range-label-text-style pane)))
+             (when-let ((max-label (slider-max-label pane)))
+               (draw-text* pane max-label x2 (+ middle 12.0)
+                           :align-x :right :align-y :top
+                           :text-style (slider-range-label-text-style pane))))))))))
 
 (flet ((compute-dims (slider)
          (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region slider)
