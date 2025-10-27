@@ -16,7 +16,9 @@
     ()
   nil)
 
-;;; Let's leave it enabled for now.. -- jd 2025-10-07
+;;; Can be useful for some applications, but probably does not belong to the
+;;; global command table. -- jd 2025-10-27
+#+ (or)
 (define-presentation-action act-reopen-input-editing-stream
     (standard-input-editing-stream nil global-command-table
      :tester ((object)
