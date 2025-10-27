@@ -530,8 +530,18 @@
             (query-default-value query) default)
       (let ((current-value (query-current-value query))
             (current-ptype (query-current-ptype query)))
-        (when (or (null current-ptype)
-                  (not (presentation-subtypep current-ptype ptype)))
+        ;; ptype value
+        ;; -----------
+        ;; [null null] -> missing value (nothing was typed)
+        ;; [null true] -> invalid value (i.e parsing error)
+        ;; [true    T] -> correct value (succesfully typed)
+        ;;
+        ;; We want to update current type and value when a value is not missing
+        ;; and when the current presentation type does not conform to the new
+        ;; specification. Otherwise we may reuse old values. -- jd 2025-10-27
+        (when (and (or current-ptype current-value)
+                   (or (null current-ptype)
+                       (not (presentation-subtypep current-ptype ptype))))
           (if (presentation-typep current-value ptype)
               (av-update-query query current-value ptype)
               (av-recast-query query current-value ptype)))))
