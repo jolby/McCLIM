@@ -213,6 +213,7 @@
 (defun av-update-query (query value ptype)
   (setf (query-current-ptype query) ptype
         (query-current-value query) value
+        (query-replace-p query) nil
         (query-invalid-p query) (null ptype)
         (query-changed-p query) t))
 
@@ -300,6 +301,8 @@
              (with-input-context ((query-ptype query))
                  (object object-type)
                  (let ((old-value (stream-input-buffer stream)))
+                   (when (query-replace-p query)
+                     (av-reset-stream stream ""))
                    (setf (stream-open-p stream) t)
                    (when event
                      (stream-process-gesture stream event t))
@@ -346,24 +349,6 @@
     (when-let ((stream (av-query-prompt object)))
       (av-focus-stream stream object event))))
 
-(define-presentation-action act-focus-stream
-    (standard-input-editing-stream nil accept-values
-     :gesture :select
-     :menu nil
-     :tester ((object) (av-stream-query object)))
-    (object event)
-  (let* ((query (av-stream-query object))
-         (av (query-stream query)))
-    (setf (selected-query av) query)
-    (av-focus-stream object query event)))
-
-(define-presentation-method highlight-presentation
-    ((type standard-input-editing-stream) record stream state)
-  (ecase state
-    (:highlight (setf (sheet-pointer-cursor stream) :prompt))
-    (:unhighlight (setf (sheet-pointer-cursor stream) :default))))
-
-
 (define-accept-values-command (com-change-query)
     ((query-identifier 't)
      (new-value 't))
