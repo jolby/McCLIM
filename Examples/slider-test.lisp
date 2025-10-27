@@ -1,7 +1,11 @@
 ;;; Display various sliders in different orientations to experiment with
 ;;; :number-of-tick-marks, :number-of-quanta, :min-label, and :max-label
 
-(in-package #:clim-user)
+(defpackage #:clim-demo.slider-test
+  (:use #:clim #:clim-lisp)
+  (:export #:slider-test))
+
+(in-package #:clim-demo.slider-test)
 
 (define-application-frame slider-test ()
   ()
@@ -27,8 +31,8 @@
                    :max-label "Vmax"
                    :range-label-text-style (make-text-style nil nil :small)))
    (sv8 (make-pane :slider
-                   :min-value 0
-                   :max-value 100
+                   :min-value 100
+                   :max-value 0
                    :value 0
                    :show-value-p t
                    :orientation :vertical
@@ -78,15 +82,16 @@
                    :max-label "foobarbazlispparens")))
   (:layouts
    (default (vertically (:spacing 20)
-              (+fill+ (horizontally ()
+              (:fill (horizontally ()
                         (1/70 sv1)
-                        (+fill+ sv2)
-                        (+fill+ sv8)))
+                        (:fill sv2)
+                        sv8))
               (1/70 (vertically (:spacing 3)
                       (1/6 sh3)
-                      (+fill+ sh4)
-                      (+fill+ sh5)
-                      (+fill+ sh6)
-                      (+fill+ sh7)))))))
+                      sh4
+                      sh5
+                      sh6
+                      sh7))))))
 
-(find-application-frame 'slider-test)
+(defun slider-test ()
+  (run-frame-top-level (make-application-frame 'slider-test)))

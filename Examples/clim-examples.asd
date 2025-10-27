@@ -75,6 +75,7 @@
                (:file "concurrent-text")
                (:file "concurrent-grid")
                (:file "modifier")
+               (:file "slider-test")
                (:file "demodemo")
                (:module "images"
                 :components ((:static-file "glider.png")
