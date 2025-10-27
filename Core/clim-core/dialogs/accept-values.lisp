@@ -88,9 +88,9 @@
          (*partial-command-parser* #'menu-read-remaining-arguments-for-partial-command)
          (stream (encapsulating-stream-stream frame))
          (needs-redisplay nil)
-         (*standard-input* stream)
-         (*standard-output* stream)
-         (*query-io* stream)
+         (*standard-input* frame)
+         (*standard-output* frame)
+         (*query-io* frame)
          (av-record (updating-output (stream)
                       (display-accept-values frame stream)
                       (fresh-line stream))))
@@ -176,7 +176,7 @@
           (view (query-view query))
           (value (query-current-value query))
           (invalidp (query-invalid-p query))
-          (selected (eql query (selected-query stream))))
+          (selected (av-query-selected-p query)))
       (updating-output (real-stream :unique-id query-identifier
                                     :id-test #'equal
                                     :cache-value (list ptype view value
@@ -250,8 +250,11 @@
      query-record nil)
     nil))
 
-(defun av-query-ink (stream query)
-  (let ((selectedp (eql (selected-query stream) query))
+(defun av-query-selected-p (query)
+  (eql query (selected-query (query-stream query))))
+
+(defun av-query-ink (query)
+  (let ((selectedp (av-query-selected-p query))
         (invalidp (query-invalid-p query)))
     (cond
       ((and selectedp invalidp) +red+)
@@ -561,9 +564,8 @@
                       (ptype (query-current-ptype present-p)))
                   (present value ptype :stream stream :view view :sensitive nil)))
                (t
-                (let ((string (stream-input-buffer ie-stream))
-                      (av (query-stream present-p)))
-                  (with-drawing-options (stream :ink (av-query-ink av present-p))
+                (let ((string (stream-input-buffer ie-stream)))
+                  (with-drawing-options (stream :ink (av-query-ink present-p))
                     (if (emptyp string)
                         (with-text-face (stream :italic)
                           (describe-presentation-type type stream 1))
@@ -651,7 +653,7 @@
     (labels ((accept-value ()
                (setf result (multiple-value-list (call-next-method))))
              (accept-state ()
-               (with-drawing-options (stream :ink (av-query-ink stream query))
+               (with-drawing-options (stream :ink (av-query-ink query))
                  (accept-value)))
              (maybe-table ()
                (if (align-prompts stream)
