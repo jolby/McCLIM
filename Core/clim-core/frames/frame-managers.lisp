@@ -126,7 +126,12 @@
     (let ((event-queue (frame-event-queue frame)))
       (setf (slot-value frame 'top-level-sheet)
             (find-pane-for-frame fm frame))
+      ;; XXX Is this redundant?
+      (disown-frame-panes fm frame)
       (generate-panes fm frame)
+      (adopt-frame-panes fm frame (frame-current-layout frame))
+      ;; Update frame-current-panes and the special pane slots.
+      (update-frame-pane-lists frame)
       (setf (slot-value frame 'state) :disabled)
       (when (typep event-queue 'queue)
         (setf (queue-port event-queue) (port fm)))
@@ -189,7 +194,8 @@
   (loop for (nil . pane) in (frame-panes-for-layout frame)
         for parent = (sheet-parent pane)
         when parent
-          do (sheet-disown-child parent pane)))
+          do (sheet-disown-child parent pane))
+  (setf (frame-panes-for-layout frame) nil))
 
 (defun adopt-frame-panes (fm frame layout)
   (declare (ignore layout))

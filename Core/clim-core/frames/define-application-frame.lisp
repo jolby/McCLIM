@@ -91,12 +91,10 @@
   `(lambda (fm frame)
      (or (frame-panes-for-layout frame)
          (setf (frame-panes-for-layout frame)
-               (with-look-and-feel-realization (fm frame)
-                 ,(generate-panes-for-layout-form panes nil))))))
+               ,(generate-panes-for-layout-form panes nil)))))
 
 (defun generate-layout-constructor (panes layouts)
   `(lambda (fm frame)
-     (disown-frame-panes fm frame)
      (let ((named-panes (frame-panes-for-layout frame)))
        (declare (ignorable named-panes))
        (let ,(loop for (name . nil) in panes
@@ -104,10 +102,7 @@
          (declare (ignorable ,@(mapcar #'car panes)))
          (setf (frame-panes frame)
                (ecase (frame-current-layout frame)
-                 ,@layouts))))
-     (adopt-frame-panes fm frame (frame-current-layout frame))
-     ;; Update frame-current-panes and the special pane slots.
-     (update-frame-pane-lists frame)))
+                 ,@layouts))))))
 
 (defun generate-reinitialize-instance (class-name panes layouts)
   (with-gensyms (old-panes)
@@ -129,9 +124,11 @@
              (frame-top-level-sheet frame)
            (changing-space-requirements ()
              (with-look-and-feel-realization (fm frame)
-               (setf (frame-panes-for-layout frame)
-                     ,(generate-panes-for-layout-form panes old-panes)))
-             (funcall (frame-layout-constructor frame) fm frame)
+               (disown-frame-panes fm frame)
+               (generate-panes fm frame)
+               (adopt-frame-panes fm frame (frame-current-layout frame))
+               ;; Update frame-current-panes and the special pane slots.
+               (update-frame-pane-lists frame))
              (layout-frame frame width height)))
          ;; This is to ensure that we start a new iteration of the top-level
          ;; loop with new bindings etc.
