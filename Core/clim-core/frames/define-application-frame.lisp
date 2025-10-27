@@ -89,12 +89,14 @@
 
 (defun generate-panes-constructor (panes)
   `(lambda (fm frame)
+     (declare (ignore fm))
      (or (frame-panes-for-layout frame)
          (setf (frame-panes-for-layout frame)
                ,(generate-panes-for-layout-form panes nil)))))
 
 (defun generate-layout-constructor (panes layouts)
   `(lambda (fm frame)
+     (declare (ignore fm))
      (let ((named-panes (frame-panes-for-layout frame)))
        (declare (ignorable named-panes))
        (let ,(loop for (name . nil) in panes
