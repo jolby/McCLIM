@@ -39,14 +39,35 @@
                    :number-of-tick-marks 21
                    :min-label "Vmin"
                    :max-label "Vmax"))
+   (sv9 (make-pane :slider
+                   :max-width 50
+                   :min-value 0
+                   :max-value 100
+                   :value 0
+                   :show-value-p t
+                   :orientation :vertical
+                   :number-of-tick-marks 21
+                   :number-of-quanta 21
+                   :min-label "Vmin"
+                   :max-label "Same as 1 but with max-width on pane"))
+   (sv10 (make-pane :slider
+                   :max-width 50
+                   :min-value 0
+                   :max-value 100
+                   :value 50
+                   :orientation :vertical
+                   :number-of-tick-marks 21
+                   :number-of-quanta 21
+                   :min-label "Vmin"
+                   :max-label "Vmax"))
    (sh3 (make-pane :slider
                    :min-value 100
                    :max-value 0
                    :value 0
                    :show-value-p t
                    :orientation :horizontal
-                   :number-of-tick-marks 20
-                   :number-of-quanta 20))
+                   :number-of-tick-marks 21
+                   :number-of-quanta 21))
    (sh4 (make-pane :slider
                    :min-value 0
                    :max-value 100
@@ -67,7 +88,7 @@
                    :min-value 0
                    :max-value 100
                    :value 0
-                   :show-value-p t
+                  ; :show-value-p t
                    :orientation :horizontal
                    :min-label "Min"
                    :max-label "Max"))
@@ -81,17 +102,19 @@
                    :min-label "wholabelsthelabels"
                    :max-label "foobarbazlispparens")))
   (:layouts
-   (default (vertically (:spacing 20)
-              (:fill (horizontally ()
-                        (1/70 sv1)
-                        (:fill sv2)
-                        sv8))
-              (1/70 (vertically (:spacing 3)
-                      (1/6 sh3)
-                      sh4
-                      sh5
-                      sh6
-                      sh7))))))
+   (default (vertically (:spacing 5)
+              (horizontally ()
+                (1/70 sv1)
+                sv9
+                sv10
+                (:fill sv2)
+                sv8)
+              (vertically (:spacing 3)
+                (1/50 sh3)
+                sh4
+                sh5
+                sh6
+                sh7)))))
 
 (defun slider-test ()
   (run-frame-top-level (make-application-frame 'slider-test)))
