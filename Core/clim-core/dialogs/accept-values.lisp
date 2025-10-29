@@ -204,18 +204,10 @@
           (query-identifier (query-identifier query))
           (ptype (query-ptype query))
           (view (query-view query))
-          (value (query-current-value query))
-          (invalidp (query-invalid-p query))
-          (selected (av-query-selected-p query)))
-      (updating-output (real-stream :unique-id query-identifier
-                                    :id-test #'equal
-                                    :cache-value (list ptype view value
-                                                       invalidp selected)
-                                    :cache-test #'equal
-                                    :parent-cache real-stream)
-        (accept-present-default ptype real-stream view value
-                                (query-current-ptype query)
-                                query query-identifier)))))
+          (value (query-current-value query)))
+      (accept-present-default ptype real-stream view value
+                              (query-current-ptype query)
+                              query query-identifier))))
 
 ;;; FIXME generation is not used in updating-output cache values
 ;;; FIXME should calling this function queue a command like AV-RESYNCHRONIZE?
@@ -520,19 +512,28 @@
 ;;; to call ACCEPT.
 (defmethod stream-accept ((stream accept-values) ptype &rest args
                           &key default default-type
-                               prompt (query-identifier prompt)
+                               view prompt (query-identifier prompt)
                           &allow-other-keys)
   (assert (presentation-subtypep default-type ptype))
   (when (and (null default-type) (presentation-typep default ptype))
     (setf default-type ptype))
-  (let ((query (find-av-query query-identifier stream))
-        (real-stream (encapsulating-stream-stream stream)))
-    (with-output-as-presentation
-        (real-stream query 'accepting-values-query :single-box t)
-      (apply #'prompt-for-accept stream ptype (query-view query)
-             :display-default nil args)
-      (setf (query-record query)
-            (apply #'query-for-accept stream query args)))
+  (let* ((real-stream (encapsulating-stream-stream stream))
+         (query (find-av-query query-identifier stream))
+         (value (query-current-value query))
+         (invalidp (query-invalid-p query))
+         (selected (av-query-selected-p query))
+         (cache-value (list ptype view value invalidp selected)))
+    (updating-output (real-stream :unique-id query-identifier
+                                  :id-test #'equal
+                                  :cache-value cache-value
+                                  :cache-test #'equal
+                                  :parent-cache real-stream)
+      (setf (query-record query) *current-updating-output*)
+      (with-output-as-presentation
+          (real-stream query 'accepting-values-query :single-box t)
+        (apply #'prompt-for-accept stream ptype (query-view query)
+               :display-default nil args)
+        (apply #'query-for-accept stream query args)))
     (let ((changed-p (query-changed-p query)))
       (setf (query-changed-p query) nil)
       (values (query-current-value query)
