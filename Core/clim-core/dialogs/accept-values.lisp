@@ -45,8 +45,10 @@
    (continuation :reader continuation :initarg :continuation)
    (last-results :accessor last-results :initform nil)
    (generation :accessor generation :initform 0)
-   ;; ACCEPTING-VALUES accepts the following initargs:
-   ;; (own-window :initarg :own-window)
+   ;; Initargs :FRAME-CLASS, :COMMAND-TABLE, :X-POSITION (->:LEFT), :Y-POSITION
+   ;; (->:RIGHT), :WIDTH, :HEIGHT and :RESIZE-FRAME are MAKE-APPLICATION-FRAME.
+   ;;
+   ;; Moreover we need to keep track of the following options:
    (exit-boxes
     :initarg :exit-boxes
     :reader accept-values-exit-boxes)
@@ -62,23 +64,28 @@
     :initarg :resynchronize-every-pass
     :reader resynchronize-every-pass
     :initform nil)
-   ;; (resize-frame :initarg :resize-frame)
    (align-prompts
     :initarg :align-prompts
     :reader align-prompts
     :initform nil)
-   (label :initarg :label
-          :initform nil)
-   ;; (scroll-bars :initarg :scroll-bars)
-   ;; (x-position :initarg :x-position)
-   ;; (y-position :initarg :y-position)
-   ;; (width :initarg :width)
-   ;; (height :initarg :height)
-   ;; (command-table :initarg :command-table)
-   ;; (frame-class :initarg :frame-class)
-   )
+   ;; Frame options
+   (own-window
+    :initarg :own-window
+    :reader accept-values-own-window-p
+    :initform nil)
+   ;; Stream options (applicable only when OWN-WINDOW is true.
+   (label
+    :initarg :label
+    :initform nil)
+   (scroll-bars
+    :initarg :scroll-bars
+    :initform nil))
   (:menu-bar nil)
-  (:pane (make-pane :application :min-width 480 :min-height 360))
+  (:pane (with-slots (scroll-bars label) *application-frame*
+           (make-clim-stream-pane :type 'application-pane
+                                  :scroll-bars scroll-bars
+                                  :label label
+                                  :width 480 :height 360)))
   (:default-initargs :exit-boxes '((:exit "Submit this form")
                                    (:abort "Abort this form"))))
 
@@ -119,6 +126,8 @@
          (*standard-input* frame)
          (*standard-output* frame)
          (*query-io* frame)
+         (resize-frame-p (and (accept-values-own-window-p frame)
+                              (frame-resize-frame frame)))
          (av-record (updating-output (stream)
                       (display-accept-values frame stream)
                       (fresh-line stream))))
@@ -133,7 +142,9 @@
                (setq needs-redisplay t)
                (execute-frame-command frame command)
                (when (resynchronize-every-pass frame)
-                 (accept-values-resynchronize frame)))))
+                 (accept-values-resynchronize frame))
+               (when resize-frame-p
+                 (layout-frame frame)))))
       (loop
         (when needs-redisplay
           (with-overflow-actions (stream :allow :allow)
@@ -666,11 +677,13 @@
                                               ,prompt ,@args)))))
 
 (defun invoke-accepting-values (stream continuation &rest args
-                                &key own-window
+                                &key own-window x-position y-position width height
                                 &allow-other-keys)
   (let* ((frame (apply #'make-application-frame 'accept-values
                        :continuation continuation :stream stream
                        :calling-frame (ignore-errors (pane-frame stream))
+                       :left x-position :top y-position
+                       :width width :height height
                        args))
          (*accepting-values-stream* frame))
     (if own-window
