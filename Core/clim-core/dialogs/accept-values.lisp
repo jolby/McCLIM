@@ -264,13 +264,17 @@
     (find-av-query (output-record-unique-id query-record) av)))
 
 (defun av-query-prompt (query)
-  (when-let ((query-record (query-record query)))
+  (when-let* ((query-record (query-record query))
+              (query-dialog (find-cached-output-record
+                             query-record nil t
+                             :unique-id :dialog-gadget
+                             :unique-id-test #'eql)))
     (map-over-updating-output
      (lambda (record)
        (let ((unique-id (output-record-unique-id record)))
          (when (input-editing-stream-p unique-id)
            (return-from av-query-prompt unique-id))))
-     query-record nil)
+     query-dialog nil)
     nil))
 
 (defun av-query-selected-p (query)
