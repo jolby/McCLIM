@@ -530,9 +530,17 @@
                                          (s2 (format-value (gadget-max-value pane) dp)))
                                     (* (max (length s1) (length s2))
                                        (text-size pane #\0))))))
+         (label-size (if (or (slider-min-label pane) (slider-max-label pane))
+                         (ecase (gadget-orientation pane)
+                           (:horizontal (text-style-ascent (pane-text-style pane) pane))
+                           (:vertical (max (text-size pane (slider-min-label pane))
+                                           (text-size pane (slider-max-label pane)))))
+                         0.0))
+         (knob-size 8.0)
+         (tick-bar-size (if (slider-number-of-tick-marks pane) 10.0 0.0))
          (minor (if (gadget-show-value-p pane)
-                    (* 2 (+ 10.0 value-size)) ; the value
-                    (* 2 (1+ 8.0)))) ; the knob
+                    (+ 10.0 label-size tick-bar-size knob-size value-size)
+                    (+ 12.0 label-size tick-bar-size knob-size)))
          (major 128))
     (if (eq (gadget-orientation pane) :vertical)
         (make-space-requirement :min-width  minor :width  minor
@@ -622,36 +630,89 @@
                      (draw-text* pane text (1+ x) (1+ y)
                                  :ink *3d-light-color*)
                      (draw-text* pane text x y
-                                 :ink *3d-dark-color*))))))
+                                 :ink *3d-dark-color*)))))
+           (draw-tick-marks (bounding-rect orientation)
+             (when-let ((n-ticks (slider-number-of-tick-marks pane)))
+               (with-bounding-rectangle* (x1 y1 x2 y2 :width w :height h)
+                   bounding-rect
+                 (with-drawing-options (pane :line-thickness 2
+                                             :ink *3d-dark-color*)
+                   (loop
+                     with tick-lerp = (/ (- n-ticks 1))
+                     with offset = slider-button-half-short-dim
+                     for i from 0 below n-ticks
+                     for lerp-t = (* i tick-lerp)
+                     do (ecase orientation
+                          (:horizontal
+                           (let ((tick-x (+ x1
+                                            (lerp lerp-t offset (- w offset)))))
+                             (draw-line* pane
+                                         tick-x (+ y2 4)
+                                         tick-x (+ y2 10))))
+                          (:vertical
+                           (let ((tick-y (+ y1
+                                            (lerp lerp-t offset (- h offset)))))
+                             (draw-line* pane
+                                         (- x1 10) tick-y
+                                         (- x1 4) tick-y))))))))))
       (multiple-value-bind (x1 y1 x2 y2) (bounding-rectangle* (sheet-region pane))
         (display-gadget-background pane background-color 0 0 (- x2 x1) (- y2 y1))
         (ecase (gadget-orientation pane)
           ((:vertical)
-           (let ((middle (round (- x2 x1) 2)))
+           (let* ((label-space 2.0)
+                  (tick-and-spacing 10.0)
+                  (half-track-width 2.0)
+                  (label-width (max (text-size pane (slider-max-label pane))
+                                    (text-size pane (slider-min-label pane))))
+                  (track-middle (+ x1 label-width label-space
+                                   tick-and-spacing half-track-width))
+                  (track (make-rectangle*
+                          (- track-middle 2) (+ y1 slider-button-half-short-dim)
+                          (+ track-middle 2) (- y2 slider-button-half-short-dim))))
              (draw-bordered-polygon pane
-                                    (polygon-points
-                                     (make-rectangle*
-                                      (- middle 2) (+ y1 slider-button-half-short-dim)
-                                      (+ middle 2) (- y2 slider-button-half-short-dim)))
+                                    (polygon-points track)
                                     :style :inset
                                     :border-width 2)
-             (draw-knob middle position)
+             (draw-tick-marks track :vertical)
+             (draw-knob track-middle position)
              (when (gadget-show-value-p pane)
-               (draw-value (+ middle 10.0)
-                           (- y2 slider-button-short-dim)))))
+               (draw-value (+ track-middle 10.0)
+                           (- y2 slider-button-short-dim)))
+             (when-let ((min-label (slider-min-label pane)))
+               (draw-text* pane min-label (- track-middle 12) y1
+                           :align-x :right :align-y :top
+                           :text-style (slider-range-label-text-style pane)))
+             (when-let ((max-label (slider-max-label pane)))
+               (draw-text* pane max-label (- track-middle 12) y2
+                           :align-x :right :align-y :bottom
+                           :text-style (slider-range-label-text-style pane)))))
           ((:horizontal)
-           (let ((middle (round (- y2 y1) 2)))
+           (let* ((value-height (if (gadget-show-value-p pane)
+                                    (text-style-ascent (pane-text-style pane) pane)
+                                    0.0))
+                  (half-knob-width 4.0)
+                  (spacing 4.0)
+                  (track-middle (+ y1 value-height half-knob-width spacing))
+                  (track (make-rectangle*
+                          (+ x1 slider-button-half-short-dim) (- track-middle 2)
+                          (- x2 slider-button-half-short-dim) (+ track-middle 2))))
              (draw-bordered-polygon pane
-                                    (polygon-points
-                                     (make-rectangle*
-                                      (+ x1 slider-button-half-short-dim) (- middle 2)
-                                      (- x2 slider-button-half-short-dim) (+ middle 2)))
+                                    (polygon-points track)
                                     :style :inset
                                     :border-width 2)
-             (draw-knob position middle)
+             (draw-tick-marks track :horizontal)
+             (draw-knob position track-middle)
              (when (gadget-show-value-p pane)
                (draw-value (+ x1 slider-button-short-dim)
-                           (- middle 10.0))))))))))
+                           (- track-middle 10.0)))
+             (when-let ((min-label (slider-min-label pane)))
+               (draw-text* pane min-label x1 (+ track-middle 12.0)
+                           :align-x :left :align-y :top
+                           :text-style (slider-range-label-text-style pane)))
+             (when-let ((max-label (slider-max-label pane)))
+               (draw-text* pane max-label x2 (+ track-middle 12.0)
+                           :align-x :right :align-y :top
+                           :text-style (slider-range-label-text-style pane))))))))))
 
 (flet ((compute-dims (slider)
          (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region slider)
@@ -674,7 +735,7 @@
       (let* ((clamped (alexandria:clamp position good-dim1 good-dim2))
              (displacement (unlerp clamped good-dim1 good-dim2))
              (quantized (if-let ((quanta (slider-number-of-quanta pane)))
-                          (/ (round (* displacement quanta)) quanta)
+                          (/ (round (* displacement (1- quanta))) (1- quanta))
                           displacement)))
         (alexandria:lerp quantized (gadget-min-value pane) (gadget-max-value pane))))))
 
