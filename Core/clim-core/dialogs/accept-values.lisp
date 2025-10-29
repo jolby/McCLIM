@@ -6,6 +6,30 @@
 ;;;
 ;;; ---------------------------------------------------------------------------
 ;;;
+;;; EXIT-BOXES interpretation:
+;;;
+;;; The specification of EXIT-BOXES is lousy. Genera specified it is a boolean,
+;;; but CLIM II says that default bahaves as if the following were supplied:
+;;;
+;;;   '((:exit "<End> uses these values")
+;;;     (:abort "<Abort> aborts"))
+;;;
+;;; Technically presentation of exit buttons could be customized by subclassing
+;;; ACCEPT-VALUES and specializing DISPLAY-EXIT-BOXES, but there is no protocol
+;;; to query boxes specified by the user. Our interpretation of this argument is
+;;; that this initarg may contain only entries for :EXIT or :ABORT and the list
+;;; has the following shape and defaults:
+;;;
+;;;   (button-type pointer-documentation &key prompt)
+;;;
+;;; Where PROMPT defaults to (string-capitalize button-type). This way it is
+;;; possible to declare that some buttons are not present, and specify labels.
+;;; We also change a bit default pointer documentation to:
+;;;
+;;;   '((:exit "Submit this form" :prompt (string-capitalize :exit))
+;;;     (:abort "Abort this form" :prompt (string-capitalize :abort))
+;;;
+;;; ---------------------------------------------------------------------------
 
 (in-package "CLIM-INTERNALS")
 
@@ -23,7 +47,9 @@
    (generation :accessor generation :initform 0)
    ;; ACCEPTING-VALUES accepts the following initargs:
    ;; (own-window :initarg :own-window)
-   ;; (exit-boxes :initarg :exit-boxes)
+   (exit-boxes
+    :initarg :exit-boxes
+    :reader accept-values-exit-boxes)
    (initially-select-query-identifier
     :initarg :initially-select-query-identifier
     :reader initially-select-query-identifier
@@ -52,7 +78,9 @@
    ;; (frame-class :initarg :frame-class)
    )
   (:menu-bar nil)
-  (:pane (make-pane :application :min-width 480 :min-height 360)))
+  (:pane (make-pane :application :min-width 480 :min-height 360))
+  (:default-initargs :exit-boxes '((:exit "Submit this form")
+                                   (:abort "Abort this form"))))
 
 (defclass accepting-values-query ()
   ((query-identifier :reader query-identifier :initarg :query-identifier)
@@ -149,15 +177,6 @@
         (setf (last-results frame)
               (multiple-value-list (funcall (continuation frame) frame)))
         (funcall (continuation frame) frame))))
-
-(defmethod display-exit-boxes ((frame accept-values) stream view)
-  (let ((ptype '(command :command-table accept-values)))
-    (fresh-line stream)
-    (with-output-as-presentation (stream '(com-query-return) ptype)
-      (format stream "[Return]"))
-    (format stream " ")
-    (with-output-as-presentation (stream '(com-query-escape) ptype)
-      (format stream "[Escape]"))))
 
 (defgeneric display-accept-values (frame stream)
   (:method ((frame accept-values) stream)
@@ -432,22 +451,53 @@
                   (t
                    (first all-queries)))))))
 
-(define-accept-values-command (com-query-return) ()
-  (when-let ((av *accepting-values-stream*))
-    (let ((all-good-p t))
-      (domap (query (queries av))
-        (unless (av-query-ok-p query)
-          (setf (query-invalid-p query) t
-                all-good-p nil)))
-      (if all-good-p
-          (setf (last-results av) t)
-          (accept-values-resynchronize av)))))
-
-(define-accept-values-command (com-query-escape) ()
-  (abort))
-
 (define-accept-values-command (com-query-button) ((cont t))
   (funcall cont))
+
+
+(define-presentation-type av-exit-button (button-documentation))
+
+(define-presentation-to-command-translator act-av-query-exit
+    (av-exit-button com-query-exit accept-values
+     :pointer-documentation ((object presentation stream)
+                             (with-presentation-type-parameters
+                                 (av-exit-button (presentation-type presentation))
+                               (write-string button-documentation stream))))
+    (object)
+  `(,object))
+
+(define-accept-values-command (com-query-exit) ((button t))
+  (ecase button
+    (:abort
+     (abort))
+    (:exit
+     (when-let ((av *accepting-values-stream*))
+       (let ((all-good-p t))
+         (domap (query (queries av))
+           (unless (av-query-ok-p query)
+             (setf (query-invalid-p query) t
+                   all-good-p nil)))
+         (if all-good-p
+             (setf (last-results av) t)
+             (accept-values-resynchronize av)))))))
+
+(defmethod display-exit-boxes ((frame accept-values) stream view)
+  (let ((exits (accept-values-exit-boxes frame)))
+    (flet ((draw-exit (exit-button)
+             (destructuring-bind (button pdoc
+                                  &key (prompt (string-capitalize button)))
+                 exit-button
+               (with-output-as-presentation
+                   (stream button `(av-exit-button ,pdoc))
+                 (format stream "[~a]" prompt)))))
+      (destructuring-bind (&optional b1 b2) exits
+        (when b1
+          (fresh-line stream)
+          (draw-exit b1))
+        (when b2
+          (assert b1)
+          (format stream " ")
+          (draw-exit b2))))))
 
 ;;; This method is used to intercept calls to ACCEPT create when necessary the
 ;;; intermediate query object. The object maintains the state and the output
