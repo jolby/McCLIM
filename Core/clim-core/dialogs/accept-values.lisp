@@ -628,7 +628,7 @@
         (let* ((pane-frame (pane-frame stream))
                (old-pretty (frame-pretty-name pane-frame))
                (new-pretty (format nil "~a - Accepting Values" old-pretty)))
-          (letf (((frame-command-table pane-frame) 'accept-values)
+          (letf (((frame-command-table pane-frame) (frame-command-table frame))
                  ((frame-pretty-name pane-frame) new-pretty))
             (unwind-protect (accept-values-top-level frame)
               (when-let ((record (av-record frame)))
