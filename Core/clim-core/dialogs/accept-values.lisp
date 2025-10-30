@@ -177,8 +177,9 @@
 ;;; Display sections of the accepting values gadget.
 (defgeneric display-av-label (frame stream view)
   (:method ((frame accept-values) stream view)
-    (when-let ((label (slot-value frame 'label)))
-      (format stream "~&~a~%" label))))
+    (unless (accept-values-own-window-p frame)
+      (when-let ((label (slot-value frame 'label)))
+        (format stream "~&~a~%" label)))))
 
 (defgeneric display-av-queries (frame stream view)
   (:method ((frame accept-values) stream view)
