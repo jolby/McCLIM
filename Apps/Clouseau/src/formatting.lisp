@@ -116,7 +116,8 @@
       (funcall title-thunk stream))
     (fresh-line stream)
     (indenting-output (stream "    ")
-      (funcall body-thunk stream))))
+      (funcall body-thunk stream))
+    (fresh-line stream)))
 
 (defmacro with-section ((stream) title &body body)
   (check-type stream symbol)
