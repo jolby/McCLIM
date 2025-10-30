@@ -298,7 +298,47 @@
          (presentation-subtypep current-ptype ptype)
          (presentation-typep current-value ptype))))
 
-;;; Synchronizes a query to the current editing stream value.
+
+(defmacro with-av-focus-manager ((stream query event) &body body)
+  (with-gensyms (nstream nquery nevent)
+    `(progn
+       (when (find-restart 'refocus-stream)
+         (invoke-restart 'refocus-stream stream query event))
+       (unwind-protect
+            (loop do
+              (restart-case (progn ,@body (loop-finish))
+                (refocus-stream (,nstream ,nquery ,nevent)
+                  (unless (eql ,stream ,nstream)
+                    ;; FIXME we should reopen stream using initially-seleced-query.
+                    ;; FIXME resynchronizing query will escape from this context.
+                    (av-apply-stream ,stream ,query)
+                    (close ,stream))
+                  (setf ,stream ,nstream ,query ,nquery ,event ,nevent))))
+         (av-apply-stream ,stream ,query)
+         (close stream)
+         (av-resynchronize query)))))
+
+(defun av-focus-stream (stream query event)
+  (with-av-focus-manager (stream query event)
+    (with-input-context ((query-ptype query))
+        (object object-type)
+        (let ((old-value (stream-input-buffer stream)))
+          (when (query-replace-p query)
+            (av-reset-stream stream ""))
+          (setf (stream-open-p stream) t)
+          (when event
+            (stream-process-gesture stream event t))
+          (handler-case (restart-input-editing stream)
+            (:no-error (&rest values)
+              (declare (ignore values))
+              (av-apply-stream stream query))
+            (abort-gesture ()
+              (av-reset-stream stream old-value))))
+      (t
+       (av-update-query query object object-type)
+       (av-reset-stream stream query)))))
+
+;;; query <- stream
 (defun av-apply-stream (stream query)
   (let ((string (stream-input-buffer stream))
         (type (query-ptype query))
@@ -310,50 +350,12 @@
                (accept-from-string type string :default default
                                                :default-type type)
                (accept-from-string type string :default-type type))
-         (av-update-query query object object-type)
-         (av-resynchronize query)
-         t)
+         (av-update-query query object object-type))
      (error (condition)
        (declare (ignore condition))
-       (av-update-query query string nil)
-       (av-resynchronize query)
-       nil))))
+       (av-update-query query string nil)))))
 
-(defun av-focus-stream (stream query event)
-  (when (find-restart 'refocus-stream)
-    (invoke-restart 'refocus-stream stream query event))
-  (unwind-protect
-       (loop
-         (restart-case
-             (with-input-context ((query-ptype query))
-                 (object object-type)
-                 (let ((old-value (stream-input-buffer stream)))
-                   (when (query-replace-p query)
-                     (av-reset-stream stream ""))
-                   (setf (stream-open-p stream) t)
-                   (when event
-                     (stream-process-gesture stream event t))
-                   (handler-case (restart-input-editing stream)
-                     (:no-error (&rest values)
-                       (declare (ignore values))
-                       (av-apply-stream stream query))
-                     (abort-gesture ()
-                       (av-reset-stream stream old-value)
-                       (av-resynchronize query))))
-               (t
-                (av-update-query query object object-type)
-                (av-reset-stream stream query)
-                (av-resynchronize query)))
-           (refocus-stream (new-stream new-query new-event)
-             (unless (eql stream new-stream)
-               ;; FIXME AV-APPLY-STREAM will call AV-RESYNCHRONIZE. Rework this
-               ;; part after enabling individual query redisplay.
-               ;; FIXME we should reopen stream using initially-seleced-query.
-               #+ (or) (av-apply-stream stream query)
-               (close stream))
-             (setf stream new-stream query new-query event new-event))))
-    (close stream)))
-
+;;; stream <- (or string query)
 (defun av-reset-stream (stream query)
   (setf (stream-scan-pointer stream)
         (stream-fill-pointer stream))
