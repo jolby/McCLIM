@@ -142,13 +142,13 @@
                (setq needs-redisplay t)
                (execute-frame-command frame command)
                (when (resynchronize-every-pass frame)
-                 (accept-values-resynchronize frame))
-               (when resize-frame-p
-                 (layout-frame frame)))))
+                 (accept-values-resynchronize frame)))))
       (loop
         (when needs-redisplay
           (with-overflow-actions (stream :allow :allow)
             (redisplay-output-record av-record stream nil))
+          (when resize-frame-p
+            (layout-frame frame))
           (setq needs-redisplay nil))
         (when-let ((results (last-results frame)))
           (return-from accept-values-top-level
