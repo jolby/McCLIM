@@ -110,7 +110,8 @@
                (erase-output-record output-record pane nil))
              (setf output-record
                    (with-new-output-record (pane)
-                     (with-output-as-presentation (pane nil 'figure)
+                     (with-output-as-presentation
+                         (pane nil 'figure :single-box t)
                        (draw-figure pane mode x1 y1 x y
                                     :cp-x1 cp-x1 :cp-y1 cp-y1
                                     :cp-x2 cp-x2 :cp-y2 cp-y2))))))
