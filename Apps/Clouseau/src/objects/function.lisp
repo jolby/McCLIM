@@ -190,7 +190,8 @@
         ;; Type
         #+sbcl
         (format-place-row stream object 'deep-reader-place 'sb-introspect:function-type
-                          :label "Type")))
+                          :label "Type"))
+      (fresh-line stream))
     ;; Documentation
     (print-documentation object stream)
     ;; Close cells
