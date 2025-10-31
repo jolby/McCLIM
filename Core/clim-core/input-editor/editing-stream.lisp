@@ -570,8 +570,9 @@
                             :stream stream
                             :acceptably acceptably)
                    acceptably)))
-    (or (ignore-errors (try-present t))
-        (try-present nil))))
+    (handler-case (try-present t)
+      (error ()
+        (try-present nil)))))
 
 (defun try-present-acceptably-to-string (object type view)
   (flet ((try-present (acceptably)
