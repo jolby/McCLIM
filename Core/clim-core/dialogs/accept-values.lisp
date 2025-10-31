@@ -530,6 +530,12 @@
     (object)
   `(,object))
 
+(macrolet ((define-accelerator (keystroke command)
+             `(add-keystroke-to-command-table
+               'accept-values ',keystroke :command ',command :errorp nil)))
+  (define-accelerator (#\[ :control) (com-query-exit :exit))
+  (define-accelerator (#\] :control) (com-query-exit :abort)))
+
 (define-accept-values-command (com-query-exit) ((button t))
   (ecase button
     (:abort
