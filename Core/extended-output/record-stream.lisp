@@ -785,16 +785,18 @@ add output recording facilities. It is not instantiable."))
 
 (defmethod repaint-sheet :around ((stream output-recording-stream) region)
   (declare (ignore region))
+  (unless (eq (output-history-lock-owner (stream-output-history stream))
+              (clim-sys:current-process)))
   (with-stream-history-locked (stream :repaint-sheet)
     (with-output-recording-options (stream :record nil :draw t)
       (call-next-method))))
 
 ;;; Check an invariant to avoid deadlocks with the mirror.
-(defmethod dispatch-repaint :before ((stream output-recording-stream) region)
+(defmethod dispatch-repaint :around ((stream output-recording-stream) region)
   (declare (ignore region))
-  (assert (not (eq (output-history-lock-owner
-                    (stream-output-history stream))
-                   (clim-sys:current-process)))))
+  (unless (eq (output-history-lock-owner (stream-output-history stream))
+              (clim-sys:current-process))
+    (call-next-method)))
 
 (defmethod scroll-extent :around ((stream output-recording-stream) x y)
   (declare (ignore x y))
