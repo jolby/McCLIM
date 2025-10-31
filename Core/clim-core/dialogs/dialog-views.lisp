@@ -80,6 +80,18 @@
                          value)))
       (av-change-query query-identifier new-value))))
 
+(defmethod equals ((view1 gadget-view) (view2 gadget-view))
+  (and (equal (view-gadget-name view1)
+              (view-gadget-name view2))
+       (equal (view-gadget-initargs view1)
+              (view-gadget-initargs view2))))
+
+(defun dialog-gadget-cache-test (value1 value2)
+  (destructuring-bind (type1 view1) value1
+    (destructuring-bind (type2 view2) value2
+      (and (equals type1 type2)
+           (equals view1 view2)))))
+
 (defmacro define-dialog-accept-methods
     ((type view &optional (gadget-default nil gadget-default-p)) &body body)
   `(progn
@@ -93,7 +105,7 @@
        (let* ((redisplayed-p nil)
               (record (updating-output (stream :unique-id :dialog-gadget
                                                :cache-value (list type view)
-                                               :cache-test #'equal)
+                                               :cache-test #'dialog-gadget-cache-test)
                         (setf redisplayed-p t)
                         ,@body)))
          (unless redisplayed-p
