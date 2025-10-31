@@ -106,7 +106,8 @@
                                                  :single-box t)
               (flet ((present (self)
                        (present self 'standard-input-editing-stream
-                                :stream stream :single-box t :sensitive nil)))
+                                :stream stream :single-box t :sensitive nil
+                                :allow-sensitive-inferiors t)))
                 (if-let ((it (stream-input-sensitizer self)))
                   (funcall it self #'present)
                   (present self))))))))
