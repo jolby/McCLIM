@@ -215,7 +215,11 @@
       (return-from redraw-input-buffer
         (setf (%stream-redraw-queued-p stream) t))
       (setf (%stream-redraw-queued-p stream) nil))
-  (redisplay-output-record (%stream-editor-record stream) stream))
+  (with-overflow-actions (stream :allow :allow)
+    (redisplay-output-record (%stream-editor-record stream) stream))
+  (with-bounding-rectangle* (x1 y1 x2 y2 :height h) (editing-cursor stream)
+    (scroll-extent* (encapsulating-stream-stream* stream)
+                    (make-bounding-rectangle x1 y1 x2 (+ y2 (* 2 h))))))
 
 (defmethod erase-input-buffer
     ((stream standard-input-editing-stream) &optional (start-position 0))
