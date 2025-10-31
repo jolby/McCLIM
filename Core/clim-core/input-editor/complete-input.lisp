@@ -238,17 +238,17 @@
                  for split = (position-if predicate string :start start)
                  collect (subseq string start split)
                  while split)))
-   (let ((source-chunks (split-sequence user-input #'partial-completion-gesture-p))
-         (target-chunks (split-sequence possibility #'partial-completion-gesture-p)))
-     (loop for src-chunk = (pop source-chunks)
-           for dst-chunk = (pop target-chunks)
-           while (or src-chunk dst-chunk)
-           if (and dst-chunk
-                   (or (null src-chunk)
-                       (funcall match-chunk src-chunk dst-chunk)))
-             collect dst-chunk
-           else
-             do (return-from match-compound nil)))))
+    (let ((source-chunks (split-sequence user-input #'partial-completion-gesture-p))
+          (target-chunks (split-sequence possibility #'partial-completion-gesture-p)))
+      (loop for src-chunk = (pop source-chunks)
+            for dst-chunk = (pop target-chunks)
+            while (or src-chunk dst-chunk)
+            if (and dst-chunk
+                    (or (null src-chunk)
+                        (funcall match-chunk src-chunk dst-chunk)))
+              collect dst-chunk
+            else
+              do (return-from match-compound nil)))))
 
 (defun match-always-compound (user-input possibility)
   (match-compound user-input possibility #'match-always))
@@ -259,6 +259,34 @@
 ;;; This one works great!
 (defun match-fuzzy-compound (user-input possibility)
   (match-compound user-input possibility #'match-fuzzy))
+
+(defun match-apropos-compound (user-input possibility)
+  (match-compound user-input possibility #'match-apropos))
+
+(defparameter *complete-input-match* #'match-prefix)
+(defparameter *complete-input-match-compound* #'match-prefix-compound)
+
+;;; A word of explanation what :ALWAYS matcher is good for. It accepts any
+;;; possibility suggested by the generator, even these that have nothing in
+;;; common with the user input -- these matchers are used for corrections.
+(defun set-complete-input-matcher (match &optional match-compound)
+  (multiple-value-setq (*complete-input-match* *complete-input-match-compound*)
+    (case match
+      (:always  (values #'match-always  #'match-always-compound))
+      (:prefix  (values #'match-prefix  #'match-prefix-compound))
+      (:fuzzy   (values #'match-fuzzy   #'match-fuzzy-compound))
+      (:apropos (values #'match-apropos #'match-apropos-compound))
+      (otherwise
+       (values match (or match-compound
+                         (lambda (user-input possibility)
+                           (match-compound user-input possibility match))))))))
+;;; (set-complete-input-matcher #'match-fuzzy #'match-fuzzy-compound)
+
+(defmacro with-complete-input-matcher ((match &optional match-compound) &body body)
+  `(let ((*complete-input-match* *complete-input-match*)
+         (*complete-input-match-compound* *complete-input-match-compound*))
+     (set-complete-input-matcher ,match ,match-compound)
+     ,@body))
 
 (defun make-longest-completer (so-far)
   (let ((best-object nil)
@@ -386,32 +414,24 @@
       (ecase action
         ;; Complete as much as possible.
         (:complete
-         (process-completer #'make-longest-completer #'match-prefix))
+         (process-completer #'make-longest-completer *complete-input-match*))
         ;; Complete the current "chunk".
         (:complete-limited
-         (process-completer #'make-partial-completer #'match-prefix))
+         (process-completer #'make-partial-completer *complete-input-match*))
         ;; Complete all "chunks" individually (compound match).
         (:complete-maximal
          ;; We can simply stick here #'match-fuzzy-compound and it just works!
-         (process-completer #'make-maximal-completer #'match-prefix-compound))
+         (process-completer #'make-maximal-completer *complete-input-match-compound*))
         ;; Possibility operations.
         (:possibilities
-         (process-completer #'make-consing-completer #'match-prefix))
-        ;; Dynamic Windows actions.
-        (:apropos-possibilities
-         (process-completer #'make-consing-completer #'match-apropos))
+         (process-completer #'make-consing-completer *complete-input-match*))
         ;; Undocumented
         (:compound-possibilities
-         (process-completer #'make-consing-completer #'match-prefix-compound))
-        (:fuzzy-possibilities
-         (process-completer #'make-consing-completer #'match-fuzzy))
-        ;; The following operators are not specified in CLIM II.
+         (process-completer #'make-consing-completer *complete-input-match-compound*))
         (:possibilities-quick-length
-         (process-completer #'make-counter-completer #'match-prefix))
-        (:apropos-possibilities-quick-length
-         (process-completer #'make-counter-completer #'match-apropos))
+         (process-completer #'make-counter-completer *complete-input-match*))
         (:compound-possibilities-quick-length
-         (process-completer #'make-counter-completer #'match-prefix-compound))))))
+         (process-completer #'make-counter-completer *complete-input-match-compound*))))))
 
 (defun complete-from-possibilities (so-far possibilities delimiters
                                     &key (action :complete)
