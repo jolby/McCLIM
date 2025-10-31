@@ -312,36 +312,3 @@
     (unless (presentation-subtypep ptype type)
       (setq ptype type))
     (values object ptype)))
-
-(defun substitute-read-with-accept-p (stream)
-  (or (typep stream 'input-editing-stream)
-      (typep stream 'extended-input-stream)))
-
-;;; FIXME shouldn't we patch these symbols instead of redefining functions?
-;;; -- jd 2021-03-26
-(with-system-redefinition-allowed
-
-  (defun read (&optional (stream *standard-input*)
-                 (eof-error-p t)
-                 (eof-value nil)
-                 (recursivep nil))
-    (if (substitute-read-with-accept-p stream)
-        (let ((*eof-error-p* eof-error-p)
-              (*eof-value* eof-value)
-              (*recursivep* recursivep))
-          (accept '((expression) :preserve-whitespace nil)
-                  :stream stream :prompt nil))
-        (funcall *sys-read* stream eof-error-p eof-value recursivep)))
-
-  (defun read-preserving-whitespace (&optional (stream *standard-input*)
-                                       (eof-error-p t)
-                                       (eof-value nil)
-                                       (recursivep nil))
-    (if (substitute-read-with-accept-p stream)
-        (let ((*eof-error-p* eof-error-p)
-              (*eof-value* eof-value)
-              (*recursivep* recursivep))
-          (accept '((expression) :preserve-whitespace t)
-                  :stream stream :prompt nil))
-        (funcall *sys-read-preserving-whitespace*
-                 stream eof-error-p eof-value recursivep))))
