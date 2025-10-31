@@ -70,6 +70,9 @@
                       (when (delimiter-gesture-p gesture)
                         (read-gesture :stream stream))))
                    (:opt
+                    (when (stream-activated-p stream)
+                      (return-from command-line-command-parser
+                        (cons command-name (command-args))))
                     (input-editor-format stream "(keywords) "))
                    ((:pos :end)))))
           ;; The NULL context is a barrier which prevents other commands from
