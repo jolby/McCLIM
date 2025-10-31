@@ -260,7 +260,7 @@
     (object)
   (if (constantp object)
       object
-      `',object))
+      `(quote ,object)))
 
 (define-presentation-translator expression-to-form
     (expression form global-command-table
@@ -268,13 +268,15 @@
      :menu nil
      :priority 11)
   (object)
-  (if (or (consp object) (and (symbolp object) (not (null object))))
-      `',object
+  (if (or (consp object)
+          (and (symbolp object)
+               (not (null object))))
+      `(quote ,object)
       object))
 
-;;; I changed :menu nil to :menu t because :literal-expression is hard for me
-;;; to type on my Mac :) I'm not sure why I excluded this from the menu
-;;; originally.
+;;; I changed :menu nil to :menu t because :literal-expression is hard for me to
+;;; type on my Mac :) I'm not sure why I excluded this from the menu originally.
+;;; -- moore 2004-03-24
 (define-presentation-translator expression-as-form
     (expression form global-command-table
      :gesture :literal-expression
