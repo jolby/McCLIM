@@ -223,13 +223,6 @@
   (apply #'prompt-for-accept stream type view args)
   (apply #'accept-1 stream type args))
 
-(defmethod stream-accept ((stream standard-input-editing-stream) type
-                          &rest args
-                          &key (view (stream-default-view stream))
-                          &allow-other-keys)
-  (apply #'prompt-for-accept stream type view args)
-  (apply #'accept-1 stream type args))
-
 (defmethod stream-accept ((stream string-input-stream) type &rest args)
   (apply #'accept-1 stream type args))
 
