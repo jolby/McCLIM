@@ -184,8 +184,7 @@
              (with-input-editing (editing-stream)
                (multiple-value-prog1 (funcall continuation editing-stream)
                  (stream-read-until-activated-p editing-stream nil)))
-          (when (stream-activated-p editing-stream nil)
-            (close editing-stream))))
+          (close editing-stream)))
       (funcall continuation stream)))
 
 (defmethod invoke-with-input-editing ((stream input-editing-stream)
