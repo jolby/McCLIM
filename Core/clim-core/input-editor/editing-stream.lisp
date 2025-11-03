@@ -278,14 +278,15 @@
         (inner-stream (encapsulating-stream-stream stream)))
     (smooth-set-position scan line 0)
     (labels ((replay-noise-object (item)
-               (surrounding-output-with-border (inner-stream :ink +light-green+
-                                                             :filled t :padding 0)
-                 (apply #'format inner-stream
-                        (noise-string-format-string item)
-                        (noise-string-format-args item))))
+               (with-room-for-graphics (inner-stream :first-quadrant nil)
+                 (with-text-face (inner-stream :italic)
+                   (apply #'format inner-stream
+                          (noise-string-format-string item)
+                          (noise-string-format-args item)))))
              (replay-value-object (item)
-               (surrounding-output-with-border (inner-stream :ink +light-pink+
-                                                             :filled t :padding 0)
+               (surrounding-output-with-border (inner-stream :ink +darkgrey+
+                                                             :filled nil
+                                                             :padding 0)
                  (try-present-acceptably item inner-stream)))
              (write-item (item)
                (typecase item
