@@ -93,7 +93,7 @@
            (equals view1 view2)))))
 
 (defmacro define-dialog-accept-methods
-    ((type view &optional (gadget-default nil gadget-default-p)) &body body)
+    ((type view &key (gadget-default nil gadget-default-p)) &body body)
   `(progn
      (define-presentation-method accept-present-default
          ((type ,type) stream (view ,view) default default-supplied-p
@@ -216,7 +216,7 @@
    :items sequence
    :value-changed-callback (%standard-value-changed-callback query-identifier)))
 
-(define-dialog-accept-methods (real slider-view low)
+(define-dialog-accept-methods (real slider-view :gadget-default low)
   (make-output-record-from-view view stream query-identifier
    :value default
    :max-value high ; presentation parameter
@@ -225,7 +225,7 @@
    :orientation :horizontal
    :value-changed-callback (%standard-value-changed-callback query-identifier)))
 
-(define-dialog-accept-methods (integer slider-view low)
+(define-dialog-accept-methods (integer slider-view :gadget-default low)
   (make-output-record-from-view view stream query-identifier
    :value default
    :max-value high ; presentation parameter
@@ -235,12 +235,13 @@
    :orientation :horizontal
    :value-changed-callback (%standard-value-changed-callback query-identifier #'round)))
 
-(define-dialog-accept-methods (string text-field-view "")
+(define-dialog-accept-methods (string text-field-view :gadget-default "")
   (let* ((width (or (getf (view-gadget-initargs view) :width) 200))
+         (callback (%standard-value-changed-callback query-identifier))
          (gadget (make-gadget-pane-from-view view stream
                   :width width
                   :value default
-                  :value-changed-callback (%standard-value-changed-callback query-identifier))))
+                  :value-changed-callback callback)))
     (surrounding-output-with-border (stream :shape :rounded
                                             :radius 3
                                             :background clim:+background-ink+
@@ -250,10 +251,11 @@
         gadget))))
 
 
-(define-dialog-accept-methods (string text-editor-view "")
-  (let ((gadget (make-gadget-pane-from-view view stream
-                                            :value default
-                                            :value-changed-callback (%standard-value-changed-callback query-identifier))))
+(define-dialog-accept-methods (string text-editor-view :gadget-default "")
+  (let* ((callback (%standard-value-changed-callback query-identifier))
+         (gadget (make-gadget-pane-from-view view stream
+                  :value default
+                  :value-changed-callback callback)))
     (surrounding-output-with-border (stream :shape :rounded
                                             :radius 3
                                             :background clim:+background-ink+
