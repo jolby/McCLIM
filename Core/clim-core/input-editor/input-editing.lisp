@@ -243,7 +243,8 @@
                                             (end (length string))
                                        &allow-other-keys)
   (setf (stream-input-buffer stream)
-        (replace (make-array (- end start) :fill-pointer (- end start))
+        (replace (make-array (- end start) :element-type 'character
+                                           :fill-pointer (- end start))
                  string :start2 start :end2 end)))
 
 (defmethod stream-zero-pointer ((stream string-input-stream))
