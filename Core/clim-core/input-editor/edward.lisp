@@ -532,10 +532,13 @@
       (move-buffer-slide slide (edit-cursor sheet))
       (setf (getf (mark-properties slide) :active) t))))
 
+(defvar *ie-context-menu-p* nil)
 (defmethod ie-context-menu
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-arg)
-  (case (menu-choose '(:cut :copy :paste)
-                     :label "Selection menu" :scroll-bars nil)
-    (:cut (ie-cut sheet buffer event numeric-arg))
-    (:copy (ie-copy sheet buffer event numeric-arg))
-    (:paste (ie-paste sheet buffer event numeric-arg))))
+  (unless *ie-context-menu-p*
+    (let ((*ie-context-menu-p* t))
+      (case (menu-choose '(:cut :copy :paste)
+                         :label "Selection menu" :scroll-bars nil)
+        (:cut (ie-cut sheet buffer event numeric-arg))
+        (:copy (ie-copy sheet buffer event numeric-arg))
+        (:paste (ie-paste sheet buffer event numeric-arg))))))
