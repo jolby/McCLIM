@@ -109,9 +109,21 @@
                         (setf redisplayed-p t)
                         ,@body)))
          (unless redisplayed-p
-           (let ((record-1 (find-child-output-record
-                            record nil 'gadget-output-record)))
-             (setf (gadget-value (gadget record-1) :invoke-callback nil) default)))))
+           (let* ((record-1 (find-child-output-record
+                            record nil 'gadget-output-record))
+                  (gadget (gadget record-1)))
+             (setf (gadget-value gadget :invoke-callback nil)
+                   ;; KLUDGE
+                   ,(cond
+                      ((and (eql type 'completion) (eql view 'radio-box-view))
+                       `(let ((buttons (radio-box-selections gadget)))
+                          (find default buttons :test test :key #'gadget-id)))
+                      ((and (eql type 'subset-completion) (eql view 'check-box-view))
+                       `(let ((buttons (check-box-selections gadget)))
+                          (remove-if-not (lambda (x)
+                                           (find (gadget-id x) default :test test))
+                                         buttons)))
+                      (t 'default)))))))
      (define-presentation-method accept
          ((type ,type) stream (view ,view) &key default query-identifier)
        (if-let ((av-stream *accepting-values-stream*))
