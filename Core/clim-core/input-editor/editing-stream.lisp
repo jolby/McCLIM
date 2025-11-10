@@ -406,13 +406,6 @@
 
 (defmethod stream-process-gesture
     ((stream standard-input-editing-stream) gesture type)
-  (when (typep gesture 'accept-result)
-    (let ((cursor (find-cursor stream :scan)))
-      (smooth-erase-item (find-cursor stream :scan))
-      (replace-input stream (accept-result-string gesture)
-                     :rescan nil
-                     :buffer-start cursor)
-      (return-from stream-process-gesture t)))
   (handle-input-editor-event stream gesture))
 
 (defmethod stream-read-gesture :around
