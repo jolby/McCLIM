@@ -212,35 +212,26 @@
   (unless (sheet-grafted-p pane)
     (return-from handle-event))
   (with-slots (points) pane
-    (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region pane)
-      (let ((xf (- x2 x1))
-            (yf (- y2 y1)))
-        (dolist (point points)
-          (destructuring-bind (radius grow x y) point
-            (let ((old-radius radius))
-              (setf radius
-                    (if (< radius 0.3)
-                        (+ radius grow)
-                        (progn
-                          (setf (second point) (random 0.10))
-                          (setf (third point)  (random 1.0))
-                          (setf (fourth point) (random 1.0))
-                          0.01)))
-              (setf (first point) radius)
-              ;; v- fix with a transform?
-              (let ((x (+ x1 (* x xf)))
-                    (y (+ y1 (* y yf)))
-                    (rx (* radius xf))
-                    (ry (* radius yf))
-                    (orx (* old-radius xf))
-                    (ory (* old-radius yf)))
-                (draw-ellipse* pane x y
-                               0 ory
-                               orx 0
-                               :ink +background-ink+ :filled nil)
-                (when (> radius 0.01)
-                  (draw-ellipse* pane x y
-                                 0 ry
-                                 rx 0
-                                 :ink +black+ :filled nil)))))))))
+    (dolist (point points)
+      (destructuring-bind (radius grow x y) point
+        (declare (ignorable x y))
+        (map-into point #'identity
+                  (if (< radius 0.3)
+                      (list (+ radius grow))
+                      (list 0.01 (random 0.10) (random 1.0) (random 1.0)))))))
+  (dispatch-repaint pane (sheet-region pane))
   (clime:schedule-event pane (make-instance 'timer-event :sheet pane) 0.1))
+
+(defmethod handle-repaint ((pane radar-pane) region)
+  (with-bounding-rectangle* (x1 y1 :width xf :height yf) region
+    (with-slots (points) pane
+      (dolist (point points)
+        (destructuring-bind (radius grow x y) point
+          (declare (ignorable grow))
+          (when (> radius 0.01)
+            (with-translation (pane x1 y1)
+              (with-scaling (pane xf yf)
+                (draw-ellipse* pane x y
+                               0 radius
+                               radius 0
+                               :ink +black+ :filled nil)))))))))
