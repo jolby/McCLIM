@@ -85,7 +85,7 @@
 (defclass tls-table ()
   ((table :initform (trivial-garbage:make-weak-hash-table
                      :test #'eq :weakness :key))
-   (lock :initform (bt:make-lock))))
+   (lock :initform (clim-sys:make-lock))))
 
 (defun make-tls-table ()
   (make-instance 'tls-table))
@@ -94,7 +94,7 @@
   (let ((obj (gensym)))
     `(let* ((,obj ,self)
             (,var (slot-value ,obj 'table)))
-       (bt:with-lock-held ((slot-value ,obj 'lock)) ,@body))))
+       (clim-sys:with-lock-held ((slot-value ,obj 'lock)) ,@body))))
 
 
 (defclass standard-dynamic-variable (dynamic-variable)
@@ -131,12 +131,12 @@
     :accessor dynamic-variable-top-value)))
 
 (defmethod dynamic-variable-bindings ((dvar surrogate-dynamic-variable))
-  (let ((process (bt:current-thread)))
+  (let ((process (clim-sys:current-process)))
     (with-tls-table (tls-table (dynamic-variable-tls-table dvar))
       (gethash process tls-table +cell-unbound+))))
 
 (defmethod (setf dynamic-variable-bindings) (value (dvar surrogate-dynamic-variable))
-  (let ((process (bt:current-thread)))
+  (let ((process (clim-sys:current-process)))
     (with-tls-table (tls-table (dynamic-variable-tls-table dvar))
       (setf (gethash process tls-table) value))))
 
@@ -231,7 +231,7 @@
                ((not (null initfun))
                 (setf (symbol-value symbol) (funcall initfun))))
              symbol)))
-    (let ((key (bt:current-thread)))
+    (let ((key (clim-sys:current-process)))
       (with-tls-table (tls-table (dynamic-variable-tls-table tvar))
         (or (gethash key tls-table)
             (setf (gethash key tls-table)
@@ -253,7 +253,7 @@
                 (list (funcall initfun)))
                (t
                 (list +fake-unbound+))))))
-    (let ((key (bt:current-thread)))
+    (let ((key (clim-sys:current-process)))
       (with-tls-table (tls-table (dynamic-variable-tls-table tvar))
         (or (gethash key tls-table)
             (setf (gethash key tls-table)

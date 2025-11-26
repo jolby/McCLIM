@@ -56,7 +56,7 @@
          (thread-id (thread-id self))
          (fun-name (and displayer (function-name displayer))))
     (with-drawing-options (stream :ink (if (and systhread
-                                                (bt:thread-alive-p systhread))
+                                                (clim-sys:process-state systhread))
                                            +dark-blue+
                                            +dark-grey+))
       (format stream "#<~a ~a>"
@@ -71,15 +71,15 @@
              (funcall (displayer thread) frame stream thread)))
       (clim:execute-frame-command frame `(com-add-thread ,thread))
       (setf (systhread thread)
-            (bt:make-thread #'thread-fun)))
+            (clim-sys:make-process #'thread-fun)))
     thread))
 
 (defun stop-thread (frame thread)
   (declare (ignore frame))
   (let ((systhread (systhread thread)))
-    (when (bt:thread-alive-p systhread)
+    (when (clim-sys:process-state systhread)
       (setf (displayer thread) nil)
-      (bt:join-thread systhread))))
+      (clim-sys:join-process systhread))))
 
 (defclass draw-action (c2mop:funcallable-standard-object)
   ((name :initarg :name :reader function-name))

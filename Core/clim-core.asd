@@ -5,17 +5,42 @@
                "clim-core/silex"
                "clim-core/frames"))
 
+;;; Curbed from bordeaux-threads.asd
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  #+(or armedbear
+        (and allegro multiprocessing)
+        (and clasp threads)
+        (and clisp mt)
+        (and openmcl openmcl-native-threads)
+        (and cmu mp)
+        corman
+        (and ecl threads)
+        genera
+        mezzano
+        mkcl
+        lispworks
+        (and digitool ccl-5.1)
+        (and sbcl sb-thread)
+        scl)
+  (unless (member :mcclim-no-threads *features)
+    (pushnew :clim-mp *features*)))
+
 ;;; TODO split the file "protocol" for each module separately.
 (defsystem "clim-core/system"
-  :depends-on ("bordeaux-threads" "trivial-gray-streams" "trivial-features"
-               "trivial-garbage" "closer-mop" "cluffer")
+  :depends-on ((:feature :clim-mp "bordeaux-threads")
+               "trivial-gray-streams"
+               "trivial-features"
+               "trivial-garbage"
+               "closer-mop"
+               "cluffer")
   :components ((:module "system"
                 :components
                 ((:file "patch")    ;first possible patches
                  (:file "fix-acl"   :if-feature :excl)
                  (:file "fix-clisp" :if-feature :clisp)
                  (:file "packages")
-                 (:file "multiprocessing")
+                 (:file "multiprocessing" :if-feature :clim-mp)
+                 (:file "singleprocessing" :if-feature (:not :clim-mp))
                  (:file "setf-star")
                  (:file "dynamic-vars")
                  (:file "os")))

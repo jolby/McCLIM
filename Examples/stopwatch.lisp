@@ -180,7 +180,7 @@
     (when-let ((process (clock-process frame)))
       (setf (mode frame) :exit)
       (clim-sys:condition-notify (condition-variable frame))
-      (bt:join-thread process)
+      (clim-sys:join-process process)
       (setf (clock-process frame) nil))))
 
 (define-stopwatch-command (com-toggle-watch :name t)

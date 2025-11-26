@@ -238,10 +238,11 @@ right-trimmed for spaces."
   (frame-exit *application-frame*))
 
 (define-pattern-design-test-command (com-restart :keystroke #\r) ()
-  (bt:make-thread (lambda ()
-                    (run-frame-top-level
-                     (make-application-frame 'pattern-design-test)))
-                  :initial-bindings `((*default-server-path* . ',*default-server-path*)))
+  (clim-sys:make-process
+   (lambda ()
+     (run-frame-top-level
+      (make-application-frame 'pattern-design-test)))
+   :initial-bindings `((*default-server-path* . ',*default-server-path*)))
   ;; frame-exit throws! we need to start a new demo before it, because rest of
   ;; the body is never executed.
   (frame-exit *application-frame*))

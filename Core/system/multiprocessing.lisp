@@ -8,12 +8,8 @@
 ;;;
 ;;; CLIM-2, Chapter 32.2 Multi-processing (using a library bordeaux-threads).
 ;;;
-;;; Multiprocessing non-portable stuff (implemented using bordeaux-threads where
-;;; feasible). BT has also limited support for single-threaded
-;;; implementations. Supersedes MP-NIL backend.
-;;;
 
-(in-package #:clim-internals)
+(in-package "CLIM-INTERNALS")
 
 ;;; B.2 Multi-processing
 ;;;
@@ -22,23 +18,23 @@
 ;;; a uniform interface to the multi-processing functionality.
 
 (eval-when (:load-toplevel :compile-toplevel :execute)
-  (defvar *multiprocessing-p* bt:*supports-threads-p*
+  (defconstant *multiprocessing-p*
     "The value of *multiprocessing-p* is t if the current Lisp environment
-supports multi-processing, otherwise it is nil.")
+supports multi-processing, otherwise it is nil."))
 
-  (when *multiprocessing-p*
-    (pushnew :clim-mp *features*)))
-
-(defun make-process (function &key name)
+(defun make-process (function &rest args)
     "Creates a process named name. The new process will evaluate the
 function function. On systems that do not support multi-processing,
 make-process will signal an error."
-  (bt:make-thread function :name name))
+  (apply #'bt:make-thread function args))
 
 (defun destroy-process (process)
   "Terminates the process process. process is an object returned by
 make-process."
   (bt:destroy-thread process))
+
+(defun join-process (process)
+  (bt:join-thread process))
 
 (defun current-process ()
   "Returns the currently running process, which will be the same kind

@@ -37,8 +37,9 @@ denoted by this symbol."
                 (find-symbol (string-upcase (string name))
                              (find-package "CLIM-DEMO")))))
     (if background
-        (bt:make-thread (lambda () (run-frame-top-level frame))
-                        :initial-bindings `((*default-server-path* . ',*default-server-path*)))
+        (clim-sys:make-process
+         (lambda () (run-frame-top-level frame))
+         :initial-bindings `((*default-server-path* . ',*default-server-path*)))
         (run-frame-top-level frame))
     frame))
 

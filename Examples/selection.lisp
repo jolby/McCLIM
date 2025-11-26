@@ -197,4 +197,4 @@
 ;;   (run-frame-top-level
 ;;    (make-application-frame 'selection-demo)))
 
-;; (bt:make-thread #'cl-user::run)
+;; (clim-sys:make-process #'cl-user::run)

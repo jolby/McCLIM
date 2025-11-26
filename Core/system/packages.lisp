@@ -1853,6 +1853,7 @@
    #:*multiprocessing-p*
    #:make-process
    #:destroy-process
+   #:join-process
    #:current-process
    #:all-processes
    #:processp

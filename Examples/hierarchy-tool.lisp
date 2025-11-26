@@ -284,12 +284,13 @@ new application."
              (let ((hfr *application-frame*))
                #'(lambda (gadget)
                    (declare (ignore gadget))
-                   (bt:make-thread (lambda ()
-                                     (let ((clim:*default-server-path* path)
-                                           (frame (make-application-frame 'window-protocol
-                                                                          :pretty-name name)))
-                                       (setf (inspected-frame hfr) frame)
-                                       (clim:run-frame-top-level frame))))
+                   (clim-sys:make-process
+                    (lambda ()
+                      (let ((clim:*default-server-path* path)
+                            (frame (make-application-frame 'window-protocol
+                                                           :pretty-name name)))
+                        (setf (inspected-frame hfr) frame)
+                        (clim:run-frame-top-level frame))))
                    (sleep 0.1)
                    (queue-event (frame-top-level-sheet hfr)
                                 (make-instance 'refresh-event :sheet hfr))))))

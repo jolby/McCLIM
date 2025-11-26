@@ -75,7 +75,7 @@
          (spin-ink +deep-pink+))
     (setf (xxx frame) 0 (yyy frame) 0)
     (window-clear stream)
-    (bt:make-thread
+    (clim-sys:make-process
      (lambda ()
        (flet ((progress-spinner ()
                 (updating-output (stream :unique-id :spinner)
@@ -97,23 +97,24 @@
            (sleep 1/30))
          (progress-spinner))))
     ;; We spin a thread so that the main thread is not blocked.
-    (bt:make-thread
+    (clim-sys:make-process
      (lambda ()
        (time
         (flet ((spin-draw (offset ink)
-                 (bt:make-thread
+                 (clim-sys:make-process
                   (lambda () (run-draw stream iterations offset ink))))
                (spin-text (prefix ink)
-                 (bt:make-thread
+                 (clim-sys:make-process
                   (lambda () (run-text stream iterations prefix ink)))))
           (run-slip stream iterations)
           (setf spin-ink +deep-sky-blue+)
-          (map nil #'bt:join-thread (list (spin-text "XXX" +dark-red+)
-                                          (spin-text "YYY" +dark-blue+)
-                                          (spin-draw 150 +deep-pink+)
-                                          (spin-draw 200 +dark-green+)
-                                          (spin-draw 250 +purple+)
-                                          (spin-draw 300 +dark-grey+)))
+          (map nil #'clim-sys:join-process
+               (list (spin-text "XXX" +dark-red+)
+                     (spin-text "YYY" +dark-blue+)
+                     (spin-draw 150 +deep-pink+)
+                     (spin-draw 200 +dark-green+)
+                     (spin-draw 250 +purple+)
+                     (spin-draw 300 +dark-grey+)))
           (finish-output stream)
           (setf spin-ink +dark-grey+)
           (setf done-p t)))))))

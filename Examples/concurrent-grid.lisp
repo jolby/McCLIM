@@ -65,7 +65,7 @@
           (tile-size 200)
           (ink-no 0))
       (setf (running frame) t)
-      (bt:make-thread
+      (clim-sys:make-process
        (lambda ()
          (let ((history (stream-output-history stream))
                (counter 0)
@@ -94,7 +94,7 @@
                 (ink2 (make-contrasting-inks 8 (mod (incf ink-no) 8)))
                 (x0 x)
                 (y0 y))
-            (bt:make-thread
+            (clim-sys:make-process
              (lambda ()
                (stress-tile-2 stream x0 y0 ink1 ink2)))))))))
 
