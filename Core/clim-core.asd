@@ -28,6 +28,7 @@
 ;;; TODO split the file "protocol" for each module separately.
 (defsystem "clim-core/system"
   :depends-on ((:feature :clim-mp "bordeaux-threads")
+               "alexandria"
                "trivial-gray-streams"
                "trivial-features"
                "trivial-garbage"
