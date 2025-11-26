@@ -22,7 +22,7 @@
         (and digitool ccl-5.1)
         (and sbcl sb-thread)
         scl)
-  (unless (member :mcclim-no-threads *features)
+  (unless (member :mcclim-no-threads *features*)
     (pushnew :clim-mp *features*)))
 
 ;;; TODO split the file "protocol" for each module separately.
