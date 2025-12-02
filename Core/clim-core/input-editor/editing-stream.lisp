@@ -669,8 +669,8 @@
          (accept-result (%present-for-replace-input object type view
                                                     query-identifier for-context-type)))
     (smooth-replace-input replace-slide accept-result)
+    (smooth-set-position scan-cursor (rcursor replace-slide))
     (if rescan
         (queue-rescan stream)
-        (smooth-set-position scan-cursor (rcursor replace-slide)))
-    (redraw-input-buffer stream)
+        (redraw-input-buffer stream))
     (stream-scan-pointer stream)))
