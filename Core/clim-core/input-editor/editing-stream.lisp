@@ -406,6 +406,10 @@
 
 (defmethod stream-process-gesture
     ((stream standard-input-editing-stream) gesture type)
+  (when (and (typep gesture 'pointer-event)
+             (not (eql (event-sheet gesture)
+                       (encapsulating-stream-stream* stream))))
+    (return-from stream-process-gesture nil))
   (handle-input-editor-event stream gesture))
 
 (defmethod stream-read-gesture :around

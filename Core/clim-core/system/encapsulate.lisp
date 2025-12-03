@@ -87,6 +87,9 @@
 (def-stream-method pane-viewport-region
     ((stream standard-encapsulating-stream)))
 
+(def-stream-method pane-frame
+    ((stream standard-encapsulating-stream)))
+
 (def-stream-method map-sheet-position-to-parent
     ((stream standard-encapsulating-stream) x y))
 
