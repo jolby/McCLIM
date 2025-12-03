@@ -602,9 +602,14 @@
                             :stream stream
                             :acceptably acceptably)
                    acceptably)))
-    (handler-case (try-present t)
-      (error ()
-        (try-present nil)))))
+    (let ((stream-cursor (stream-text-cursor stream))
+          (revert-cursor (make-instance 'standard-text-cursor)))
+      (update-cursor revert-cursor stream-cursor)
+      (handler-case (try-present t)
+        (error ()
+          ;; We need to revert cursor to its initial position if PRESENT fails.
+          (update-cursor stream-cursor revert-cursor)
+          (try-present nil))))))
 
 (defun try-present-acceptably-to-string (object type view)
   (flet ((try-present (acceptably)
