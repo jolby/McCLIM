@@ -453,9 +453,9 @@
 (defmethod run-frame-top-level :around ((frame application-frame) &key port)
   (let ((*application-frame* frame)
         (*input-context* nil)
-        (*input-wait-test* nil)
-        (*input-wait-handler* nil)
-        (*pointer-button-press-handler* nil)
+        (*input-wait-test* #'input-context-wait-test)
+        (*input-wait-handler* #'input-context-wait-handler)
+        (*pointer-button-press-handler* #'input-context-button-press-handler)
         (original-state (frame-state frame)))
     (declare (special *input-context* *input-wait-test* *input-wait-handler*
                       *pointer-button-press-handler*))
