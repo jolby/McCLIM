@@ -473,9 +473,9 @@
                   ;; Noise records are skipped by SMOOTH-FORWARD-ITEM.
                   (warn "INVARIANT VIOLATION: unexpected noise record ~s." gesture))
                  ((accept-result-p gesture)
-                  (replace-input stream (accept-result-string gesture)
-                                 :rescan t
-                                 :buffer-start (1- (stream-scan-pointer stream))))
+                  (input-editor-unparse gesture stream
+                                        :rescan t
+                                        :buffer-start (1- (stream-scan-pointer stream))))
                  ((accelerator-gesture-p gesture)
                   (smooth-backward-item scan-cursor)
                   (signal 'accelerator-gesture :event gesture)
@@ -579,11 +579,21 @@
   ((object :initarg :object :reader accept-result-object)
    (type :initarg :type :reader accept-result-type)
    (view :initarg :view :reader accept-result-view)
+   (items :initarg :items :reader accept-result-items)
+   (string :initarg :string :reader accept-result-string)
    (for-context-type :initarg :for-context-type :reader accept-result-for-context-type)
    (query-identifier :initarg :query-identifier :reader accept-result-query-identifier)))
 
 (defun accept-result-p (gesture)
   (typep gesture 'accept-result))
+
+;;; FIXME we may want to use ACCEPT-RESULT-ITEMS here to return the same items
+;;; that were in the buffer when PRESENTATION-REPLACE-INPUT was called. This
+;;; needs more consideration, especially when clicked item replaces old items.
+;;; -- jd 2025-12-03
+(defun input-editor-unparse (object stream &rest args &key rescan buffer-start)
+  (declare (ignore rescan buffer-start))
+  (apply #'replace-input stream (accept-result-string object) args))
 
 ;;; CAUTION accept results are not removed on rescan, so if the new element is
 ;;; presented as a reasult of a particular character read, the continuation may
@@ -622,11 +632,6 @@
     (or (ignore-errors (try-present t))
         (try-present nil))))
 
-(defun accept-result-string (accept-result)
-  (try-present-acceptably-to-string (accept-result-object accept-result)
-                                    (accept-result-type accept-result)
-                                    (accept-result-view accept-result)))
-
 ;;; FIXME it would be nice if this could be an arbitrary record.
 #+ (or)
 (defclass noise-record (standard-sequence-output-record) ())
@@ -661,11 +666,16 @@
     (redraw-input-buffer stream)
     (stream-scan-pointer stream)))
 
-(defun %present-for-replace-input (object type view query-identifier for-context-type)
-  (vector (make-instance 'accept-result
-                         :object object :type type :view view
-                         :for-context-type for-context-type
-                         :query-identifier query-identifier)))
+(defun %present-for-replace-input (object type view items query-identifier for-context-type)
+  (multiple-value-bind (string acceptable-p)
+      (try-present-acceptably-to-string object type view)
+    (declare (ignore acceptable-p))
+    (vector (make-instance 'accept-result
+                           :object object :type type :view view
+                           :items items
+                           :string string
+                           :for-context-type for-context-type
+                           :query-identifier query-identifier))))
 
 (defmethod presentation-replace-input
     ((stream standard-input-editing-stream) object type view
@@ -675,8 +685,10 @@
        (for-context-type type))
   (let* ((scan-cursor (find-cursor stream :scan))
          (replace-slide (find-slide stream :replace buffer-start scan-cursor))
-         (accept-result (%present-for-replace-input object type view
-                                                    query-identifier for-context-type)))
+         (old-items (slide-items replace-slide))
+         (accept-result (%present-for-replace-input object type view old-items
+                                                    query-identifier
+                                                    for-context-type)))
     (smooth-replace-input replace-slide accept-result)
     (smooth-set-position scan-cursor (rcursor replace-slide))
     (if rescan
