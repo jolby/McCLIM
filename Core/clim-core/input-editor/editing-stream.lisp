@@ -543,19 +543,15 @@
   (apply #'prompt-for-accept stream type view args)
   (let ((sp (stream-scan-pointer stream))
         (gesture (scan-next-item stream)))
-    (when (accept-result-p gesture)
-      (when (presentation-subtypep (accept-result-type gesture) type)
-        (let ((next-gesture (scan-peek-item stream)))
-          (when (or (delimiter-gesture-p next-gesture)
-                    (activation-gesture-p next-gesture))
-            (return-from stream-accept
-              (values (accept-result-object gesture)
-                      (accept-result-type gesture))))))
-      ;; The accept method may call recursive accept, so the accept result may
-      ;; be still reused. We unparse in STREAM-READ-GESTURE. -- jd 2025-09-17
-      #+(or)
-      (replace-input stream (accept-result-string gesture)
-                     :rescan nil :buffer-start sp))
+    (when (and (accept-result-p gesture)
+               (presentation-subtypep (accept-result-type gesture) type))
+      (let ((next-gesture (scan-peek-item stream)))
+        (when (or (delimiter-gesture-p next-gesture)
+                  (activation-gesture-p next-gesture)
+                  (null next-gesture))
+          (return-from stream-accept
+            (values (accept-result-object gesture)
+                    (accept-result-type gesture))))))
     (when gesture
       (setf (stream-scan-pointer stream) sp))
     (multiple-value-bind (object type)
