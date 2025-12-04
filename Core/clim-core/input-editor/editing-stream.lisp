@@ -188,7 +188,7 @@
     ((stream standard-input-editing-stream) &optional (scan-pointer 0))
   (let ((scan (find-cursor stream :scan scan-pointer)))
     (loop until (cluffer:end-of-buffer-p scan)
-          for item = (%smooth-forward-item scan)
+          for item = (smooth-forward-item scan)
           when (noise-record-p item)
             do (cluffer:erase-item scan)))
   (setf (stream-scan-pointer stream) scan-pointer)
@@ -296,7 +296,7 @@
                  (otherwise (stream-write-string inner-stream
                                                  (present-to-string item))))))
       (loop until (cluffer:end-of-line-p scan)
-            for item = (%smooth-forward-item scan)
+            for item = (smooth-forward-item scan)
             do (write-item item)))))
 
 ;;; FIXME this works only for lines that have the same metrics as the current
@@ -350,8 +350,7 @@
       (smooth-set-position cursor (text-index-from-position stream record x y))
       (smooth-set-position cursor 0)))
   ;; Unparse the accept result.
-  (when-let ((item (%smooth-forward-item cursor)))
-    (%smooth-backward-item cursor)
+  (when-let ((item (smooth-item-after-cursor cursor)))
     (when (accept-result-p item)
       (smooth-delete-item cursor)
       (smooth-insert-line cursor (accept-result-string item))
@@ -365,6 +364,78 @@
                             event numeric-arg)
   nil)
 
+;;; SIES additionally handles noise records and accept results. The former are
+;;; ignored while the latter are unparsed and when we'd move onto them and the
+;;; command is repeated.
+(defmethod ie-forward-object ((self standard-input-editing-stream)
+                              (buffer cluffer:buffer)
+                              event numeric-argument)
+  (let* ((cursor (edit-cursor self))
+         (item (smooth-item-after-cursor cursor)))
+    (cond
+      ((noise-record-p item)
+       (smooth-forward-item cursor)
+       (ie-forward-object self buffer event numeric-argument))
+      ((accept-result-p item)
+       (smooth-delete-item cursor)
+       (let ((position (cluffer:cursor-position cursor)))
+         (smooth-insert-items cursor (accept-result-items item))
+         (setf (cluffer:cursor-position cursor) position))
+       (ie-forward-object self buffer event numeric-argument))
+      (t
+       (call-next-method)))))
+
+(defmethod ie-backward-object ((self standard-input-editing-stream)
+                               (buffer cluffer:buffer)
+                               event numeric-argument)
+  (let* ((cursor (edit-cursor self))
+         (item (smooth-item-before-cursor cursor)))
+    (cond
+      ((noise-record-p item)
+       (smooth-backward-item cursor)
+       (ie-backward-object self buffer event numeric-argument))
+      ((accept-result-p item)
+       (smooth-erase-item cursor)
+       (smooth-insert-items cursor (accept-result-string item))
+       (ie-backward-object self buffer event numeric-argument))
+      (t
+       (call-next-method)))))
+
+(defmethod ie-delete-object ((self standard-input-editing-stream)
+                               (buffer cluffer:buffer)
+                               event numeric-argument)
+  (declare (ignore event))
+  (let* ((cursor (edit-cursor self))
+         (item (smooth-item-after-cursor cursor)))
+    (cond
+      ((noise-record-p item)
+       (smooth-forward-item cursor)
+       (ie-delete-object self buffer event numeric-argument))
+      ((accept-result-p item)
+       (smooth-delete-item cursor)
+       (smooth-insert-items cursor (accept-result-string item))
+       (ie-delete-object self buffer event numeric-argument))
+      (t
+       (call-next-method)))))
+
+(defmethod ie-erase-object ((self standard-input-editing-stream)
+                            (buffer cluffer:buffer)
+                            event numeric-argument)
+  (declare (ignore event))
+  (let* ((cursor (edit-cursor self))
+         (item (smooth-item-before-cursor cursor)))
+    (cond
+      ((noise-record-p item)
+       (smooth-backward-item cursor)
+       (ie-erase-object self buffer event numeric-argument))
+      ((accept-result-p item)
+       (smooth-erase-item cursor)
+       (smooth-insert-items cursor (accept-result-string item))
+       (ie-erase-object self buffer event numeric-argument))
+      (t
+       (call-next-method)))))
+
+;;; Handling selection
 (defmethod ie-select-object ((self standard-input-editing-stream)
                              (buffer cluffer:buffer)
                              (event pointer-event)
@@ -563,7 +634,7 @@
 (defun input-editor-insert (stream object)
   (let ((cursor (find-cursor stream :scan)))
     (smooth-insert-item cursor object)
-    (%smooth-forward-item cursor))
+    (smooth-forward-item cursor))
   (redraw-input-buffer stream))
 
 (defclass accept-result ()
