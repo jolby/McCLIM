@@ -438,7 +438,8 @@
         (edit-cursor (find-cursor stream :edit)))
     (flet ((handle-real-gesture ()
              (multiple-value-bind (gesture unavailable-reason)
-                 (if (%stream-rescanning-p stream)
+                 (if (or (%stream-rescanning-p stream)
+                         (stream-activator stream))
                      (progn
                        (setf (%stream-rescanning-p stream) nil)
                        (when (%stream-redraw-queued-p stream)
