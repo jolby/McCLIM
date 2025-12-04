@@ -456,13 +456,7 @@
                  ;; to show in the input editing buffer.
                  ((activation-gesture-p gesture)
                   (return-from stream-read-gesture gesture))
-                 ;; Always return gestures declined by the input editor.
-                 ;; Otherwise gestures that are not input editor commands
-                 ;; would be lost (like :POSSIBILITIES). -- jd 2025-03-04
-                 ((not (stream-process-gesture stream gesture (type-of gesture)))
-                  (unless (typep gesture 'pointer-event) ;for now(?)
-                    (return-from stream-read-gesture (values nil unavailable-reason))))
-                 (t
+                 ((stream-process-gesture stream gesture (type-of gesture))
                   ;; Processing succeeded, so something might have changed.
                   (redraw-input-buffer stream)
                   (immediate-rescan stream)))))
