@@ -40,7 +40,8 @@
                    (funcall continuation))))
           (apply #'invoke-with-new-output-record stream #'continuation
                  record-type :object object :type type key-args)))
-      (funcall continuation)))
+      (with-new-output-record (stream)
+        (funcall continuation))))
 
 ;;; XXX The spec calls out that the presentation generic function has keyword
 ;;; arguments acceptably and for-context-type, but the examples I've seen don't
@@ -135,9 +136,10 @@
   (let ((*allow-sensitive-inferiors*
           (and *allow-sensitive-inferiors* allow-sensitive-inferiors)))
     (if (not sensitive)
-        (funcall-presentation-generic-function
-         present object type stream view
-         :acceptably acceptably :for-context-type for-context-type)
+        (with-new-output-record (stream)
+          (funcall-presentation-generic-function
+           present object type stream view
+           :acceptably acceptably :for-context-type for-context-type))
         (with-output-as-presentation (stream object type
                                              :view view
                                              :modifier modifier
