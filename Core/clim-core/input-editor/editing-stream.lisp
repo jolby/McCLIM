@@ -542,9 +542,11 @@
              (let ((gesture (smooth-forward-item scan-cursor)))
                (cond
                  ((noise-record-p gesture)
-                  ;; Noise records are skipped by SMOOTH-FORWARD-ITEM.
+                  ;; Noise records are skipped by IE-*-ITEM.
                   (warn "INVARIANT VIOLATION: unexpected noise record ~s." gesture))
                  ((accept-result-p gesture)
+                  ;; Accept results may be picked by STREAM-ACCEPT.
+                  (signal 'accelerator-gesture :event gesture)
                   (input-editor-unparse gesture stream
                                         :rescan t
                                         :buffer-start (1- (stream-scan-pointer stream))))
@@ -613,24 +615,26 @@
                           &key (view (stream-default-view stream))
                           &allow-other-keys)
   (apply #'prompt-for-accept stream type view args)
-  (let ((sp (stream-scan-pointer stream))
-        (gesture (scan-next-item stream)))
-    (when (and (accept-result-p gesture)
-               (presentation-subtypep (accept-result-type gesture) type))
-      (let ((next-gesture (scan-peek-item stream)))
-        (when (or (delimiter-gesture-p next-gesture)
-                  (activation-gesture-p next-gesture)
-                  (null next-gesture))
-          (return-from stream-accept
-            (values (accept-result-object gesture)
-                    (accept-result-type gesture))))))
-    (when gesture
-      (setf (stream-scan-pointer stream) sp))
-    (multiple-value-bind (object type)
-        (apply #'accept-1 stream type args)
-      (presentation-replace-input stream object type view
-                                  :rescan nil :buffer-start sp)
-      (values object type))))
+  (flet ((yoooooo (condition)
+           (let ((next-gesture (scan-peek-item stream))
+                 (gesture (accelerator-gesture-event condition)))
+             (when (and (accept-result-p gesture)
+                        (presentation-subtypep (accept-result-type gesture) type)
+                        (= (stream-zero-pointer stream)
+                               (1- (stream-scan-pointer stream)))
+                        (or (delimiter-gesture-p next-gesture)
+                            (activation-gesture-p next-gesture)
+                            (null next-gesture)))
+               (return-from stream-accept
+                 (values (accept-result-object gesture)
+                         (accept-result-type gesture)))))))
+    (handler-bind ((accelerator-gesture #'yoooooo))
+      (let ((sp (stream-scan-pointer stream)))
+        (multiple-value-bind (object type)
+            (apply #'accept-1 stream type args)
+          (presentation-replace-input stream object type view
+                                      :rescan nil :buffer-start sp)
+          (values object type))))))
 
 
 ;;; The input editor may hold objects that are not characters. Most notably it
