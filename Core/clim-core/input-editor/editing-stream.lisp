@@ -692,8 +692,9 @@
   (flet ((try-present (acceptably)
            (values (present-to-string object type :view view :acceptably acceptably)
                    acceptably)))
-    (or (ignore-errors (try-present t))
-        (try-present nil))))
+    (handler-case (try-present t)
+      (error ()
+        (try-present nil)))))
 
 ;;; FIXME it would be nice if this could be an arbitrary record.
 #+ (or)
