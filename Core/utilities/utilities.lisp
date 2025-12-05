@@ -816,17 +816,23 @@ be forms containing FORM."
 (defun invoke-with-xxx (cont fmt &rest args)
   (fresh-line *debug-io*)
   (dotimes (x *level*)
-    (princ ">" *debug-io*))
+    (princ (if cont ">" ".") *debug-io*))
   (princ " " *debug-io*)
   (apply #'format *debug-io* fmt args)
   (finish-output *debug-io*)
-  (let ((*level* (1+ *level*)))
-    (funcall cont)))
+  (when cont
+    (unwind-protect
+         (let ((*level* (1+ *level*)))
+           (funcall cont))
+      (fresh-line *debug-io*)
+      (dotimes (x *level*)
+        (princ "<" *debug-io*))
+      (terpri *debug-io*))))
 
 (defmacro xxx (fmt-and-args &body body)
   (destructuring-bind (fmt . args) (ensure-list fmt-and-args)
-    `(flet ((cont () ,@body))
-       (invoke-with-xxx #'cont ,fmt ,@args))))
+    (let ((cont (and body `(lambda () ,@body))))
+      `(invoke-with-xxx ,cont ,fmt ,@args))))
 
 
 ;;; Mixins
