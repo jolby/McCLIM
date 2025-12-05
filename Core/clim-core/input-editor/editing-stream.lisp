@@ -353,7 +353,7 @@
   (when-let ((item (smooth-item-after-cursor cursor)))
     (when (accept-result-p item)
       (smooth-delete-item cursor)
-      (smooth-insert-line cursor (accept-result-string item))
+      (smooth-insert-line cursor (accept-result-items item))
       (redraw-input-buffer stream)
       (update-cursor-position cursor stream event))))
 
@@ -396,7 +396,7 @@
        (ie-backward-object self buffer event numeric-argument))
       ((accept-result-p item)
        (smooth-erase-item cursor)
-       (smooth-insert-items cursor (accept-result-string item))
+       (smooth-insert-items cursor (accept-result-items item))
        (ie-backward-object self buffer event numeric-argument))
       (t
        (call-next-method)))))
@@ -413,7 +413,7 @@
        (ie-delete-object self buffer event numeric-argument))
       ((accept-result-p item)
        (smooth-delete-item cursor)
-       (smooth-insert-items cursor (accept-result-string item))
+       (smooth-insert-items cursor (accept-result-items item))
        (ie-delete-object self buffer event numeric-argument))
       (t
        (call-next-method)))))
@@ -430,7 +430,7 @@
        (ie-erase-object self buffer event numeric-argument))
       ((accept-result-p item)
        (smooth-erase-item cursor)
-       (smooth-insert-items cursor (accept-result-string item))
+       (smooth-insert-items cursor (accept-result-items item))
        (ie-erase-object self buffer event numeric-argument))
       (t
        (call-next-method)))))
@@ -643,6 +643,8 @@
    (view :initarg :view :reader accept-result-view)
    (items :initarg :items :reader accept-result-items)
    (string :initarg :string :reader accept-result-string)
+   (atomic :initarg :atomic :reader accept-result-atomic)
+   (acceptable-p :initarg :acceptable-p :reader accept-result-acceptable-p)
    (for-context-type :initarg :for-context-type :reader accept-result-for-context-type)
    (query-identifier :initarg :query-identifier :reader accept-result-query-identifier)))
 
@@ -655,7 +657,7 @@
 ;;; -- jd 2025-12-03
 (defun input-editor-unparse (object stream &rest args &key rescan buffer-start)
   (declare (ignore rescan buffer-start))
-  (apply #'replace-input stream (accept-result-string object) args))
+  (apply #'replace-input stream (accept-result-items object) args))
 
 ;;; CAUTION accept results are not removed on rescan, so if the new element is
 ;;; presented as a reasult of a particular character read, the continuation may
@@ -696,6 +698,19 @@
       (error ()
         (try-present nil)))))
 
+(defun %present-for-replace-input
+    (object type view items atomic query-identifier for-context-type)
+  (multiple-value-bind (string acceptable-p)
+      (try-present-acceptably-to-string object type view)
+    (vector (make-instance 'accept-result
+                           :object object :type type :view view
+                           :items items
+                           :string string
+                           :atomic atomic
+                           :acceptable-p acceptable-p
+                           :for-context-type for-context-type
+                           :query-identifier query-identifier))))
+
 ;;; FIXME it would be nice if this could be an arbitrary record.
 #+ (or)
 (defclass noise-record (standard-sequence-output-record) ())
@@ -730,27 +745,18 @@
     (redraw-input-buffer stream)
     (stream-scan-pointer stream)))
 
-(defun %present-for-replace-input (object type view items query-identifier for-context-type)
-  (multiple-value-bind (string acceptable-p)
-      (try-present-acceptably-to-string object type view)
-    (declare (ignore acceptable-p))
-    (vector (make-instance 'accept-result
-                           :object object :type type :view view
-                           :items items
-                           :string string
-                           :for-context-type for-context-type
-                           :query-identifier query-identifier))))
-
 (defmethod presentation-replace-input
     ((stream standard-input-editing-stream) object type view
      &key (buffer-start (stream-zero-pointer stream))
-       (rescan nil)
-       query-identifier
-       (for-context-type type))
+          (atomic nil)
+          (rescan nil)
+          query-identifier
+          (for-context-type type))
   (let* ((scan-cursor (find-cursor stream :scan))
          (replace-slide (find-slide stream :replace buffer-start scan-cursor))
          (old-items (slide-items replace-slide))
-         (accept-result (%present-for-replace-input object type view old-items
+         (accept-result (%present-for-replace-input object type view
+                                                    old-items atomic
                                                     query-identifier
                                                     for-context-type)))
     (smooth-replace-input replace-slide accept-result)
@@ -759,3 +765,28 @@
         (queue-rescan stream)
         (redraw-input-buffer stream))
     (stream-scan-pointer stream)))
+
+;;; This function is used to insert accept that is not a result of parsing -
+;;; most notably after clicking presentation or filling it for "empty input".
+;;; It first replaces input with its string representation, and then replaces
+;;; that text with an accept-result. This is to ensure that when unparsed we
+;;; will get the string representation of the item instead of unrelated text.
+;;;
+;;; UX improvement opportunity: we can unparse unreadable elements into keys to
+;;; a hash table that is local to the input editing context, so that they can be
+;;; reparsed even when unreadable.
+;;;
+;;; -- jd 2025-12-05
+(defun presentation-replace-input*
+    (stream object type view
+     &rest args
+     &key (buffer-start (stream-zero-pointer stream))
+          (rescan nil)
+          query-identifier
+          (for-context-type type))
+  (declare (ignore rescan query-identifier for-context-type))
+  (multiple-value-bind (string acceptably-p)
+      (try-present-acceptably-to-string object type view)
+    (replace-input stream string :rescan nil :buffer-start buffer-start)
+    (apply #'presentation-replace-input stream object type view
+           :atomic (not acceptably-p) args)))

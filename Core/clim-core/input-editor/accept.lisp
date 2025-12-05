@@ -205,7 +205,7 @@
                   (unless defaultp
                     (simple-parse-error "Empty input for type ~S with no supplied default." type))
                   (setf accepted-object default accepted-type default-type)
-                  (presentation-replace-input stream default default-type view :rescan nil)
+                  (presentation-replace-input* stream default default-type view :rescan nil)
                   (return-from accept-1
                     (values accepted-object accepted-type)))))))
      (with-input-context (type)
@@ -225,8 +225,8 @@
                    (not (stream-rescanning-p stream)))
           ;; Remove all items in the current chunk before inserting the new
           ;; result to avoid misleading text in the buffer.
-          (presentation-replace-input stream object object-type view
-                                      :rescan nil :buffer-start zp))
+          (presentation-replace-input* stream object object-type view
+                                       :rescan nil :buffer-start zp))
         (return-from accept-1
           (values accepted-object accepted-type)))))
     (values accepted-object accepted-type)))
