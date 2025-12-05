@@ -269,30 +269,45 @@
     (smooth-set-position scan sp)))
 
 (defun replay-input-line (stream line)
-  (let ((scan (find-cursor stream :scan))
-        (inner-stream (encapsulating-stream-stream stream)))
-    (smooth-set-position scan line 0)
-    (labels ((replay-noise-object (item)
-               (with-room-for-graphics (inner-stream :first-quadrant nil)
-                 (with-text-face (inner-stream :italic)
-                   (apply #'format inner-stream
-                          (noise-string-format-string item)
-                          (noise-string-format-args item)))))
-             (replay-value-object (item)
-               (surrounding-output-with-border (inner-stream :ink +darkgrey+
-                                                             :filled nil
-                                                             :padding 0)
-                 (try-present-acceptably item inner-stream)))
-             (write-item (item)
-               (typecase item
-                 (character (stream-write-char inner-stream item))
-                 (noise-string (replay-noise-object item))
-                 (accept-result (replay-value-object item))
-                 (otherwise (stream-write-string inner-stream
-                                                 (present-to-string item))))))
+  (labels ((write-noise-object (item stream)
+             (apply #'format stream
+                    (noise-string-format-string item)
+                    (noise-string-format-args item)))
+           (write-value-object (item stream)
+             (try-present-acceptably item stream))
+           (write-item (item stream)
+             (typecase item
+               (character (stream-write-char stream item))
+               (noise-string (write-noise-object item stream))
+               (accept-result (write-value-object item stream))
+               (otherwise (stream-write-string stream
+                                               (present-to-string item)))))
+           (replay-noise-object (item stream)
+             (with-room-for-graphics (stream :first-quadrant nil)
+               (with-text-face (stream :italic)
+                 (write-noise-object item stream))))
+           (replay-value-object (item stream)
+             (let ((ink (cond
+                          ((accept-result-acceptable-p item)
+                           +light-green+)
+                          ((accept-result-atomic item)
+                           +light-pink+)
+                          (t
+                           +lemonchiffon+))))
+               (surrounding-output-with-border
+                   (stream :ink ink :filled t :padding 0)
+                 (write-value-object item stream))))
+           (replay-item (item stream)
+             (typecase item
+               (noise-string (replay-noise-object item stream))
+               (accept-result (replay-value-object item stream))
+               (otherwise (write-item item stream)))))
+    (let ((scan (find-cursor stream :scan))
+          (inner-stream (encapsulating-stream-stream stream)))
+      (smooth-set-position scan line 0)
       (loop until (cluffer:end-of-line-p scan)
             for item = (smooth-forward-item scan)
-            do (write-item item)))))
+            do (replay-item item inner-stream)))))
 
 ;;; FIXME this works only for lines that have the same metrics as the current
 ;;; text style. That means - no higher output records nor varying text size.
