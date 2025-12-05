@@ -676,6 +676,7 @@
                             :view (accept-result-view item)
                             :for-context-type (accept-result-for-context-type item)
                             :stream stream
+                            :sensitive nil
                             :acceptably acceptably)
                    acceptably)))
     (let ((stream-cursor (stream-text-cursor stream))
