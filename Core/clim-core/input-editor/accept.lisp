@@ -72,12 +72,12 @@
                active-p                 ; Don't think this will be used
                prompt prompt-mode display-default
                query-identifier
-               activation-gestures additional-activation-gestures
-               delimiter-gestures additional-delimiter-gestures)
+               (activation-gestures nil activatorsp)
+               (additional-activation-gestures nil additional-activators-p)
+               (delimiter-gestures nil delimitersp)
+               (additional-delimiter-gestures nil additional-delimiters-p))
   (declare (ignore insert-default replace-input active-p prompt prompt-mode
-                   display-default query-identifier
-                   activation-gestures additional-activation-gestures
-                   delimiter-gestures additional-delimiter-gestures))
+                   display-default query-identifier))
   (handler-bind ((abort-gesture
                    (lambda (condition)
                      ;; to give outer handlers a chance to say "I know
@@ -120,7 +120,12 @@
                       presentation-type-history-for-stream
                       real-history-type stream)))
                  (do-accept (args)
-                   (apply #'stream-accept stream real-type args)))
+                   (with-accept-activators
+                       (stream (or activation-gestures additional-activation-gestures)
+                               activatorsp additional-activators-p
+                               (or delimiter-gestures additional-delimiter-gestures)
+                               delimitersp additional-delimiters-p)
+                     (apply #'stream-accept stream real-type args))))
           (let* ((default-from-history (and (not defaultp) provide-default))
                  (history (get-history))
                  (results
@@ -157,24 +162,16 @@
 
 (defun accept-1 (stream type &rest args
                  &key (view (stream-default-view stream))
-                      (default nil defaultp)
-                      (default-type type)
-                      provide-default
-                      insert-default
-                      (replace-input t)
-                      history
-                      active-p
-                      prompt
-                      prompt-mode
-                      display-default
-                      query-identifier
-                      (activation-gestures nil activatorsp)
-                      (additional-activation-gestures nil additional-activators-p)
-                      (delimiter-gestures nil delimitersp)
-                      (additional-delimiter-gestures nil additional-delimiters-p))
+                      (default nil defaultp) (default-type type) display-default
+                      provide-default insert-default (replace-input t)
+                      history active-p prompt prompt-mode query-identifier
+                      activation-gestures additional-activation-gestures
+                      delimiter-gestures additional-delimiter-gestures)
   (declare (ignore args provide-default history active-p
                    prompt prompt-mode
-                   display-default query-identifier))
+                   display-default query-identifier
+                   activation-gestures additional-activation-gestures
+                   delimiter-gestures additional-delimiter-gestures))
   (let ((accepted-object nil)
         (accepted-type 'null)
         (initial-contents (cond
@@ -188,11 +185,6 @@
                                  ""
                                  (present-to-string default))))))
     (nest
-     (with-accept-activators (stream
-                              (or activation-gestures additional-activation-gestures)
-                              activatorsp additional-activators-p
-                              (or delimiter-gestures additional-delimiter-gestures)
-                              delimitersp additional-delimiters-p))
      (with-input-editing (stream :initial-contents initial-contents))
      (let ((zp (stream-zero-pointer stream))))
      (flet ((invoke-accept (stream)
