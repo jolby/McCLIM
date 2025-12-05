@@ -343,6 +343,12 @@
          (mark-line-feedback stream record start end))
        record :start start :end end))))
 
+;;; STREAM-READ-GESTURE unconditionally unparses the accept result, while cursor
+;;; movement will glide over atomic results (unreadable items).
+(defun ie-unparse-accept-result-p (item)
+  (and (accept-result-p item)
+       (not (accept-result-atomic item))))
+
 (defun update-cursor-position (cursor stream event)
   (let ((x (pointer-event-x event))
         (y (pointer-event-y event)))
@@ -351,7 +357,7 @@
       (smooth-set-position cursor 0)))
   ;; Unparse the accept result.
   (when-let ((item (smooth-item-after-cursor cursor)))
-    (when (accept-result-p item)
+    (when (ie-unparse-accept-result-p item)
       (smooth-delete-item cursor)
       (smooth-insert-line cursor (accept-result-items item))
       (redraw-input-buffer stream)
@@ -376,7 +382,7 @@
       ((noise-record-p item)
        (smooth-forward-item cursor)
        (ie-forward-object self buffer event numeric-argument))
-      ((accept-result-p item)
+      ((ie-unparse-accept-result-p item)
        (smooth-delete-item cursor)
        (let ((position (cluffer:cursor-position cursor)))
          (smooth-insert-items cursor (accept-result-items item))
@@ -394,7 +400,7 @@
       ((noise-record-p item)
        (smooth-backward-item cursor)
        (ie-backward-object self buffer event numeric-argument))
-      ((accept-result-p item)
+      ((ie-unparse-accept-result-p item)
        (smooth-erase-item cursor)
        (smooth-insert-items cursor (accept-result-items item))
        (ie-backward-object self buffer event numeric-argument))
@@ -411,7 +417,7 @@
       ((noise-record-p item)
        (smooth-forward-item cursor)
        (ie-delete-object self buffer event numeric-argument))
-      ((accept-result-p item)
+      ((ie-unparse-accept-result-p item)
        (smooth-delete-item cursor)
        (smooth-insert-items cursor (accept-result-items item))
        (ie-delete-object self buffer event numeric-argument))
@@ -428,7 +434,7 @@
       ((noise-record-p item)
        (smooth-backward-item cursor)
        (ie-erase-object self buffer event numeric-argument))
-      ((accept-result-p item)
+      ((ie-unparse-accept-result-p item)
        (smooth-erase-item cursor)
        (smooth-insert-items cursor (accept-result-items item))
        (ie-erase-object self buffer event numeric-argument))
