@@ -23,7 +23,7 @@
 
 ;;; B.2 Multiprocessing
 (pledge :variable *multiprocessing-p*)
-(declfun make-process (fun &key name))
+(declfun make-process (fun &key name &allow-other-keys))
 (declfun destroy-process (process))
 (declfun current-process nil)
 (declfun all-processes nil)
