@@ -520,8 +520,9 @@
                        (when (%stream-redraw-queued-p stream)
                          (redraw-input-buffer stream))
                        (if-let ((activator (stream-activator stream)))
-                         (prog1 activator
-                           (signal 'accelerator-gesture :event activator))
+                         (with-activation-gestures (activator)
+                           (signal 'accelerator-gesture :event activator)
+                           (return-from stream-read-gesture (values nil :eof)))
                          (apply #'call-next-method stream :peek-p nil args)))
                      (apply #'call-next-method stream :peek-p nil args))
                (cond
