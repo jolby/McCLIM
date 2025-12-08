@@ -102,15 +102,13 @@
   (let ((self stream))
     (setf (%stream-editor-record stream)
           (updating-output (stream :unique-id self)
-            (with-output-as-presentation (stream self 'standard-input-editing-stream
-                                                 :single-box t)
-              (flet ((present (self)
-                       (present self 'standard-input-editing-stream
-                                :stream stream :single-box t :sensitive nil
-                                :allow-sensitive-inferiors t)))
-                (if-let ((it (stream-input-sensitizer self)))
-                  (funcall it self #'present)
-                  (present self))))))))
+            (flet ((present (self)
+                     (present self 'standard-input-editing-stream
+                              :stream stream :single-box t :sensitive nil
+                              :allow-sensitive-inferiors t)))
+              (if-let ((it (stream-input-sensitizer self)))
+                (funcall it self #'present)
+                (present self)))))))
 
 (define-presentation-method present ((self standard-input-editing-stream)
                                      (type standard-input-editing-stream)
