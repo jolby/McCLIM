@@ -499,8 +499,11 @@
   (cond
     ((stream-rescanning-p stream)
      (smooth-backward-item (find-cursor stream :scan)))
-    ((stream-activator stream))
-    ((call-next-method))))
+    ((stream-activator stream)
+     (setf (%stream-rescanning-p stream) t)
+     gesture)
+    (t
+     (call-next-method))))
 
 (defmethod stream-discard-gesture ((stream standard-input-editing-stream) gesture)
   (with-accelerator-gestures (nil :override t)
@@ -513,8 +516,7 @@
         (edit-cursor (find-cursor stream :edit)))
     (flet ((handle-real-gesture ()
              (multiple-value-bind (gesture unavailable-reason)
-                 (if (or (%stream-rescanning-p stream)
-                         (stream-activator stream))
+                 (if (%stream-rescanning-p stream)
                      (progn
                        (setf (%stream-rescanning-p stream) nil)
                        (when (%stream-redraw-queued-p stream)
@@ -522,9 +524,11 @@
                        (if-let ((activator (stream-activator stream)))
                          (with-activation-gestures (activator)
                            (signal 'accelerator-gesture :event activator)
-                           (return-from stream-read-gesture (values nil :eof)))
+                           (return-from stream-read-gesture activator))
                          (apply #'call-next-method stream :peek-p nil args)))
-                     (apply #'call-next-method stream :peek-p nil args))
+                     (if (stream-activator stream)
+                         (return-from stream-read-gesture (values nil :eof))
+                         (apply #'call-next-method stream :peek-p nil args)))
                (cond
                  ((or (null gesture)
                       (abort-gesture-p gesture))
