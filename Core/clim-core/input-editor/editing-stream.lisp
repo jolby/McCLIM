@@ -550,9 +550,13 @@
                  ((accept-result-p gesture)
                   ;; Accept results may be picked by STREAM-ACCEPT.
                   (signal 'accelerator-gesture :event gesture)
-                  (input-editor-unparse gesture stream
-                                        :rescan t
-                                        :buffer-start (1- (stream-scan-pointer stream))))
+                  (if (ie-unparse-accept-result-p gesture)
+                      (let ((sp (1- (stream-scan-pointer stream))))
+                        (input-editor-unparse gesture stream
+                                              :rescan t
+                                              :buffer-start sp))
+                      (let ((obj (accept-result-object gesture)))
+                        (simple-parse-error "Unparsable accept result ~a." obj))))
                  ((accelerator-gesture-p gesture)
                   (smooth-backward-item scan-cursor)
                   (signal 'accelerator-gesture :event gesture)
