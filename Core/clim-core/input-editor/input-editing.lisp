@@ -144,10 +144,7 @@
                           (unless (= (stream-scan-pointer editing-stream)
                                      (stream-fill-pointer editing-stream))
                             (setf (stream-insertion-pointer editing-stream)
-                                  (stream-fill-pointer editing-stream))
-                            (reset-scan-pointer editing-stream sp)
-                            (return-from input-editing-rescan-loop
-                              (funcall continuation editing-stream)))))))))
+                                  (stream-fill-pointer editing-stream)))))))))
           ;; We nest PARSE-ERROR below RESCAN-CONDITION to ensure that
           ;; rescanning from inside it will work.
           (handler-bind* ((rescan-condition #'handle-rescan-condition)
