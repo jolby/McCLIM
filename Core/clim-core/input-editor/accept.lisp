@@ -186,7 +186,6 @@
                                  (present-to-string default))))))
     (nest
      (with-input-editing (stream :initial-contents initial-contents))
-     (let ((zp (stream-zero-pointer stream))))
      (flet ((invoke-accept (stream)
               (multiple-value-bind (object object-type)
                   (if defaultp
@@ -205,13 +204,20 @@
                   (unless defaultp
                     (simple-parse-error "Empty input for type ~S with no supplied default." type))
                   (setf accepted-object default accepted-type default-type)
-                  (presentation-replace-input* stream default default-type view :rescan nil)
+                  (presentation-replace-input*
+                   stream default default-type view :rescan nil)
                   (return-from accept-1
                     (values accepted-object accepted-type)))))))
      (with-input-context (type)
          (object object-type event options)
          (handler-bind ((input-not-of-required-type #'empty-input-handler))
            (invoke-accept stream)
+           ;; Below is not strictly necessary but it it groups parsed input into
+           ;; a single ACCEPT-RESULT, so during rescan we have less parsing.
+           ;; -- jd 2025-10-12
+           (when (and replace-input (input-editing-stream-p stream))
+             (presentation-replace-input
+              stream accepted-object accepted-type view :rescan nil))
            (values accepted-object accepted-type))
        ;; A presentation was clicked on, or something.
        (t
@@ -225,8 +231,8 @@
                    (not (stream-rescanning-p stream)))
           ;; Remove all items in the current chunk before inserting the new
           ;; result to avoid misleading text in the buffer.
-          (presentation-replace-input* stream object object-type view
-                                       :rescan nil :buffer-start zp))
+          (presentation-replace-input*
+           stream object object-type view :rescan nil))
         (return-from accept-1
           (values accepted-object accepted-type)))))
     (values accepted-object accepted-type)))

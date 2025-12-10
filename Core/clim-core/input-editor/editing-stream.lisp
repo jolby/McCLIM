@@ -584,39 +584,6 @@
         (prog1 (smooth-forward-item scan)
           (smooth-backward-item scan)))))
 
-;;; This method is responsible for processing accept results in the input buffer
-;;; and replacing text with newly parsed accept results.
-;;;
-;;; When the next gesture is an ACCEPT-RESULT that conforms to TYPE, then we
-;;; return it if it is delimited with a delimiter or an activator.
-;;;
-;;; If it is not delimited, then it means that either cursor is directly after
-;;; the token (next gesture is NULL), or there are more characters, so we need
-;;; to reparse the result.
-;;;
-;;; When the next gesture is an ACCEPT-RESULT that does not conform to TYPE, we
-;;; leave it in a buffer and call ACCEPT-1. This is to enable recursive accept
-;;; calls.
-;;;
-;;; Finally, when the call to ACCEPT-1 returns, we replace the current slice of
-;;; the input buffer with the new accept reuslt.
-;;;
-;;; For example consider that we are accepting a sequence of integers. The
-;;; delimiter is space, but the delimiter in the sequence is a comma. We will
-;;; denote accept results with [] and the cursor position with |.
-;;;
-;;; 1. Buffer: [[1],[2]],42 |   ; result conforms, but ",42 " is not a delimiter
-;;; 2. Buffer: [1],[2],42 |     ; unparse and call recursively (accept 'integer)
-;;; 3. Buffer: [1],[2],[42] |   ; we've successfully reparsed a new number
-;;; 4. Buffer: [[1],[2],[42]] | ; replace parsed items with the accept result
-;;; 5. Buffer: [[1],[2],[42]]|  ; result conforms, but the cursor moved
-;;; 6. Buffer: [1],[2],42|      ; unparse sequence and the last integer (!)
-;;;
-;;; Note that in 6. we unparse also the last integer, because there is no
-;;; delimiter in the end. This allows us to modify the number itself. Another
-;;; thing that is worth noting is that we retain the internal structure of the
-;;; accept result and reintroduce it back when we unparse. This is especially
-;;; important when accept results can't be parsed back. -- jd 2025-11-09
 (defmethod stream-accept ((stream standard-input-editing-stream) type
                           &rest args
                           &key (view (stream-default-view stream))
@@ -628,7 +595,7 @@
              (when (and (accept-result-p gesture)
                         (presentation-subtypep (accept-result-type gesture) type)
                         (= (stream-zero-pointer stream)
-                               (1- (stream-scan-pointer stream)))
+                           (1- (stream-scan-pointer stream)))
                         (or (delimiter-gesture-p next-gesture)
                             (activation-gesture-p next-gesture)
                             (null next-gesture)))
@@ -636,12 +603,7 @@
                  (values (accept-result-object gesture)
                          (accept-result-type gesture)))))))
     (handler-bind ((accelerator-gesture #'yoooooo))
-      (let ((sp (stream-scan-pointer stream)))
-        (multiple-value-bind (object type)
-            (apply #'accept-1 stream type args)
-          (presentation-replace-input stream object type view
-                                      :rescan nil :buffer-start sp)
-          (values object type))))))
+      (apply #'accept-1 stream type args))))
 
 
 ;;; The input editor may hold objects that are not characters. Most notably it
