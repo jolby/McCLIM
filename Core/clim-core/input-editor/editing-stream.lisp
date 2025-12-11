@@ -79,8 +79,7 @@
   (let ((cursor (stream-text-cursor stream)))
     (empty-stream-cursor stream cursor)
     (setf (cursor-position cursor)
-          (output-record-end-cursor-position (%stream-prompt-record stream)))
-    (fresh-line stream))
+          (output-record-end-cursor-position (%stream-prompt-record stream))))
   (setf (%stream-rescanning-p stream) nil)
   (redraw-input-buffer stream))
 
