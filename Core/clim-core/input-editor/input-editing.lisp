@@ -145,12 +145,13 @@
                                 (stream-fill-pointer editing-stream))
                        (setf (stream-insertion-pointer editing-stream)
                              (stream-fill-pointer editing-stream))))))))
-          ;; We nest PARSE-ERROR below RESCAN-CONDITION to ensure that
-          ;; rescanning from inside it will work.
+          ;; We put PARSE-ERROR below other conditions to ensure that we can
+          ;; rescan, abort and accelerate from STREAM-READ-NEXT-REAL-GESTURE.
+          ;; -- jd 2025-12-11
           (handler-bind* ((rescan-condition #'handle-rescan-condition)
-                          (parse-error #'handle-parse-error)
                           (abort-gesture #'handle-abort-gesture)
-                          (accelerator-gesture #'handle-accelerator-gesture))
+                          (accelerator-gesture #'handle-accelerator-gesture)
+                          (parse-error #'handle-parse-error))
             (return-from input-editing-rescan-loop
               (input-editing-rescan-step editing-stream continuation sp))))))))
 

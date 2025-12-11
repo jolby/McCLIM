@@ -269,7 +269,7 @@
 
 ;;; WITH-ROOM-FOR-GRAPHICS encloses noise and accept results to ensure that they
 ;;; counted as one element (instead of the string length). Otherwise the editing
-;;; stream and the output record indexes do not line up. -- jd 2025-11-12
+;;; stream and the output record indexes do not line up. -- jd 2025-12-11
 (defun replay-input-line (stream line)
   (labels ((write-noise-object (item stream)
              (with-room-for-graphics (stream :first-quadrant nil)
