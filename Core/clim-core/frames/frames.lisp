@@ -501,7 +501,9 @@
      &key command-parser command-unparser partial-command-parser
           (prompt "Command: "))
   ;; Give each pane a fresh start first time through.
-  (let ((needs-redisplay t))
+  (let ((needs-redisplay t)
+        (last-cursor-x nil)
+        (last-cursor-y nil))
     (loop
       ;; The variables are rebound each time through the loop because the
       ;; values of frame-standard-input et al. might be changed by a command.
@@ -532,30 +534,42 @@
                        #'command-line-read-remaining-arguments-for-partial-command
                        #'menu-read-remaining-arguments-for-partial-command))))
         (restart-case
-            (flet ((execute-command ()
+            (flet ((prompt-for-command ()
+                     (when interactorp
+                       (let ((cursor (stream-text-cursor frame-query-io)))
+                         (setf (cursor-visibility cursor) nil)
+                         ;; When the cursor didn't move, we don't need to print
+                         ;; the cursor again. This is to account for clicked
+                         ;; commands when the option :ECHO NIL is specified.
+                         ;; -- jd 2025-11-12
+                         (multiple-value-bind (cx cy) (cursor-position cursor)
+                           (when (and (eql cx last-cursor-x)
+                                      (eql cy last-cursor-y))
+                             (return-from prompt-for-command)))
+                         (fresh-line frame-query-io)
+                         (when prompt
+                           (with-text-style (frame-query-io +default-prompt-style+)
+                             (if (stringp prompt)
+                                 (write-string prompt frame-query-io)
+                                 (funcall prompt frame-query-io frame))
+                             (force-output frame-query-io)))
+                         (multiple-value-setq (last-cursor-x last-cursor-y)
+                           (cursor-position cursor)))))
+                   (execute-command ()
                      (when-let ((command (read-frame-command frame :stream frame-query-io)))
                        (setq needs-redisplay t)
                        (execute-frame-command frame command))))
               (when needs-redisplay
                 (redisplay-frame-panes frame)
                 (setq needs-redisplay nil))
-              (when interactorp
-                (setf (cursor-visibility (stream-text-cursor frame-query-io)) nil)
-                (when prompt
-                  (with-text-style (frame-query-io +default-prompt-style+)
-                    (if (stringp prompt)
-                        (write-string prompt frame-query-io)
-                        (funcall prompt frame-query-io frame))
-                    (force-output frame-query-io))))
+              (prompt-for-command)
               (unwind-protect (execute-command)
                 ;; The command may have set the frame's query I/O, in which case
                 ;; the values of FRAME-QUERY-IO and INTERACTORP would be
                 ;; outdated; the other stream variables could be outdated as
                 ;; well, but they are not used after executing the command.
                 (setf frame-query-io (frame-query-io frame)
-                      interactorp (typep frame-query-io 'interactor-pane)))
-              (when interactorp
-                (fresh-line frame-query-io)))
+                      interactorp (typep frame-query-io 'interactor-pane))))
           (abort ()
             :report "Return to application command loop."
             (if interactorp
