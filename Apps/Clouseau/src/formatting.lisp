@@ -112,6 +112,7 @@
 
 (defun call-with-section (body-thunk title-thunk stream)
   (with-preserved-cursor-x (stream)
+    (fresh-line stream)
     (with-style (stream :header)
       (funcall title-thunk stream))
     (fresh-line stream)

@@ -110,14 +110,13 @@
                             :object-style :hash-table-rehash-size)
         (format-place-cells stream object 'deep-reader-place 'hash-table-rehash-threshold
                             :label "Rehash Threshold"
-                            :object-style :hash-table-rehash-threshold))))
-
+                            :object-style :hash-table-rehash-threshold)))
+    (fresh-line stream))
   (with-room-for-graphics (stream)
-    (draw-hash-table-diagram stream object))
-
+    (draw-hash-table-diagram stream object)
+    (fresh-line stream))
   ;; Slots (not displayed by default)
   (call-next-method)
-
   (with-section (stream) "Entries"
     (with-placeholder-if-empty (stream)
       ((zerop (hash-table-count object)) ; TODO don't call count twice
