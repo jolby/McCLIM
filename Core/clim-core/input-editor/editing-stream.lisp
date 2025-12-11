@@ -263,10 +263,8 @@
                                                :cache-test (constantly t)
                                                :all-new (find line plan))
                         (replay-input-line self line)
-                        (if (cluffer:last-line-p line)
-                            (when (zerop (cluffer:item-count line))
-                              (write-char #\space self))
-                            (terpri self))))
+                        (unless (cluffer:last-line-p line)
+                          (terpri self))))
                     ibuf)
     (smooth-set-position scan sp)))
 

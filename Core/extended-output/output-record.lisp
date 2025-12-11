@@ -1952,7 +1952,7 @@ the associated sheet can be determined."
       (map-over-output-records
        (lambda (r)
          (let ((length (output-record-text-length r)))
-           (if (< text-index (+ index length))
+           (if (<= text-index (+ index length))
                (return-from position-from-text-index
                  (position-from-text-index stream r (- text-index index)))
                (incf index length)))
