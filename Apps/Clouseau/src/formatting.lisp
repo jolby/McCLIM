@@ -18,6 +18,8 @@
   (let ((old-x (stream-cursor-position stream)))
     (prog1
         (funcall thunk stream)
+      (fresh-line stream)
+      (finish-output stream)
       (setf (stream-cursor-position stream)
             (values old-x (nth-value 1 (stream-cursor-position stream)))))))
 
