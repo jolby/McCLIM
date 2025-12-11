@@ -155,8 +155,6 @@
                                :align-prompts t :label label
                                :initially-select-query-identifier initial-query))))
 
-;;; In order for this to work, the input-editing-stream must implement a
-;;; method for the nonstandard function `input-editing-stream-output-record'.
 (defun command-line-read-remaining-arguments-for-partial-command
     (command-table stream partial-command start-position)
   (declare (ignore start-position))
