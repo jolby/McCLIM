@@ -1,0 +1,84 @@
+#+title: Accepting Values
+#+author: Daniel Kochmański
+
+* Overview
+
+  The macro ~accepting-values~ is a macro for prompting data from the user in
+  a single dialog interface. Inside its body it intercepts calls to the
+  function ~accept~ and builds an interactive form for the user. For example
+  it may be invoked like this:
+
+  #+begin_src common-lisp
+    (accepting-values (stream)
+      (values (accept 'string  :prompt "Who are you?"     :query-identifier 'name)
+              (accept 'integer :prompt "How old are you?" :query-identifier 'age)))
+  #+end_src
+
+  Calls to ~accept~ are intercepted to call ~accept-present-default~ instead,
+  thanks to that invocation is not blocking and a full dialog may be created.
+  The body may be executed multiple times to update values and changed value
+  may impact other values. ~accept~ in body returns three values (instead of
+  two) and the third value is a boolean ~changedp~ telling whether the value
+  has been edited. For example:
+
+  #+begin_src common-lisp
+    (accepting-values (stream)
+      (multiple-value-bind (value ptype changedp)
+          (if (accept 'boolean :prompt "Are you a robot?")
+              (accept 'string :prompt "Please insert your ID code")
+              (accept 'string :prompt "Please tell me your name"))
+        (if changedp
+            (format stream "The last edit updated the value!~%")
+            (format stream "The last edit didn't update the value!~%"))
+        value))
+  #+end_src
+
+  Sometimes earlier forms are expected to depend on values accepted later in
+  the body. The option ~resynchronize-every-pass~ causes the body to be
+  executed twice when the value changes - first to propagate values in the
+  body and then to estabilish a "stable" body.
+
+  This means that in the example above the user will never see the message
+  ~The last edit updated the value!~ because when the value changes and the
+  body is executed (printing this message), the body is executed once more and
+  now ~changedp~ will be ~nil~ and ~The last edit didn't update the value!~
+  will be printed.
+
+  Each query must have unique identifier that may be explicilty passed as the
+  ~:query-identifier~ (it defaults to a value of the prompt). Identifiers must
+  be unique ~equal~-wise. Duplicated queries yield an undefined behavior.
+
+* Implementation
+
+McCLIM defines an encapsulating stream ~accepting-values-stream~ and adds a
+specialization for the generic function ~stream-accept~ to intercept calls to
+~accept~. The specialized method:
+
+- ensures a query record with a key ~query-identifier~
+- invokes the function ~prompt-for-accept~ to show the prompt
+- invokes the function ~accept-present-default~ to show the value
+
+When the query record is selected it is updated:
+
+- invokes the function ~prompt-for-accept~ to show the /active/ prompt
+- invokes the function ~accept-1~ to start the editing context (blocking)
+    
+After ~accept-1~ returns (either due to the abort gesture, or the activation
+gesture, or the query is deselected for other reason) it is important to see
+whether returned values conform to the presentation type.
+
+* Extending ACCEPTING-VALUES
+* Three flavors
+
+Accepting values dialog can materialize in three versions:
+- as an encapsulating stream (via ACCEPTING-VALUES :OWN-WINDOW NIL)
+- as a standalone frame      (via ACCEPTING-VALUES :OWN-WINDOW T)
+- as a standalone stream     (via :PANE :ACCEPT-VALUES)
+
+In all three cases we deal with resynchronization and we intercept calls to
+ACCEPT to construct dialogs.
+
+There is an important difference between using ACCEPTING-VALUES and a pane of
+type :ACCEPT-VALUES -- namely ACCEPTING-VALUES is synchronuous, that is we can
+take control and return it when we exit the dialog; while the dialog pane
+coexists with the rest of the application panes within a standard control loop.

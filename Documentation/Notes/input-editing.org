@@ -1,0 +1,1459 @@
+#+author: Daniel Kochmański
+#+title: Input Editing in McCLIM
+
+* Input Editor and its Typeout
+
+CLIM streams can be made into an input editor with a macro WITH-INPUT-EDITING.
+Moreover it is possible to show additional interactive information below the
+edited area with the macro WITH-INPUT-EDITING-TYPEOUT -- that content will be
+removed after editing.
+
+For example:
+
+#+begin_src lisp
+  (define-application-frame my-frame ()
+    ()
+    (:reinitialize-frames t)
+    (:pane :application :display-time nil
+           :text-margins '(:left 10 :top 10)))
+
+  (define-gesture-name :edit :pointer-button-press (:left :control)
+    :unique nil)
+
+  (define-presentation-action open-editor
+      (blank-area nil my-frame :gesture :edit :menu nil)
+      (object window)
+    (with-input-editing (window :initial-contents "Say something...")))
+#+end_src
+
+WITH-INPUT-EDITING macro is a looping construct that allows for a continuation
+to implement its own logic when parsing text. It is invoked after each buffer
+text change until the stream is activated. After that WITH-INPUT-EDITING returns
+values from the last invocation of the continuation.
+
+WITH-INPUT-EDITOR-TYPEOUT macro creates an area below the editor that may be
+used to present additional information that is not part of the buffer. The
+typeout will be erased when we exit the editor.
+
+INPUT-EDITOR-FORMAT function allows the user to insert inline prompt that is not
+part of the buffer. To query contents of the buffer use STREAM-INPUT-BUFFER.
+
+** Nested continuations
+
+Taking the last example, we find ourselves in an awkward situation where we
+start a second input editing prompt while the first editor is still present.
+McCLIM handles this situation gracefully and allows for changing the active
+editor as if these were sheets with separate repaint loops even in environments
+without multiprocessing support.
+
+Because Common Lisp does not have delimited continuations, this illusion has a
+certain drawback. Namely before we exit the input editing context all editing
+contexts must finish first, even if we activate the topmost input editor first.
+
+If we don't care about return values it is possible to perform non-local escape
+from the input editing context. It is also possible to create an input editing
+output record but doesn't start editing until it is focused.
+
+** Using the input sensitizer
+
+The input sensitizer is a function that may be associated with the input editing
+stream that is used to add user-specified wrapper to the editor display routine.
+It may be used for two purposes:
+
+- drawing decorations around the editor
+- finalizing the stream when it is closed
+
+The input sensitizer is called each time an input editing stream is redisplayed,
+notably also after it is closed after activation. For example this sensitizer
+will draw a border around the input editing record depending on its state:
+
+#+begin_src lisp
+  (defun sensitize-input (stream cont)
+    (surrounding-output-with-border
+        (stream :ink (if (open-stream-p stream) +dark-green+ +dark-red+)
+                :line-thickness 4)
+      (funcall cont stream)))
+#+end_src
+
+* Input Completion
+
+User input may be completed using a function COMPLETE-INPUT. The second argument
+for this function is a completer function that allows the processor to query for
+possible completions for the string. Usually a completer will be a closure over:
+
+- COMPLETE-FROM-POSSIBILITIES :: predefined set of completions
+
+  #+begin_src lisp
+    (defun try-complete-from-possibilities (stream)
+      (let ((months '(("January" :jan) ("February" :feb) ("March"     :mar)
+                      ("April"   :apr) ("May"      :may) ("June"      :jun)
+                      ("July"    :jul) ("August"   :aug) ("September" :sep)
+                      ("October" :oct) ("November" :nov) ("December"  :dec))))
+        (flet ((complete (so-far action)
+                 (complete-from-possibilities so-far months nil :action action)))
+          (complete-input stream #'complete))))
+  #+end_src
+
+- COMPLETE-FROM-GENERATOR :: dynamically generated set of completions
+
+  #+begin_src lisp
+    (defun try-complete-from-generator (stream)
+      (labels ((llm-slop (prompt0 prompt1)
+                 ;; Instead of LLM we should hook here aspell to do something _useful_.
+                 #+(or) (llm (format nil "** ~a ** ~a"))
+                 "I'm sorry, but as an AI language model, I can't generate that type of content.")
+               (generate (so-far suggester)
+                 (funcall suggester (generate-slop "Snarky completion" so-far) :snarky-response)
+                 (funcall suggester (generate-slop "Useful completion" so-far) :useful-response)
+                 (funcall suggester (generate-slop "Boring completion" so-far) :boring-response))
+               (complete (so-far action)
+                 (complete-from-generator so-far #'generate :action action)))
+        (complete-input stream #'complete)))
+  #+end_src
+
+Moreover there is a macro that expand to a call to COMPLETE-INPUT that allows
+putting suggestions directly in the code:
+
+- COMPLETING-FROM-SUGGESTIONS :: code-path derived completions
+
+  #+begin_src lisp
+    (defun try-complete-from-suggestions (stream)
+      (input-editor-format stream "suggestions> ")
+      (let ((ticks '(0 10 20 30 40 50 60 70 80 90 100)))
+        (completing-from-suggestions (stream)
+          (loop for (start end) on ticks
+                do (suggest (format nil "Range [~a ~a]" start end)
+                            (cons start end))))))
+  #+end_src
+
+* Parsing Commands
+
+The command parser is a good example illustrating recursive input editing
+interactions. Without getting much into details here's how it works:
+
+#+begin_src lisp
+  (with-input-editing (stream)
+    (accept 'command-name)
+    (accept 'command-args))
+#+end_src
+
+If we read objects from the text input, then objects will be separated with a
+delimiter. This means that it is ACCEPT responsibility to not trip on them.  It
+should be also possible to activate whole command at any point by using the
+activator gesture.
+
+- delimiter gesture finishes the current object read
+- activator gesture finishes the command object read
+
+* Output Selection
+
+- MAP-OVER-STRINGS function record :: maps indiscriminately and recursively over
+  all instances of DRAW-TEXT-OUTPUT-RECORD. 
+
+- MAP-OVER-AREA-STRINGS function stream record sx1 sy1 sx2 sy2 :: maps over all
+  instances of DRAW-TEXT-OUTPUT-RECORD that fall within the specified
+  region. The continuation is called with arguments:
+
+  #+begin_src lisp
+    (FUNCTION STREAM RECORD START END)
+  #+end_src
+
+- MAP-OVER-TEXT-CHUNKS function text-record &key (start 0 end) :: maps over
+  elements being children of TEXT-OUTPUT-RECORD. Note that these chunks, while
+  output records, are not displayed on the sheet - they are _unwrapped_ lines.
+
+- MAP-OVER-TEXT-ITEMS function text-record &key (start 0 end) :: maps over each
+  item (character or record) making the text output record.
+
+
+# XXX
+- input-sensitizer
+- accepting-values parameters
+- use propagate instead of note child changed
+- ie-stream should note about dimension change on new input
+- editing record should have initial size even when empty
+
+* Accepting Values
+
+Accepting values works in two passes.
+
+1. Displays queries and their current values using ACCEPT-PRESENT-DEFAULT. This
+function is invoked in an updating output context, so it should be only drawing.
+
+2. When the query is selected, the query record is removed and in its stead we
+call the function ACCEPT that requires user input. When the interaction is
+completed, the query is redisplayed with ACCEPT-PRESENT-DEFAULT again.
+
+There is a certain exception from this rule. ACCEPTING-VALUES allows for gadget
+queries. In this case a gadget is interactive from the beginning. It does not
+pose much problem, because it operates in its own repaint loop. In this case
+selecting the query may change input focus, but the query record is not removed.
+
+** Examples
+
+It is possible to use ACCEPTING-VALUES without manually creating a frame:
+
+#+begin_src lisp
+  (let ((view (make-instance 'clim:slider-view :orientation :horizontal)))
+    (accepting-values (t :own-window t)
+      (accept '(integer 0 10) :default 3 :view view :prompt "integer")))
+#+end_src
+
+* Remaining problems
+
+Not all issues must be fixed before merging.
+
+** Examples
+- accept-values :: resynchronize-every-pass (make-a-figure)
+- accept-values :: adding new exit buttons
+- accept-values :: adding new gadget views
+- accept-values :: creating own layout solver
+- input editor :: spreadsheet demo
+- input editor :: minimal text editor
+- complete-input :: completer demo
+- complete-input :: improve method browser (own window typeout?)
+
+** Documentation
+- [ ] with-input-editing
+  - [ ] complete-input
+    - [ ] prefix match
+    - [ ] fuzzy match
+  - [ ] with-input-editor-typeout
+- [ ] accepting values
+  - [ ] resynchronize every pass
+  - [ ] custom layouts
+  - [ ] dialog views
+  - [ ] standalone use
+- [ ] command parsers
+  - [ ] document that keyword arguments must have :DEFAULT value
+- [ ] completions
+  - [ ] with-complete-input-matcher
+  - [ ] :foo-possibilities syntactic sugar
+- [ ] system defaults
+  - [ ] add keyword (global) gestures to documentation and wiki
+  - [ ] document gradual view upgrading and dialog views in accept-values
+
+** DONE Input editing
+*** PASS the line baseline is fixed to the initial cursor size (should be computed)
+
+I will probably leave this non-critical issue for later. Not that fixing it is
+overly hard, but rather it is a lot of hairy code passages with text selection
+and rewrapping that I'm not willing to touch at the moment (especially that ie
+streams currently doesn't allow for varying text styles/sizes).
+
+*** DONE [2025-12-15 Mon] M-b and M-f should process noise and accept records
+Currently C-f and C-b skip noise records and unparse accept results, while M-f
+and M-b treats them as atoms. The latter should be used the same way as former.
+
+*** DONE [2025-12-10 Wed] abort gesture ignored inside STREAM-READ-UNTIL-ACTIVATED-P
+
+Steps to reproduce:
+1. run ie.lisp
+2. type more than two lines
+3. type the abort gesture
+
+*** DONE [2025-12-05 Fri] result parsed from string should be printed as this string
+1. open listener
+2. type ~(list 42)~ [ret]
+
+Observed: prompt is replaced with ~(LIST 42)~
+Expected: prompt should presented the same as the input string)
+
+*** DONE [2025-12-09 Tue] pointer selection does not blend with recursive sequence
+
+#+begin_src lisp
+  (in-package "CLIM-USER")
+
+  (defclass person () ())
+
+  (define-application-frame my-frame ()
+    ((person :initform (make-instance 'person) :reader person))
+    (:geometry :width 1280 :height 720)
+    (:panes (app :application
+                 :display-time t
+                 :borders nil
+                 :scroll-bars nil
+                 :background +light-blue+
+                 :display-function (lambda (frame stream)
+                                     (format stream "Person: ")
+                                     (clime:present* (person frame) stream)
+                                     (terpri stream)
+                                     (format stream "Integer: ")
+                                     (clime:present* 1337 stream)
+                                     (terpri stream)))
+            (int :interactor)))
+
+  (define-command (com-multi :name t :command-table my-frame)
+      ((seq '((sequence ((sequence (or person integer)) :separator #\,))
+              :separator #\;)))
+    (format t "select-sequence: ~a~%" seq))
+
+  (define-command (com-clear :name t :command-table my-frame) ()
+    (redisplay-frame-pane *application-frame* *standard-output* :force-p t)
+    (window-clear *standard-input*))
+
+  (find-application-frame 'my-frame)
+#+end_src
+
+steps to reproduce:
+1. working example: Multi[space]1,2;42,[click 1337],22;12[return]
+2. invalid example: Multi[space]1,2;42,[click 1337];12[return][return]
+
+observed: ((1 2) (42 1337) (2)) and requires activation gesture hit two times
+expected: ((1 2) (42 1337) (12)) and should require only one activation gesture
+
+The sequence acceptor does not pick up that we end the sequence immedietely
+after the accept result with a gesture #\; (and not 3 \,), hence it does not
+proceed to the external accept.
+
+Second variant:
+1. Multi [space][click 1337][return]
+
+observed: command parsed, but the line is not activated until second [return]
+expected: command is accepted
+
+*** DONE presentation-replace-input should retain the original string if any
+
+This is a matter of UX. When ACCEPT parses a new result, then it calls
+PRESENTATION-REPLACE-INPUT. We may then either PRESENT the accept result in
+redraw-buffer, or we could store the parsed text and print it instead (retaining
+the accept result object and type). The latter seems far more intuitive from the
+user perspective.
+
+*** DONE :echo nil does not work for the interactor
+
+#+begin_src lisp
+(in-package "CLIM-USER")
+
+(define-presentation-type echo-command ())
+(define-presentation-type nija-command ())
+
+(define-application-frame my-frame ()
+  ()
+  (:geometry :width 1280 :height 720)
+  (:panes (app :application
+               :display-time t
+               :borders nil
+               :scroll-bars nil
+               :background +light-blue+
+               :display-function
+               (lambda (frame stream)
+                 (declare (ignore frame))
+                 (present ":ECHO T" 'echo-command :stream stream)
+                 (terpri stream)
+                 (present ":ECHO NIL" 'nija-command :stream stream)
+                 (terpri stream)))
+          (int :interactor)))
+
+(define-command (com-tick :name t :command-table my-frame) ()
+  (format t "tock, ")
+  (finish-output))
+
+(define-presentation-translator act-echo-command
+    (echo-command (command :command-table my-frame) my-frame)
+    (object)
+  (values '(com-tick) '(command :command-table my-frame) '(:echo t)))
+
+(define-presentation-translator act-nija-command
+    (nija-command (command :command-table my-frame) my-frame)
+    (object)
+  (values '(com-tick) '(command :command-table my-frame) '(:echo nil)))
+
+(find-application-frame 'my-frame)
+#+end_src
+
+steps to reproduce:
+1. click ":ECHO NIL" - "tock" appears in the app pane and
+
+- expected :: interactor should not have any visible changes
+- observed :: (previously) was printed, (now) empty line is printed
+
+
+*** DONE accept-result is not unparsed correctly when we press ctrl last
+
+steps to reproduce:
+1. accept ((sequence integer) :separator #\,)
+2. type a few numbers, last one has more than one digit
+3. after the last number press control instead of space or #\,
+4. type C-b to navigate one element back
+
+expected: typing C-b goes before the last digit
+
+observed: after pressing control alone result is replaced with presentation and
+then C-b goes before the accept-result
+
+*** DONE [2025-12-05 Fri] edited line in listener is selectable
+Steps to reproduce:
+1. open listener
+2. type 42[ret]
+3. select the element in the last prompt
+
+Observed: inserts #<standard-input-editing-stream>
+Expected: either not selectable or form 42
+
+
+*** DONE editor unparses accept results too early
+1. present unreadable object on the screen
+2. select it with a pointer
+3. notice that it is immedietely unparsed (hence invalid)
+
+desired behavior: the element is not unparsed after clicking, only when the user
+navigates back to to it.
+
+this applies also to accept values prompts. see new argument in av-test
+
+#+begin_src common-lisp
+  (in-package "CLIM-USER")
+
+  (defclass person () ())
+
+  (define-application-frame my-frame ()
+    ((person :initform (make-instance 'person) :reader person))
+    (:geometry :width 1280 :height 720)
+    (:panes (app :application
+                 :display-time t
+                 :display-function (lambda (frame stream)
+                                     (format stream "Person: ")
+                                     (clime:present* (person frame) stream)
+                                     (terpri stream)
+                                     (format stream "Integer: ")
+                                     (clime:present* 1337 stream)
+                                     (terpri stream)))
+            (int :interactor)))
+
+  (define-command (com-select-person :name t :menu t :command-table my-frame)
+      ((arg 'person))
+    (format t "select-person: ~a~%" arg))
+
+  (define-command (com-accept-person :name t :menu t :command-table my-frame)
+      ()
+    (format t "accept-person: ~a~%" (accept 'person)))
+
+  (define-command (com-select-sequence :name t :menu t :command-table my-frame)
+      ((seq '((sequence integer) :separator #\,)))
+    (format t "select-sequence: ~a~%" seq))
+
+  (find-application-frame 'my-frame)
+
+#+end_src
+
+*** DONE rewrap puts input in a wrong position when we click presentation
+1. Type command "Select Person<space>"
+2. Press pointer button on a person in pane above (don't release it)
+
+   Expected: person is inserted at point.
+
+   Observed: the whole user input is moved to the right. The input is
+   reopsitioned correctly after the user releases the pointer button.
+
+#+begin_src lisp
+(in-package "CLIM-USER")
+
+(defclass person () ())
+
+(define-application-frame my-frame ()
+  ((person :initform (make-instance 'person) :reader person))
+  (:geometry :width 1280 :height 720)
+  (:panes (app :application
+               :display-time t
+               :display-function (lambda (frame stream)
+                                   (format stream "Person: ")
+                                   (clime:present* (person frame) stream)
+                                   (terpri stream)))
+          (int :interactor)))
+
+(define-command (com-select-person :name t :menu t :command-table my-frame)
+    ((arg 'person))
+  (format t "select-person: ~a~%" arg))
+
+(find-application-frame 'my-frame)
+#+end_src
+
+*** DONE cursor is selecting text when we click on another pane
+1. Type command "Select Person<space>"
+2. Press pointer button on a person in pane above (don't release it)
+3. Move pressed pointer to the left/right and observe the interactor
+
+Expected: cursor stays at position
+Observed: cursor moves with selection
+
+#+begin_src lisp
+(in-package "CLIM-USER")
+
+(defclass person () ())
+
+(define-application-frame my-frame ()
+  ((person :initform (make-instance 'person) :reader person))
+  (:geometry :width 1280 :height 720)
+  (:panes (app :application
+               :display-time t
+               :display-function (lambda (frame stream)
+                                   (format stream "Person: ")
+                                   (clime:present* (person frame) stream)
+                                   (terpri stream)))
+          (int :interactor)))
+
+(define-command (com-select-person :name t :menu t :command-table my-frame)
+    ((arg 'person))
+  (format t "select-person: ~a~%" arg))
+
+(find-application-frame 'my-frame)
+#+end_src
+
+*** DONE remove colors for accept results and noise strings
+
+this step is trivial and rather a cleanup than a bug.
+
+*** DONE replaced input sometimes is printed in a wrong place
+
+steps to reproduce:
+
+1. open modifier demo (to make issue more noticeable resize the window )
+2. right click on one of items, i.e ~defun~ and select [edit]
+
+observed: command com-edit-presentation is presented in interactor with a
+noticeable offset (i.e not immedietely after ~Command: ~)
+expected: the command is printed immedietely after the prompt
+
+** DONE Accepting values / accept
+*** DONE [2025-12-18 Thu] demo accept-popup doesn't pop
+*** PASS [2025-12-05 Fri] When calling ACCEPTING-VALUES from command prompt is active
+
+#+begin_src lisp
+(in-package "CLIM-USER")
+
+(defclass person () ())
+
+(define-application-frame my-frame ()
+  ((person :initform (make-instance 'person) :reader person))
+  (:geometry :width 1280 :height 720)
+  (:panes (app :application
+               :display-time t
+               :display-function (lambda (frame stream)
+                                   (format stream "Person: ")
+                                   (clime:present* (person frame) stream)
+                                   (terpri stream)))
+          (int :interactor)))
+
+(define-command (com-select-person :name t :menu t :command-table my-frame)
+    ((arg 'person))
+  (format t "select-person: ~a~%" arg))
+
+(find-application-frame 'my-frame)
+#+end_src
+
+Steps to reproduce:
+1. Type select person [return]
+2. Press C-c to cancel currently edited text field
+
+Observed: Prompt cursor gets back to the command line
+Expected: The command line is not active when AV is started, so no cursor
+
+*** DONE [2025-12-05 Fri] clicking a presentation produces unparsable string
+
+#+begin_src lisp
+(in-package "CLIM-USER")
+
+(defclass person () ())
+
+(define-application-frame my-frame ()
+  ((person :initform (make-instance 'person) :reader person))
+  (:geometry :width 1280 :height 720)
+  (:panes (app :application
+               :display-time t
+               :display-function (lambda (frame stream)
+                                   (format stream "Person: ")
+                                   (clime:present* (person frame) stream)
+                                   (terpri stream)))
+          (int :interactor)))
+
+(define-command (com-select-person :name t :menu t :command-table my-frame)
+    ((arg 'person))
+  (format t "select-person: ~a~%" arg))
+
+(find-application-frame 'my-frame)
+#+end_src
+
+Steps to reproduce:
+1. Type select person [return]
+2. Select with a pointer person in the top menu
+
+Observed: accepting values query is marked as invalid (in red)
+Expected: accepted values query is accepted as correct
+
+*** DONE [2025-12-05 Fri] Command typeout obscures ACCEPTING-VALUES
+
+#+begin_src lisp
+(in-package "CLIM-USER")
+
+(defclass person () ())
+
+(define-application-frame my-frame ()
+  ((person :initform (make-instance 'person) :reader person))
+  (:geometry :width 1280 :height 720)
+  (:panes (app :application
+               :display-time t
+               :display-function (lambda (frame stream)
+                                   (format stream "Person: ")
+                                   (clime:present* (person frame) stream)
+                                   (terpri stream)))
+          (int :interactor)))
+
+(define-command (com-select-person :name t :menu t :command-table my-frame)
+    ((arg 'person))
+  (format t "select-person: ~a~%" arg))
+
+(find-application-frame 'my-frame)
+#+end_src
+
+Steps to reproduce:
+1. Type "select person 1234" [return] (typeout "invalid input" shows)
+2. Navigate back to "select person" and remove reminder (C-k)
+3. Press [return]
+
+Observed: typeout persists and obscures the accepting values dialog
+Expected: typeout should disappear after navigation or when we start AV
+
+*** PASS [2025-12-18 Thu] :DISPLAY-DEFAULT NIL have no effect
+
+It is not clear to me whether display-default/insert-default applies to a prompt
+or to the input itself. Also this is not very important now, so postpone it.
+
+*** DONE pathname can't be accepted
+#+begin_src common-lisp
+  (clim:accepting-values (t :own-window t)
+    (clim:accept 'pathname :prompt "my pathname"))
+#+end_src
+*** DONE Options gadget-value gets confused
+Open accept values test
+Open gadgets example
+Select checkboxes back and fro
+observed: error
+*** DONE very slow accepting-values-gadgets demo
+demo creates new view for each execution. that's bad(!), but let's honor it.
+
+open av with gadgets in accepting values demo -- it grinds to a halt
+
+9bb0a656fe99aa50df5e50a61facee27543672bf is the first bad commit
+commit 9bb0a656fe99aa50df5e50a61facee27543672bf
+Author: Daniel Kochmański <daniel@turtleware.eu>
+Date:   Fri Oct 17 18:06:22 2025 +0200
+    accept-values: more robust updating-output around queries
+    
+    Now it is possible to change the query dialog between passes.
+ Core/clim-core/dialogs/accept-values.lisp | 50 +++++++++++++++++--------------
+ Core/clim-core/dialogs/dialog-views.lisp  | 10 ++-----
+ 2 files changed, 30 insertions(+), 30 deletions(-)
+
+*** DONE text field starts with selection mark active
+steps to reproduce:
+
+1. open accepting values demo
+2. accept with text field
+3. click on one field
+4. start typeing
+
+observed: selection is visible from the get go
+expected: selection is visible only after we drag the pointer over characters
+
+*** DONE line is not updated to account for size of gadgets
+
+Rather tricky, becaue we can't peek inside the gadget. Perhaps setup-gadget
+should call non-standard function that asks the gadget about a baseline?
+
+*** DONE it should be possible to deselect text accept prompt with a pointer gesture
+
+May be tricky, needs investigation. This is a regression compared to the old
+behavior. Steps to reproduce:
+
+1. open accepting values test
+2. select accepting tag
+
+observed: "a number" is activated and we can't select another prompt with a
+pointer until we activate the stream with [return]
+
+expected: it should be possible to select other prompts while editing.
+
+*** DONE input editing stream should eagerly create a new record
+
+accepting values first creates input editing stream and only later calls
+with-input-editing on it. we want for the record to be added in the same context
+that the stream was created, not in the context of the first (or later) use.
+
+*** WONT accepting values should merge with the current command table to enable translators
+The user should inherit in their command table from accept-values and pass it as
+the :COMMAND-TABLE option to ACCEPTING-VALUES.
+*** DONE implement missing accepting-values features
+- [X] exit-boxes
+- [X] spacing
+- [X] non-tabular output with align-prompts
+- [X] C-[ to return etc
+*** PASS implement :RESYNCHRONIZE-EVERY-PASS NIL
+This requires from us first to confine focus in the command loop boundaries. The
+more important aspect :RESYNCHRONIZE-EVERY-PASS t is implemented.
+
+** DONE Complete input
+*** DONE complete-input should have dynamically bound matchers to allow i.e fuzzy
+
+I've defined both prefix and fuzzy matchers and they do work fine with
+complete-input, but api does not present a way to customize these. We should
+introduce and document variables that are used for complete and possibilites.
+*** DONE completions in the typeout should be selectable with a pointer
+** DONE Command Processing
+*** PASS wrapping is not considered when we break the line for a new prompt
+Steps to reproduce:
+1. start with a small window
+2. type a long command
+
+Observed: the command after changing to an accept result is wrapped wholesale
+and it obscures the prompt in the next line
+Expected: rewrapping is done as for text and prompt should be below
+
+#+begin_src lisp
+  (define-application-frame av-cmd-test () ())
+
+  (define-av-cmd-test-command (com-test :name t)
+    ((a 'string)
+     (b 'integer)
+     &key
+     (c 'string)))
+
+  (find-application-frame 'av-cmd-test)
+#+end_src
+
+May be a bit hard, because accept results are presented as "single" records, so
+rewrap would need to descend recursively into sub-records. At the very least
+ensure that the prompt is fully below the command.
+
+*** DONE [2025-12-17 Wed] partial command reader should update command line
+
+When the partial command reader is invoked from the command line, even when it
+is ACCEPTING-VALUES dialog, it should replace the command at the prompt.
+
+I've additionally included an option ECHO in the ptype COMMAND.
+
+*** DONE [2025-12-18 Thu] adopt gradual scope for presentation types
+*** DONE [2025-12-16 Tue] what should we do with unsupplied keyword arguments
+
+#+begin_src lisp
+  (define-av-cmd-test-command (com-test :name t)
+      ((a 'string :prompt "Quakamola")
+       (b 'integer :prompt "Ficadira")
+       &key
+       (c 'string :prompt "Zoombina" :when (= b 13))
+       (d 'string))
+    (format t "~&~a ~a ~a~%" a b c d))
+#+end_src
+
+Considering the command above:
+
+1. Ensure ACCEPT-VALUES by activating after command name is inserted
+2. Insert required arguments
+
+- Expected: command finished
+- Observed: command reader goes for another pass, because c and d are unsupplied
+
+Values of C and D are *UNSUPPLIED-ARGUMENT-MARKER*, and since in AV we include
+them in the returned command, it is recognized as incomplete. We can avoid that
+by either passing both keyword arguments (what when B/=13 though?) or supplying
+:DEFAULT values. Now we have to decide whether:
+
+- we document that :default must be always passed to keyword arguments, and if
+  it is not make an error(?) at definition time
+
+- provide some default default value that is not that marker, so that the
+  command can be returned as complete, i.e *UNSUPPLIED-OPTIONAL-ARGUMENT-MARKER*
+
+- kill from the resulting command unsupplied keyword arguments
+
+I've decided to document that keyword args needs :DEFAULT option or otherwise
+they are mandatory.
+
+*** DONE accepting-values command processor does not present keyword parameters
+
+This is an older issue and was probably done for compatibility with menu
+arguments. Should be easy to fix.
+
+narrator: "but it wasn't"
+*** WONT [2025-12-17 Wed] keyword args must be optional in accepting-values
+When we read a partial command in accepting values, make sure that the user
+doesn't have to supply optional parameters.
+
+I've decided that keyword arguments are not optional if :default value is not
+explicitly supplied. This needs to be documented.
+*** DONE [2025-12-17 Wed] av partial command reader has invalid default values
+When we open AV partial reader, then reseting values after modifications doesn't
+work as expected. It does not bring the initial value, but rather the previous
+one.
+*** DONE aborting the command composition in the interactor does not close the editor line
+
+try typing "He" in the interactor and then abort with C-c
+
+- observed :: the aborted line still has (inactive) prompt that can be focused
+- expected :: the aborted line is closed
+
+when the command is successfully parsed, then the prompt is closed
+
+*** DONE Activating the stream before keyword arguments are processed does not work
+#+begin_src lisp
+  (define-boom-command (com-boom :name t) ((arg1 'boolean)
+                                           &key (arg-n 'integer))
+    (format t "yeah!~%"))
+  ;; type "boom yes[return]"
+#+end_src
+- expected :: command is activated, keywords happen only when we type delimiter
+- observed :: (keywords) is printed and we need to press return two more times
+*** DONE second argument after BOOLEAN parsing doesn't work as expected
+
+try parsing this from the interactor
+#+begin_src lisp
+  (define-boom-command (com-boom :name t) ((arg1 'boolean)
+                                           (arg2 'boolean)
+                                           &key (arg-n 'integer))
+    (format t "yeah!~%"))
+#+end_src
+
+- observed :: after typing the first argument, the parser resets and tries to parse
+the first argument again
+- expected :: after the first argument we should see the
+editor hint about the name of the next argument
+
+*** DONE command editing stream is not closed after we accept command
+*** DONE can't open accepting-values twice in the single interactor (bug!)
+*** DONE selected command is inserted twice in the inspector
+1. address demo
+2. select any name
+- observed :: com-select-address is printed twice in the interactor
+- expected :: either command is printed only once
+
+** DONE Other
+*** DONE Menu choose does not highlight entries
+*** WONT Right click on input editing stream does not show possibilities
+For now let's stick to the possibilities menu.
+*** DONE type (accept 'integer :trash) in the listener for a weird result
+
+*** DONE complete-input: Pathnames are incorrectly processed
+Typing /tmp/ in accepting-values box completes it to one of /tmp/ files. This is
+because, despite :ALLOW-ANY keyword, the activation gesture completes the input.
+
+*** DONE [10] accepting-values: default value and merge-default option
+
+Actually, you found this one here
+https://irclog.tymoon.eu/libera/%23clim?around=1765567571#1765567571:
+
+19:26:11jackdani1l for some reason ~/ is completed to any file in the home
+directory, but that's rather unrelated to input editing and accepting values
+themselves
+
+root pathname / is a perfectly good and legal pathname. Yet you can't insert it
+in an accepting-values (making it related). On my system it replaces it with
+/bin. but It goes further than that:
+
+- Create a file name "..test" in tmp with: touch /tmp/..test.
+- Now in accepting-tag demo, enter "/tmp/" in the pathname field and press
+  enter. Trailing slash will cause it be completed as /tmp/..test. But if you
+  select the field again, it will contain "/tmp/". This is a bug in
+  input-editing where it contains something else when selected, and entirely
+  different thing when you switch to another field.
+- Lets try to correct the input to just /tmp. This time it appends .test, making
+  it /tmp.test. This is a not okay. In fact, anything I enter after that will
+  have .test appended to it. This isn't just the visual glitch, if you OK the
+  dialog now, The .test appended pathname is what gets returned.
+
+jd: this comes from an interaction of how accepting-values passes the "last"
+value as a "default" to accept. Pathnames have an option MEGE-DEFAULT that
+defaults to true, so the last value is merged as a default for the new value:
+
+  (make-pathname "/tmp" :defaults "/tmp/..test") -> /tmp.test
+
+this is unrelated to weird completion when we type /tmp/ and we get the first
+available completion in the directory. The fix is to always use the initial
+default value.
+
+*** DONE [11] accepting-values: empty string is only initially accepted
+
+It might actually be related with above issue. This time focus on the string
+input of the accepting-tag demo. if you focus and press enter, it will accept
+empty string as valid string. which is fine.
+
+Now enter foo and press enter. the field now contains foo. But now you lose the
+ability to enter the empty string, On accetping empty input or even if you
+manually enter "", it gets replaced with foo. I'd consider it a bug.
+
+jd: the issue was not the value, but rather cache comparison -- we've captured
+the edited string, so it was always EQL to itself. Now we store in the cache its
+copy. I've also special-cased empty strings so that no input will be accepted.
+
+*** WONT [12] accepting-values: single ACCEPT without QUERY-IDENTIFIER signals error
+
+This is an intended behavior. I'm going to update only the error message.
+jd: I've provided more explicit error message.
+
+*** DONE [13] input-editing: typeout is not updated an each real gesture
+
+If in a listener prompt, I start typing with ), I get the error:
+
+[screenshot]
+
+Which is expected. The problem is if I delete ')' and start entering the correct
+form, the error persists and doesn't go away until I submit the form.
+
+*** DONE [14] accepting-values: use less confusing buttons [OK] and [Cancel]
+
+This isn't really a bug, but more a UX issue.
+
+The previous labels for exit boxes of accepting-values dialog were OK and Exit
+(from memory). OK can be considered "affirmative", while Exit denotes
+"negative".
+
+- The current Labels for the exit boxes of accepting values are [Exit] and
+  [Abort]. However, I'd consider both to be "negative" in meaning. I'd suggest
+  OK and Cancel, as this is a norm everywhere else.
+
+:exit and :abort are mentioned in the documentation as values, but alright.
+
+- Plus, I'd really want them to be actual push buttons, if too much work, then
+  at the very least the bordered boxes as they were previously.
+
+I'll keep it as is for now. surrounding-output-with-border is riddled with
+alignment and repaint region issues. We could draw a rectangle and on top of it
+the label, but everything else looks textual by default in av and that would be
+be inconsistent.
+
+*** DONE [15] output destination field doesn't have a conforming default value
+
+When running a command with keyword (typing just the command name and enter)
+like show directory in listener, no matter what I enter in the output
+destination field, it doesn't accept it. Therefore I have no idea how to
+successfully run show directory.
+
+
+*** TODO [16] clouseau regression in "evaluate a form in this context"
+
+Clouseau commands like "Evaluate a form in this context" or "Set value of place"
+are broken. We end up in a situation where we can enter the argument, but the
+interactor thinks we haven't entered the command yet.
+
+*** TODO [17] :MENTIONED-DEFAULT in accept not implemented
+
+Listener command "Show Generic Function" Gives error:
+Unknown &KEY argument: :MENTIONED-DEFAULT
+
+*** TODO form in listener is badly aligned
+
+> (accepting-values (t) C-j (accept 'integer :query-identifier))
+
+After we type the last #\), the form is replaced by the presentation and it is
+badly aligned, the next line is partially obsucred by it.
+
+*** TODO listener should insert fresh line after reading the form
+
+Type in the listener ~(accept 'integer)~. The prompt will show in the same
+line. Think whether it is desired behavior or not.
+
+*** TODO presentation history is not working in the listener
+
+Previously we could use previous expressions by using a gesture M-p (although
+navigation backwards with M-n did not work).
+
+* Musings
+** Input activation invariants (WITH-INPUT-EDITING)
+
+Consider the following snippet:
+
+#+begin_src lisp
+  (with-input-editing (stream)
+    (with-input-editing (stream)
+      (values (read-line stream)
+              (read-line stream))))
+#+end_src
+
+And the following assumptions:
+- #\newline terminates the loop in accept-LINE
+- #\return and #\@ are stream activation gestures
+- there is a presented "line" that can be selected with a pointer
+- input editor processes (#\j :control) to #\newline
+- input editor processes #\return to #\newline
+
+When I'm saying that a gesture is "read", then I mean that it is returned by
+STREAM-READ-GESTURE, while when I'm saying that it is "invoked" then I mean that
+the gesture has been interactively invoked by the user or programmatically.
+Interactive gestures in snippets will be enclosed in braces, like "This{@}f" at
+the insertion pointer position. Another exampel to denote order "This{@}{bar}".
+
+*** Case 1: trailing data
+
+User types "Foo{C-j}Bar{C-j}xyz{:return}". Note that there are some additional
+gestures after both read-line calls finish. This means that the input editing
+loop should work like:
+
+#+begin_src lisp
+  (loop (funcall continuation stream)
+        (stream-read-until-activated-p stream))
+#+end_src
+
+- decision :: continue reading until the stream is activated
+- rationale :: reading two lines without an activation gesture will lead to
+  infinite recursion (read two lines and loop over) without blocking
+
+*** Case 2: trailing data - junk not allowed
+
+But what if we want to signal an error when there is trailing data? The
+continuation will look like this:
+
+#+begin_src lisp
+  (with-input-editing (stream)
+    (let ((line-1 (read-line stream))
+          (line-2 (read-line stream))
+          (next-gesture (stream-read-gesture stream :peek-p t)))
+      (unless (activation-gesture-p next-gesture)
+        (simple-parse-error "Junk at the end of the buffer."))
+      (values line-1 line-2)))
+#+end_src
+
+- "Foo\n{@}Bar\n"    :: success, next-gesture is :return
+- "Foo\nBar\n{@}"    :: success, next-gesture is :return
+- "Foo\nBar\nxyz{@}" :: failure (junk)
+- "Foo\nBar{@}"      :: failure, (eof)
+
+- decision :: activation gesture moves the IP to the end of the buffer so that
+  scanning can continue until the end
+- rationale :: without moving the IP the continuation would do a short read and
+  block waiting for input (user would need to move IP to the end and activate)
+
+*** Case 3: ambiguous activatation gesture
+
+- "Foo\nBar{:return}" :: ambiguous, :return would be processed as #\newline
+- "Foo\n{:return}Bar" :: ambiguous - insert newline in the middle or end?
+- "Foo\n{:return}" :: ambiguous - should we insert a newline or signal eof?
+
+- decision :: activation gestures are not inserted into the input buffer
+- rationale :: putting activators into the input buffer will add unnecessary
+  clutter to the displayed line (i.e "Clear@") and introduce ambiguities.
+
+Note: The user needs to ensure that there are no collissions between input and
+activation gestures, or provide alternative means (i.e ~C-j~ for a line break).
+
+- decision :: while activation gesture is not in the input buffer, it will be
+  returned at the end. If we read past the activation gesture, then NIL will be
+  returned. For example "X{@}": read1=X, read2=@, read3=nil, read4=nil, ...
+- rationale :: some continuations will anticipate the delimiter or the activator
+
+
+
+** Input delimiting invariants
+
+Consider the following snippet:
+
+#+begin_src lisp
+  (defclass person () ())
+  (let* ((basic-type `(or person integer))
+         (inner-type `((sequence ,basic-type) :separator #\,))
+         (outer-type `((sequence ,inner-type) :separator #\;)))
+    (accept outer-type))
+#+end_src
+
+That will parse input "32,12;#<person>,33;#<person>;42;#<person>{:return}" to:
+
+#+begin_example
+((32 12)
+ (#<person> 33)
+ (#<person>)
+ (42)
+ (#<person>))
+#+end_example
+
+Notice that:
+- this is a recursive accept invocation
+- there are two types of delimiters
+- some input comes from the pointer gestures
+- the instance of class PERSON can't be presented readably
+
+Unlike the previous section, we don't manually test for activation gestures.
+Here we invoke ACCEPT. This means that we will deal with ACCEPT-RESULT instances
+and that delimiters are handled transparently to the user. I'll try to explain
+inner workings for processing delimiters and accept results in McCLIM by
+exploring various edge cases.
+
+*** ACCEPT implementation for the input editor
+
+~accept~ is specified as a trampoline ~accept -> stream-accept -> accept-1~.
+The middle function ~stream-accept~ can be specialized to the stream. That's
+where the input editing stream inserts itself. Pseudocode looks like this:
+
+#+begin_src lisp
+  (defun accept (type &key stream)
+    (with-activation-and-delimiter-gestures ()
+      (stream-accept stream type)))
+
+  (defmethod stream-accept ((stream input-editing-stream) type)
+    (flet ((process-accept-result (condition)
+             (when (acceptable-result-p condition)
+               (return-from stream-accept (values result type)))))
+      (handler-bind ((accelerator-gesture #'process-accept-result))
+        (accept-1 stream type))))
+
+  (defun accept-1 (stream type)
+    (with-input-editing (stream)
+      (with-input-context (type)
+          (object object-type)
+          (funcall-presentation-gf accept type stream)
+        ;; A presentation was selected with a pointer.
+        (t (return-from accept-1 (values object object-type))))))
+#+end_src
+
+*** Question 1: where to transform parsing results to ACCEPT-RESULT
+
+Transformation to ACCEPT-RESULT is performed in PRESENTATION-REPLACE-INPUT. The
+specification says that ACCEPT-1 estabilishes WITH-INPUT-CONTEXT and replaces
+the result when it is clicked, _unless_ :ECHO is false. The option "echo" is
+retunred from the clicked presentation translator, so it is accessible only in
+the HANDLER estabilished in WITH-INPUT-CONTEXT.
+
+- decision :: it is ACCEPT-1 responsibility to call PRESENTATION-REPLACE-INPUT
+- rationale :: only ACCEPT-1 has access to all relevant context information
+
+*** Question 2: how to handle :echo nil in a nested editing context
+
+The requirement for :echo nil comes from the command accelerator translators in
+genera, to not show the selected command in the listener. The nested editing
+context is not considered in genera documentation and doesn't make much sense,
+because since the element is not inserted into the buffer, it disappears on the
+first rescan.
+
+- decision :: faithfully implement :echo t
+- rationale :: following the specification is the safest, we may treat
+  translators with :echo nil in a nested context as a known footgun
+
+
+** The lexical scope of command argument presentation types
+The lexical scope of presentation types for command arguments is not specified
+in CLIM II. That makes it possible to write ambiguous command definitions, i.e:
+
+#+begin_src lisp
+  (define-av-cmd-test-command (com-letty :name t)
+      ((a '(member integer string) :prompt "Quakamola")
+       (b `(eql ,c))
+       (c a)
+       &key
+       (d '(member integer string))
+       (e a)
+       (f 'integer :when (integerp b))
+       (g 'integer :when :constantly-true)
+       (h 'integer :when (arbitrary-predicate))
+       (i c)
+       (j d)
+       (k 'integer :when (integerp f)))
+    (format t "~&~a~%" (list a b c d e f g h i j k)))
+#+end_src
+
+Note that:
+0. A specification is well specified
+1. B ptype depends on a value of required argument specified later
+2. C ptype depends on a value of required argument specified earlier
+3. D ptype is independent of required arguments
+4. E ptype depends on one of required arguments
+5. F :WHEN clause depends on one of required arguments
+6. G :WHEN clause can be resolved at compile time
+7. H :WHEN clause may be resolved only at runtime
+8. I ptype depends on one of required arguments
+9. J ptype depends on one of keyword arguments
+A. K :WHEN clause depends on one of keyword arguments
+
+*** Undefined Extent
+
+In this case specification of arguments B, C, E, I, J and K have undefined
+behavior, because the scope for evaluating their presentation type is not
+specified.
+
+CLIM II specification says about the :WHEN clause in keyword argument
+specification: "and form cannot use the values of other keyword arguments". It
+is still an undefined behavior, because if we assume a minimal extent, then the
+referenced F is _not_ the keyword argument value, but from the outer scope.
+
+*** Minimal Extent
+
+Presentation types of required arguments are evaluated in a lexical scope where
+their variables are not bound.
+
+Presentation types of keyword arguments are evaluated in a lexical scope where
+their variables are not bound.
+
+Keyword arguments are accepted only after all required arguments are supplied.
+
+#+begin_src lisp
+  (let ,all-ptypes
+    (let ,req-args
+      (accept-req-args)
+      (when (all-req-args-p)
+        (let ,key-args
+          (accept-available-key-args)))))
+#+end_src
+
+If we assume a null lexical scope the following will lead to an error:
+- B references unbound variable C
+- C references unbound variable A
+- E references unbound variable A
+- I references unbound variable B
+- J references unbound variable D
+- K references unbound variable F
+
+- cons :: can't define presentation types implicit from argument values
+- pros :: all presentation types are known at compile time, clear semantics
+
+*** Medium Extent
+
+Presentation types of required arguments are evaluated in a lexical scope where
+their variables are not bound.
+
+Presentation types of keyword arguments are evaluated in a lexical scope where
+their variables are not bound, but required argument variables are bound.
+
+Keyword arguments with :WHEN clause that is a constant expression that returns
+true are always present. Keyword arguments with :WHEN evaluated at runtime are
+included after all required arguments are accepted.
+
+#+begin_src lisp
+  (let ,req-ptypes
+    (let ,req-args
+      (accept-req-args)
+      (if (all-req-args-p)
+          (let ,key-ptypes
+            (let ,key-args
+              (accept-available-key-args)))
+          (let ,key-ptypes
+            (let ,key-args
+              (accept-constant-key-args))))))
+#+end_src
+
+If we assume a null lexical scope the following will lead to an error:
+- B references unbound variable C
+- C references unbound variable A
+- E presentation type is invalid (*UNSUPPLIED-ARGUMENT-MARKER*)
+- I presentation type is invalid (*UNSUPPLIED-ARGUMENT-MARKER*)
+- J references unbound variable D
+- K violates the specification by referencing a keyword argument F
+
+- cons :: can't define presentation types implicit from required argument
+  values, constant keyword arguments must anticipate required arguments that are
+  not supplied yet and have a value *UNSUPPLIED-ARGUMENT-MARKER*
+
+- pros :: required presentation types are known at compile time, (subjectively)
+  more intuitive correspondence between keyword and required arguments, dynamic
+  presentation types of keyword arguments based on values of required arguments
+
+*** Gradual Extent
+
+Presentation types of required arguments are evaluated in a lexical scope where
+_previous_ variables are bound.
+
+Presentation types of keyword arguments are evaluated in a lexical scope where
+their variables are not bound, but required argument variables are bound.
+
+#+begin_src lisp
+  (macrolet ((with-req-bindings ((arguments &key nest) &body body)
+               `(let* ,(mapcar (lambda (arg-spec)
+                                 (destructuring-bind (arg ptype . opts) arg-spec
+                                   `(,arg (accept ,ptype ,@opts))))
+                        arguments)
+                  ,@body))
+             (with-key-bindings ((arguments &key nest) &body body)
+               `(let ,(mapcar (lambda (arg-spec)
+                                (destructuring-bind (arg ptype . opts) arg-spec
+                                  (if (constantly-true (getf opts :when t))
+                                      `(,arg (accept ,ptype ,@opts))
+                                      `(,arg (if (and ,all-req-args-p ,when)
+                                                 (accept ,ptype ,@opts)
+                                                 (default-value arg-spec))))))
+                       arguments)
+                  ,@body)))
+    (with-req-bindings (required-args)
+      (with-key-bindings (keyword-args)
+        t)))
+#+end_src
+
+- B presentation type is invalid, because it references unbound variable C
+- J presentation type is invalid, because it references unbound variable D
+- K presentation type is invalid, because it references unbound variable K
+
+- cons :: not very obvious implementation
+- pros :: readable expansion, intuitive behavior, sanely dependent types
+
+
+*** Large Extent
+
+Presentation types of required arguments are evaluated in a lexical scope where
+their variables are bound.
+
+Presentation types of keyword arguments are evaluated in a lexical scope where
+their variables are bound, and required argument variables are bound.
+
+#+begin_src lisp
+  (let ,req-args
+    (let ,req-ptypes
+      (accept-req-args)
+      (if (all-req-args-p)
+          (let ,key-args
+            (let ,key-ptypes
+              (accept-available-key-args)))
+          (let ,key-args
+            (let ,key-ptypes
+              (accept-constant-key-args))))))
+#+end_src
+
+- C presentation type is invalid (*UNSUPPLIED-ARGUMENT-MARKER*)
+- E presentation type is invalid (*UNSUPPLIED-ARGUMENT-MARKER*)
+- I presentation type is invalid (*UNSUPPLIED-ARGUMENT-MARKER*)
+- J presentation type is invalid (*UNSUPPLIED-ARGUMENT-MARKER*)
+- K violates the specification by referencing a keyword argument F
+
+- cons :: presentation types are not known at compile time, co-dependent
+  arguments must anticipate *UNSUPPLIED-ARGUMENT-MARKER* values, propagating
+  presentation type changes may sometimes require arbitrary number of passes
+
+- pros :: highly dynamic behavior
+
+*** Maximal Extent
+
+Presentation types of required arguments are evaluated in a lexical scope where
+their variables are bound, and keyword argument variables are bound.
+
+Presentation types of keyword arguments are evaluated in a lexical scope where
+their variables are bound, and required argument variables are bound.
+
+#+begin_src lisp
+  (let ,all-args
+    (let ,all-ptypes
+      (accept-req-args)
+      (if (all-req-args-p)
+          (accept-available-key-args)
+          (accept-constant-key-args))))
+#+end_src
+
+- cons :: presentation types are not known at compile time, co-dependent
+  arguments must anticipate *UNSUPPLIED-ARGUMENT-MARKER* values, propagating
+  presentation type changes may sometimes require arbitrary number of passes,
+  unintuitive correspondence between keyword arguments and required arguments
+
+- pros :: the highest level of dynamism where even requried argument
+  presentation types may refer keyword argument values
+
+
+*** Verdict
+
+A conforming program should assume ~undefiend-extent~ because the exact behavior
+is not specified.
+
+McCLIM implements ~gradual-extent~ to allow useful programming techunique where
+earlier arguments narrow down possible presentation types of later arguments. If
+such reference takes place, it is important for the programmer to anticipate
+that such argument is unsupplied. Here is an example:
+
+#+begin_src lisp
+  (defparameter *db*
+    '((:turtleware "Jack" "Daniel" "A" "L" "J")
+      (:hypertronic "Minion 1" "Minion 2" "Minion 3" "Alex")
+      (:mictech "Sword" "Fish" "Grendel" "Glenda")
+      (:mata "Villain 1" "Villain 2" "Villain 3" "Jack")))
+
+  (defun mappend (function &rest lists)
+    (loop for results in (apply #'mapcar function lists)
+          append results))
+
+  (defun all-companies ()
+    (mapcar #'car *db*))
+
+  (defun all-people ()
+    (remove-duplicates (mappend #'cdr *db*) :test #'equal))
+
+  (defun companies (person)
+    (loop for (company . employees) in *db*
+          when (member person employees :test #'equal)
+            collect company))
+
+  (defun employees (company)
+    (cdr (assoc company *db*)))
+
+  (defun unsupplied-p (arg)
+    (eql arg *unsupplied-argument-marker*))
+
+  (define-application-frame av-cmd-test () ())
+
+  (define-command (com-pick-person :name t :command-table av-cmd-test)
+      ((company `(member ,@(all-companies))
+                :view +option-pane-view+)
+       (person (if (unsupplied-p company)
+                   `(member ,@(all-people))
+                   `(member ,@(employees company)))
+               :view +option-pane-view+)
+       &key
+       (status `(member :peon :troll :warrior :warlock)
+               :default :peon
+               :view +option-pane-view+)
+       (extras 'boolean :prompt "Willingly evil?" 
+                        :view +toggle-button-view+
+                        :default nil
+                        :when (eql company :mata)))
+    (format t "~&~a: ~a ~a ~a~%" company person status extras))
+#+end_src
+
+In this case the required argument type for ~person~ depends on the value of a
+company and the keyword argument ~extra~ shows only when the company is ~:MATA~.
+
+*** Against ~large-extent~ and ~maximal-extent~
+
+It may be tempting to decide on ~large-extent~ or ~maximal-extent~, but then
+recursive dependencies could arise, like:
+
+#+begin_src lisp
+  (define-command (com-pick-person :name t :command-table av-cmd-test)
+      ((company (if (unsupplied-p person)
+                    `(member ,@(all-companies))
+                    `(member ,@(companies person)))
+                :view +option-pane-view+)
+       (person (if (unsupplied-p company)
+                   `(member ,@(all-people))
+                   `(member ,@(employees company)))
+               :view +option-pane-view+))
+    (format t "~&~a: ~a~%" company person))
+#+end_src
+
+While attractive at a first glance, it is ridded with problems:
+
+- when we select a company, we lock people to its employes
+- since a person is locked to one of company employees, the only companies that
+  can be picked is the chosen company and eventually some other if a person
+  works in two places
+
+In effect we can't go back (unless we reset the field in accepting-values). The
+crux compes from the fact that in ACCEPTING-VALUES partial command reader we may
+edit elements in any order.
+
+One can also imagine some infinitely recursive definitions that either are
+incomplete (because we execute only one pass), or never finish because we
+reparse arguments, update ptypes, reparse arguments, update ptypes...
+
+While mutually dependent arguments could be useful, they have too many footguns,
+so I'm strongly against ~large-extent~ and ~maximal-extent~.
+
+*** Against ~minimal-extent~ and ~medium-extent~
+
+~minimal-extent~ and ~medium-extent~ have an interesting property that in both
+required arguments could be known at definition time. That aspect could tempt
+the implementor to make commands specializable generic function. That would not
+work well, because presentation types doesn't have strict tree hierarchy like
+classes, so in many cases it would be impossible to compute the deffective
+method, because the precedence between types can't be decided. For example:
+~(integer 3 5)~ vs ~(integer 4 8)~.
+
+Out of the two, ~medium-extent~ is more appealing than ~minimal-extent~ because
+it allows customizing keyword argument presentation types, and that seems rather
+useful. For example we may decide on the coordinate system in one of required
+parameters, and then accept a sequence of coordinates in desired format as keys.
+
+In any case both are too limiting to cater to the use case in the example above.
+It is opinionated, and if I had decided against it, I'd pick the ~medium-extent~.
+
+All three ~minimal-extent~, ~medium-extent~ and ~gradual-extent~ avoid
+referencing keyword arguments from other keywords arguments, hence violating the
+specification as with the K variable in the example is impossible syntactially.
