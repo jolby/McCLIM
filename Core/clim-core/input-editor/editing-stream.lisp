@@ -268,13 +268,21 @@
                     ibuf)
     (smooth-set-position scan sp)))
 
+;;; WITH-ROOM-FOR-GRAPHICS encloses noise and accept results to ensure that they
+;;; counted as one element (instead of the string length). Otherwise the editing
+;;; stream and the output record indexes do not line up. -- jd 2025-11-12
 (defun replay-input-line (stream line)
   (labels ((write-noise-object (item stream)
-             (apply #'format stream
-                    (noise-string-format-string item)
-                    (noise-string-format-args item)))
+             (with-room-for-graphics (stream :first-quadrant nil)
+               (apply #'format stream
+                      (noise-string-format-string item)
+                      (noise-string-format-args item))))
            (write-value-object (item stream)
-             (try-present-acceptably item stream))
+             (with-room-for-graphics (stream :first-quadrant nil)
+               (if (accept-result-atomic item)
+                   (try-present-acceptably item stream)
+                   (do-sequence (item (accept-result-items item))
+                     (write-item item stream)))))
            (write-item (item stream)
              (typecase item
                (character (stream-write-char stream item))
@@ -283,9 +291,8 @@
                (otherwise (stream-write-string stream
                                                (present-to-string item)))))
            (replay-noise-object (item stream)
-             (with-room-for-graphics (stream :first-quadrant nil)
-               (with-text-face (stream :italic)
-                 (write-noise-object item stream))))
+             (with-text-face (stream :italic)
+               (write-noise-object item stream)))
            (replay-value-object (item stream)
              (let ((ink (cond
                           ((accept-result-acceptable-p item)
