@@ -47,7 +47,7 @@
     (multiple-value-bind (string successp object nmatches possibilities)
         (funcall function so-far action)
       (declare (ignore string successp object))
-      (if (zerop nmatches)
+      (if (or (null nmatches) (zerop nmatches))
           (with-text-face (stream :italic)
             (format stream "No matching possibilities..."))
           ;; Similar to format-textual-list, but this one wraps text.
@@ -133,7 +133,7 @@
                      (multiple-value-bind (string successp object nmatches)
                          (funcall function so-far action)
                        (if (string= string so-far)
-                           (when (> nmatches 1)
+                           (when (and nmatches (> nmatches 1))
                              (unless possibilities-displayed-p
                                (toggle-possibilities)))
                            (replace-input-string string))
