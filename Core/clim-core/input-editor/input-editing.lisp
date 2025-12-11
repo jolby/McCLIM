@@ -72,15 +72,17 @@
 ;;; the rescan will be signaled. Otherwise we wait until the stream is activated
 ;;; and fix the scan pointer to the position immedietely after the continuation
 ;;; returned. It is necessary to not confused the caller in recursive edit.
-(defun stream-activated-p (editing-stream &optional (delimited-too t))
-  (or (and delimited-too (stream-delimiter editing-stream))
-      (stream-activator editing-stream)))
+(defun stream-activated-p (editing-stream)
+  (stream-activator editing-stream))
 
 (defun stream-read-until-activated-p (editing-stream &optional (delimited-too t))
-  (letf (((stream-scan-pointer editing-stream)
-          (stream-fill-pointer editing-stream)))
-    (loop until (stream-activated-p editing-stream delimited-too)
-          do (stream-read-gesture editing-stream))))
+  (when (and delimited-too
+             (delimiter-gesture-p (stream-read-gesture editing-stream :peek-p t)))
+    (return-from stream-read-until-activated-p))
+  (setf (stream-scan-pointer editing-stream)
+        (stream-fill-pointer editing-stream))
+  (loop until (stream-activated-p editing-stream)
+        do (stream-read-gesture editing-stream)))
 
 (defvar *input-editing-stream* nil)
 
@@ -136,15 +138,13 @@
                (unless (eql editing-stream *input-editing-stream*)
                  (return-from handle-accelerator-gesture))
                (let ((gesture (accelerator-gesture-event c)))
-                 (cond ((delimiter-gesture-p gesture)
-                        (setf (stream-delimiter editing-stream) gesture))
-                       ((activation-gesture-p gesture)
-                        (unless (stream-rescanning-p editing-stream)
-                          (setf (stream-activator editing-stream) gesture)
-                          (unless (= (stream-scan-pointer editing-stream)
-                                     (stream-fill-pointer editing-stream))
-                            (setf (stream-insertion-pointer editing-stream)
-                                  (stream-fill-pointer editing-stream)))))))))
+                 (when (activation-gesture-p gesture)
+                   (unless (stream-rescanning-p editing-stream)
+                     (setf (stream-activator editing-stream) gesture)
+                     (unless (= (stream-scan-pointer editing-stream)
+                                (stream-fill-pointer editing-stream))
+                       (setf (stream-insertion-pointer editing-stream)
+                             (stream-fill-pointer editing-stream))))))))
           ;; We nest PARSE-ERROR below RESCAN-CONDITION to ensure that
           ;; rescanning from inside it will work.
           (handler-bind* ((rescan-condition #'handle-rescan-condition)
@@ -160,8 +160,7 @@
   ;; Before rescan we deactivate the stream. This is to ensure that
   ;; pressing an activation gesture before the gesture that terminates
   ;; the continuation does not cause the activation -- jd 2025-06-10.
-  (setf (stream-delimiter editing-stream) nil
-        (stream-activator editing-stream) nil)
+  (setf (stream-activator editing-stream) nil)
   ;; Since we are here, it means that this prompt is active
   (setf (cursor-visibility (editing-cursor editing-stream)) :on)
   ;; When the continuation reads a real gesture it signals rescan and we escape

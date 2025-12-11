@@ -223,9 +223,8 @@
        (t
         (setf accepted-object object
               accepted-type (or object-type type))
-        (if *recursive-accept-p*
-            (setf (stream-delimiter stream) event)
-            (setf (stream-activator stream) event))
+        (unless *recursive-accept-p*
+          (setf (stream-activator stream) event))
         (when (and replace-input
                    (getf options :echo t)
                    (not (stream-rescanning-p stream)))

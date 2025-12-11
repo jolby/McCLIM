@@ -24,7 +24,6 @@
    (typeout-drawer :accessor typeout-drawer :initform nil)
    (editing-cursor :accessor editing-cursor)
    (activator :accessor stream-activator :initform nil)
-   (delimiter :accessor stream-delimiter :initform nil)
    ;; Initargs (not explicitly specified(!)).
    (continuation :accessor stream-input-editing-continuation
                  :initarg :continuation)
@@ -89,7 +88,7 @@
     (let ((continuation (stream-input-editing-continuation stream)))
       (unwind-protect
            (invoke-with-input-editing stream continuation nil nil nil)
-        (when (stream-activated-p stream nil)
+        (when (stream-activated-p stream)
           (close stream))))))
 
 (defmethod interactive-stream-p ((stream standard-input-editing-stream))
