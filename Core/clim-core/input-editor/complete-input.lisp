@@ -431,7 +431,12 @@
         (:possibilities-quick-length
          (process-completer #'make-counter-completer *complete-input-match*))
         (:compound-possibilities-quick-length
-         (process-completer #'make-counter-completer *complete-input-match-compound*))))))
+         (process-completer #'make-counter-completer *complete-input-match-compound*))
+        ;; Syntactic sugar - redundant due to WITH-COMPLETE-INPUT-MATCHER.
+        (:apropos-possibilities
+         (process-completer #'make-consing-completer #'match-apropos))
+        (:fuzzy-possibilities
+         (process-completer #'make-consing-completer #'match-fuzzy))))))
 
 (defun complete-from-possibilities (so-far possibilities delimiters
                                     &key (action :complete)
