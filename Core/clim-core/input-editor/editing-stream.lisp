@@ -226,8 +226,8 @@
 (defun replay-typeout (stream)
   (when-let ((drawer (typeout-drawer stream)))
     (increment-cursor-position (stream-text-cursor stream) 0 10)
+    (terpri stream)
     (updating-output (stream :unique-id :typeout)
-      (fresh-line stream)
       ;; We open the record in advance and reset the cursor, so that it does not
       ;; impose a default baseline on us. -- jd 2025-07-16
       (stream-text-output-record stream nil)
