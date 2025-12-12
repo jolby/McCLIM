@@ -766,6 +766,15 @@
                 (multiple-value-bind (cx cy)
                     (output-record-start-cursor-position record)
                   (erase-output-record record stream nil)
+                  ;; Decache all queries to avoid values leaking to other AV
+                  ;; calls with coinciding QUERY-IDENTIFIERs. -- jd 2025-12-12
+                  (map-over-updating-output
+                   (lambda (rec)
+                     (when-let ((pcache (parent-cache rec)))
+                       (delete-from-map pcache
+                                        (output-record-unique-id rec)
+                                        (output-record-id-test rec))))
+                   record nil)
                   (setf (stream-cursor-position stream)
                         (values cx cy))
                   (finish-output stream)))))))))
