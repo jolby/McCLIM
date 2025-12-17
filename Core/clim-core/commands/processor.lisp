@@ -135,12 +135,11 @@
                                    (arg (pop command-args))
                                    (missingp (or (null arg-p)
                                                  (unsupplied-argument-p arg))))
-                              (multiple-value-bind (value ptype changedp)
+                              (multiple-value-bind (value result-ptype)
                                   (if missingp
                                       (apply #'accept ptype :stream stream args)
                                       (apply #'accept ptype :stream stream :default arg args))
-                                (declare (ignore ptype))
-                                (when (and missingp (not changedp))
+                                (when (null result-ptype)
                                   (setf value *unsupplied-argument-marker*))
                                 (all-args value)
                                 value)))
@@ -149,7 +148,6 @@
                             (when (eq type :opt)
                               (return))))
                      (parse-command command-name #'arg-parser #'del-parser stream)))
-                 (setf command-arguments (all-args))
                  `(,command-name ,@(all-args))))))
       (invoke-accepting-values stream #'accepting-body
                                :align-prompts t :label label
