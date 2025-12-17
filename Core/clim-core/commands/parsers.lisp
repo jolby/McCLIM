@@ -109,7 +109,7 @@
               do (if (constantp when-p)
                      (when (eval when-p)
                        (key-pos-1 keyword))
-                     (key-pos-2 `(when ,when-p
+                     (key-pos-2 `(when (ignore-errors ,when-p)
                                    (push ,keyword ,all-keys))))
               do (key-bindings `(,arg ,default))
               do (key-clauses  `(,keyword
