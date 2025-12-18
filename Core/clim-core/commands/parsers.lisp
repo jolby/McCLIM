@@ -59,8 +59,8 @@
     (return-from make-command-parser
       `(defun ,name (arg del str)
          (declare (ignore arg del str)))))
-  (collect (pos-bindings pos-process
-            key-bindings key-clauses key-pos-1 key-pos-2)
+  (collect (req-bindings
+            key-clauses key-pos-1 key-pos-2)
     (with-gensyms (argument-parser delimiter-parser stream
                                    this-key all-keys key-ptype)
       (labels ((make-req (arg ptype key-args)
@@ -91,48 +91,42 @@
                (make-del (what)
                  `(funcall ,delimiter-parser ,stream ,what)))
         ;; collect information for required arguments
-        (when req-arg-desc
-          (pos-process (make-del :pos)))
-        (loop for rem-args on req-arg-desc
+        (loop with first-p = t
               for (arg ptype . args) in req-arg-desc
-              do (pos-bindings
-                  `(,arg *unsupplied-argument-marker*))
-              do (pos-process
-                  `(setf ,arg ,(make-req arg ptype args)))
-              do (when (rest rem-args)
-                   (pos-process (make-del :arg))))
+              do (req-bindings (if first-p
+                                   `(,arg ,(make-req arg ptype args))
+                                   `(,arg (progn
+                                            ,(make-del :arg)
+                                            ,(make-req arg ptype args)))))
+                 (setf first-p nil))
         ;; collect information for keyword arguments
         (loop for (arg ptype . args) in key-arg-desc
               for keyword = (make-keyword arg)
-              for default = (getf args :default '*unsupplied-argument-marker*)
               for when-p  = (getf args :when t)
               do (if (constantp when-p)
                      (when (eval when-p)
                        (key-pos-1 keyword))
                      (key-pos-2 `(when (ignore-errors ,when-p)
                                    (push ,keyword ,all-keys))))
-              do (key-bindings `(,arg ,default))
-              do (key-clauses  `(,keyword
-                                 (setf ,arg ,(make-val arg ptype args)))))
+              do (key-clauses  `(,keyword ,(make-val arg ptype args))))
         `(defun ,name (,argument-parser ,delimiter-parser ,stream)
-           (let ,(pos-bindings)
-             (declare (ignorable ,@(mapcar #'car (pos-bindings))))
-             ,@(pos-process)
+           ,(unless (null req-arg-desc)
+              (make-del :pos))
+           (let* ,(req-bindings)
+             (declare (ignorable ,@(mapcar #'car (req-bindings))))
              ,@(unless (null key-arg-desc)
                  `(,(make-del :opt)
                    (let ((,all-keys ',(key-pos-1)))
                      ,@(key-pos-2)
                      (when ,all-keys
                        ,(make-del :key)
-                       (let ,(key-bindings)
-                         (declare (ignorable ,@(mapcar #'car (key-bindings))))
-                         (loop for ,this-key = ,(make-key all-keys)
-                               while ,this-key
-                               do ,(make-del :val)
-                               do (ecase ,this-key
-                                    ,@(key-clauses))
-                               do (setf ,all-keys (remove ,this-key ,all-keys))
-                               do (when ,all-keys
-                                    ,(make-del :key))
-                               until (null ,all-keys)))))))
+                       (loop for ,this-key = ,(make-key all-keys)
+                             while ,this-key
+                             do ,(make-del :val)
+                             do (ecase ,this-key
+                                  ,@(key-clauses))
+                             do (setf ,all-keys (remove ,this-key ,all-keys))
+                             do (when ,all-keys
+                                  ,(make-del :key))
+                             until (null ,all-keys))))))
              ,(make-del :end)))))))
