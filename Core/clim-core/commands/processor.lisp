@@ -261,19 +261,19 @@
              (read-command-using-keystrokes command-table keystrokes
                                             :stream stream)))
           ((typep stream 'interactor-pane)
-           (with-input-editing (stream)
-             (apply #'read-command command-table :stream stream args)))
+           (multiple-value-bind (command ptype)
+               (with-input-editing (stream)
+                 (apply #'read-command command-table :stream stream args))
+             (if (eq ptype 'null-command)
+                 nil
+                 (ensure-complete-command command command-table stream))))
           ((typep stream 'input-editing-stream)
            (handler-case
-               (multiple-value-bind (command ptype)
-                   (accept `(command :command-table ,command-table)
-                           :stream stream
-                           :prompt nil
-                           :default +null-command+
-                           :default-type 'null-command)
-                 (if (eq ptype 'null-command)
-                     nil
-                     (ensure-complete-command command command-table stream)))
+               (accept `(command :command-table ,command-table)
+                       :stream stream
+                       :prompt nil
+                       :default +null-command+
+                       :default-type 'null-command)
              ((or stream-error parse-error input-not-of-required-type) (c)
                (beep)
                (fresh-line *query-io*)
@@ -491,28 +491,6 @@
      &rest args &key acceptably for-context-type)
   (declare (ignore acceptably for-context-type))
   (apply *command-unparser* command-table stream object args))
-
-#+ (or)
-(define-presentation-method accept
-    ((type command) stream (view textual-view) &key default default-type)
-  (declare (ignore default default-type))
-  (let ((command-table (find-command-table command-table))
-        (start-position (and (getf options :echo t)
-                             (input-editing-stream-p stream)
-                             (stream-scan-pointer stream))))
-    (flet ((maybe-replace-input (input options)
-             (when (and start-position (getf options :echo t))
-               ;; Rescan is nil in case the clicked on thing returned
-               ;; something unparseable. -- heshrobe 2020-05-15
-               (presentation-replace-input stream input type view
-                                           :buffer-start start-position
-                                           :rescan nil))
-             input)
-           (handle-command (command)
-             (ensure-complete-command command command-table stream)))
-      (if-let ((command (funcall *command-parser* command-table stream)))
-        (values (maybe-replace-input (handle-command command) '()) type)
-        (simple-parse-error "Empty command")))))
 
 (define-presentation-method accept
     ((type command) stream (view textual-view) &key default default-type)
