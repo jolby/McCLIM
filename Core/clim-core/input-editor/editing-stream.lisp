@@ -407,6 +407,25 @@
       (t
        (call-next-method)))))
 
+(defmethod ie-forward-word ((self standard-input-editing-stream)
+                            (buffer cluffer:buffer)
+                            event numeric-argument)
+  (declare (ignore event))
+  (let* ((cursor (edit-cursor self))
+         (item (smooth-item-after-cursor cursor)))
+    (cond
+      ((noise-record-p item)
+       (smooth-forward-item cursor)
+       (ie-forward-word self buffer event numeric-argument))
+      ((ie-unparse-accept-result-p item)
+       (smooth-delete-item cursor)
+       (let ((position (cluffer:cursor-position cursor)))
+         (smooth-insert-items cursor (accept-result-items item))
+         (setf (cluffer:cursor-position cursor) position))
+       (ie-forward-word self buffer event numeric-argument))
+      (t
+       (call-next-method)))))
+
 (defmethod ie-backward-object ((self standard-input-editing-stream)
                                (buffer cluffer:buffer)
                                event numeric-argument)
@@ -420,6 +439,22 @@
        (smooth-erase-item cursor)
        (smooth-insert-items cursor (accept-result-items item))
        (ie-backward-object self buffer event numeric-argument))
+      (t
+       (call-next-method)))))
+
+(defmethod ie-backward-word ((self standard-input-editing-stream)
+                             (buffer cluffer:buffer)
+                             event numeric-argument)
+  (let* ((cursor (edit-cursor self))
+         (item (smooth-item-before-cursor cursor)))
+    (cond
+      ((noise-record-p item)
+       (smooth-backward-item cursor)
+       (ie-backward-word self buffer event numeric-argument))
+      ((ie-unparse-accept-result-p item)
+       (smooth-erase-item cursor)
+       (smooth-insert-items cursor (accept-result-items item))
+       (ie-backward-word self buffer event numeric-argument))
       (t
        (call-next-method)))))
 
