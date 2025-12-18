@@ -393,21 +393,37 @@
        (av-reset-stream stream query)))))
 
 ;;; query <- stream
+;;;
+;;; KLUDGE to whisk away the accept-result from the buffer. -- jd 2025-12-18
+(defun av-accept-from-stream (stream query)
+  (reset-scan-pointer stream)
+  (setf (stream-insertion-pointer stream)
+        (stream-fill-pointer stream))
+  (let ((type (query-ptype query)))
+    (handler-case (stream-read-gesture stream :timeout 0)
+      (accelerator-gesture (c)
+        (let ((event (accelerator-gesture-event c)))
+          (when (accept-result-p event)
+            (let ((typ (accept-result-type event)))
+              (when (presentation-subtypep typ type)
+                (return-from av-accept-from-stream
+                  (values (accept-result-object event) typ))))))))
+    (let ((string (stream-input-buffer stream))
+          (default (query-current-value query))
+          (default-supplied-p (query-current-ptype query)))
+      (if default-supplied-p
+          (accept-from-string type string :default default
+                                          :default-type type)
+          (accept-from-string type string :default-type type)))))
+
 (defun av-apply-stream (stream query)
-  (let ((string (stream-input-buffer stream))
-        (type (query-ptype query))
-        (default (query-current-value query))
-        (default-supplied-p (query-current-ptype query)))
-   (handler-case
-       (multiple-value-bind (object object-type)
-           (if default-supplied-p
-               (accept-from-string type string :default default
-                                               :default-type type)
-               (accept-from-string type string :default-type type))
-         (av-update-query query object object-type))
-     (error (condition)
-       (declare (ignore condition))
-       (av-update-query query string nil)))))
+  (handler-case
+      (multiple-value-bind (object object-type)
+          (av-accept-from-stream stream query)
+        (av-update-query query object object-type))
+    (error (condition)
+      (declare (ignore condition))
+      (av-update-query query (stream-input-buffer stream) nil))))
 
 ;;; stream <- (or string query)
 (defun av-reset-stream (stream query)
@@ -415,11 +431,10 @@
         (stream-fill-pointer stream))
   (if (stringp query)
       (replace-input stream query)
-      (let* ((view (query-view query))
-             (val (query-current-value query))
-             (typ (query-current-ptype query))
-             (str (if typ (present-to-string val typ :view view) "")))
-        (replace-input stream str))))
+      (presentation-replace-input* stream
+                                   (query-current-value query)
+                                   (query-current-ptype query)
+                                   (query-view query))))
 
 
 (define-presentation-action act-focus-query
