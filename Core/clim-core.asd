@@ -170,6 +170,7 @@
     :components ((:file "parsers")
                  (:file "commands")
                  (:file "tables")
+                 (:file "ptypes")
                  (:file "processor")))
    (:module "panes"
     :depends-on ("presentations" "input-editor")
