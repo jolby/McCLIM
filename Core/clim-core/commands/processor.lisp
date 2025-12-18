@@ -127,10 +127,10 @@
     ;; KLUDGE the macro ACCEPTING-VALUES is not yet defined so we directly
     ;; invoke the function that it expands to.
     (flet ((accepting-body (stream)
-             (let ((command-args command-arguments))
+             (let ((command-args command-arguments)
+                   (last-delimiter nil))
                (collect (all-args)
-                 (block nil
-                   (flet ((arg-parser (stream ptype &rest args)
+                 (labels ((req-parser (stream ptype &rest args)
                             (let* ((arg-p (consp command-args))
                                    (arg (pop command-args))
                                    (missingp (or (null arg-p)
@@ -143,11 +143,33 @@
                                   (setf value *unsupplied-argument-marker*))
                                 (all-args value)
                                 value)))
+                          (key-parser (stream ptype &rest args)
+                            (declare (ignore stream args))
+                            (setf ptype (expand-presentation-type-abbreviation ptype))
+                            (with-presentation-type-parameters (completion ptype)
+                              (let ((last-key (elt sequence 0)))
+                                (all-args last-key)
+                                last-key)))
+                          (val-parser (stream ptype &rest args)
+                            (multiple-value-bind (value result-ptype)
+                                (apply #'accept ptype :stream stream args)
+                              (when (null result-ptype)
+;;; When keyword value is not supplied, then ACCEPTING-VALUES won't return. This
+;;; is deliberate - the programmer is expected to supply :DEFAULT option for
+;;; keyword arguments and they shouldn't be forced to deal with argument values
+;;; that do not conform to their specified presentation type. -- jd 2025-12-18
+                                (setf value *unsupplied-argument-marker*))
+                              (all-args value)
+                              value))
+                          (arg-parser (stream ptype &rest args)
+                            (case last-delimiter
+                              ((:pos :arg) (apply #'req-parser stream ptype args))
+                              ((:key)      (apply #'key-parser stream ptype args))
+                              ((:val)      (apply #'val-parser stream ptype args))))
                           (del-parser (stream type)
                             (declare (ignore stream))
-                            (when (eq type :opt)
-                              (return))))
-                     (parse-command command-name #'arg-parser #'del-parser stream)))
+                            (setf last-delimiter type)))
+                   (parse-command command-name #'arg-parser #'del-parser stream))
                  `(,command-name ,@(all-args))))))
       (invoke-accepting-values stream #'accepting-body
                                :align-prompts t :label label
