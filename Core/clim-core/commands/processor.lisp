@@ -261,12 +261,19 @@
              (read-command-using-keystrokes command-table keystrokes
                                             :stream stream)))
           ((typep stream 'interactor-pane)
-           (multiple-value-bind (command ptype)
-               (with-input-editing (stream)
-                 (apply #'read-command command-table :stream stream args))
-             (if (eq ptype 'null-command)
-                 nil
-                 (ensure-complete-command command command-table stream))))
+           (with-input-editing (stream)
+             (multiple-value-bind (command ptype)
+                 (with-input-editing (stream)
+                   (apply #'read-command command-table :stream stream args))
+               (when (eql ptype 'null-command)
+                 (return-from read-command nil))
+               (let ((complete-command (ensure-complete-command command command-table stream)))
+                 (with-presentation-type-options (command ptype)
+                   (when echo
+                     (presentation-replace-input* stream complete-command
+                                                  `(command :command-table ,command-table)
+                                                  +textual-view+)))
+                 complete-command))))
           ((typep stream 'input-editing-stream)
            (handler-case
                (accept `(command :command-table ,command-table)

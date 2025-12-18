@@ -124,6 +124,7 @@
 
 (define-presentation-type command
     (&key (command-table (frame-command-table *application-frame*)))
+  :options ((echo t))
   :inherit-from t)
 
 (define-presentation-method presentation-typep (object (type command))
