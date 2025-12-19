@@ -3,37 +3,37 @@
   (:export "AV-TEST"))
 (in-package "CLIM-DEMO.ACCEPTING-VALUES")
 
+(defun make-av-toggle (slot-name default)
+  (with-application-frame (frame)
+    (flet ((clb (gadget button)
+             (declare (ignore gadget))
+             (let ((label (gadget-label button)))
+               (cond
+                 ((string= label "yes")
+                  (setf (slot-value frame slot-name) t))
+                 ((string= label "no")
+                  (setf (slot-value frame slot-name) nil))))))
+      (cond
+        ((string= default "yes")
+         (clim:with-radio-box (:orientation :vertical :value-changed-callback #'clb)
+           "no"
+           (radio-box-current-selection "yes")))
+        ((string= default "no")
+         (clim:with-radio-box (:orientation :vertical :value-changed-callback #'clb)
+           (radio-box-current-selection "no")
+           "yes"))))))
+
 (define-application-frame av-test ()
   ((own-window-p :initform nil)
-   (align-prompts-p :initform nil))
+   (align-prompts-p :initform t))
   (:menu-bar t)
   (:pointer-documentation t)
   (:geometry :width 1280 :height 720)
   (:panes
    (own-window-option
-    (clim:with-radio-box (:orientation :vertical
-                                       :value-changed-callback
-                                       #'(lambda (this-gadget selected-gadget)
-                                           (declare (ignore this-gadget))
-                                           (with-slots (own-window-p) clim:*application-frame*
-                                             (setf own-window-p
-                                                   (string=
-                                                    (clim:gadget-label selected-gadget)
-                                                    "yes")))))
-      (clim:radio-box-current-selection "no")
-      "yes"))
+    (make-av-toggle 'own-window-p "no"))
    (align-prompts-option
-    (clim:with-radio-box (:orientation :vertical
-                          :value-changed-callback
-                          #'(lambda (this-gadget selected-gadget)
-                              (declare (ignore this-gadget))
-                              (with-slots (align-prompts-p) clim:*application-frame*
-                                (setf align-prompts-p
-                                      (string=
-                                       (clim:gadget-label selected-gadget)
-                                       "yes")))))
-      (clim:radio-box-current-selection "no")
-      "yes"))
+    (make-av-toggle 'align-prompts-p "yes"))
    (interactor :interactor :display-function #'av-test-display-screen
                :text-margins '(:left 20 :top 10 :right 20)))
   (:layouts
@@ -101,7 +101,7 @@
 (define-accepting-values-test (menu-choose-2))
 (define-accepting-values-test (menu-choose-3))
 (define-accepting-values-test (menu-choose-4))
-(define-accepting-values-test (accept-popup '(1 2 3 4 5 6 7 8)))
+(define-accepting-values-test (accept-popup))
 (define-accepting-values-test (accepting-with-list-pane))
 (define-accepting-values-test (accepting-with-text-field))
 (define-accepting-values-test (accepting-with-gadgets))
@@ -273,15 +273,29 @@
 
 ;;; Test of McCLIM extension
 
-(defun accept-popup (seq &key (stream *query-io*))
-  (let ((val (elt seq 0))
-        (ptype `(completion ,seq))
-        (view (make-instance 'climi::pop-up-menu-view)))
-    (accepting-values (stream :own-window *own-window-p*
-                              :align-prompts *align-prompts-p*)
-      (setq val (accept ptype :stream stream :view view
-                        :prompt "Choose one:" :default val)))
-    val))
+(defun accept-popup ()
+  (let ((view (make-instance 'climi::pop-up-menu-view))
+        activity-1 activity-2 name result)
+    (macrolet ((one-of (var &rest options)
+                 `(setf ,var (accept '(completion ,options)
+                                     :default ,(first options)
+                                     :view view :prompt nil
+                                     :query-identifier ',var))))
+      (with-text-family (t :fix)
+       (accepting-values (t :align-prompts nil :label nil)
+         (format t "All ")
+         (one-of activity-1 "work" "grift" "review" "meetings")
+         (format t " and ")
+         (one-of activity-2 "no play" "no games" "no fun" "stress")
+         (format t " makes ")
+         (one-of name "Jack" "Daniel" "John" "Mark")
+         (format t " a ")
+         (one-of result "dull boy" "boring man" "radical")
+         (format t ".~%")
+         (dotimes (v 8)
+           (format t "All ~a and ~a makes ~a a ~a.~%"
+                   activity-1 activity-2 name result))
+         (values activity-1 activity-2  name result))))))
 
 ;;; Test of dialog with list-pane-view
 
