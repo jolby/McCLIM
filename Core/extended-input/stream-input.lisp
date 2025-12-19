@@ -219,10 +219,12 @@
        (values char 'character)))))
 
 (defmethod stream-read-char ((stream standard-input-stream))
-  (stream-read-gesture stream
-                       :input-wait-test nil
-                       :input-wait-handler nil
-                       :pointer-button-press-handler nil))
+  (multiple-value-bind (gesture reason)
+      (stream-read-gesture stream
+                           :input-wait-test nil
+                           :input-wait-handler nil
+                           :pointer-button-press-handler nil)
+    (or gesture reason)))
 
 (defmethod stream-read-char-no-hang ((stream standard-input-stream))
   (stream-read-gesture stream
@@ -379,12 +381,16 @@ keys read."))
 
 (defmethod stream-read-char ((stream standard-extended-input-stream))
   (with-encapsulating-stream (estream stream)
-    (loop for gesture = (stream-read-gesture estream
-                                             :input-wait-test nil
-                                             :input-wait-handler nil
-                                             :pointer-button-press-handler nil)
-          until (characterp gesture)
-          finally (return gesture))))
+    (loop (multiple-value-bind (gesture reason)
+              (stream-read-gesture estream
+                                   :input-wait-test nil
+                                   :input-wait-handler nil
+                                   :pointer-button-press-handler nil)
+            (cond
+              ((characterp gesture)
+               (return-from stream-read-char gesture))
+              ((eql reason :eof)
+               (return-from stream-read-char :eof)))))))
 
 (defmethod stream-read-char-no-hang ((stream standard-extended-input-stream))
   (with-encapsulating-stream (estream stream)
