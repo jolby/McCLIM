@@ -436,6 +436,13 @@
                                    (query-current-ptype query)
                                    (query-view query))))
 
+(defun av-focus-dialog (stream object event)
+  (if-let ((ie-stream (av-query-prompt object)))
+    (av-focus-stream ie-stream object event)
+    (funcall-presentation-generic-function
+     accept (query-ptype object) stream (query-view object)
+     :query-identifier (query-identifier object))))
+
 
 (define-presentation-action act-focus-query
     (accepting-values-query nil accept-values
@@ -444,8 +451,7 @@
     (object event)
   (let ((av (query-stream object)))
     (setf (selected-query av) object)
-    (when-let ((stream (av-query-prompt object)))
-      (av-focus-stream stream object event))))
+    (av-focus-dialog av object event)))
 
 (define-accept-values-command (com-change-query)
     ((query-identifier 't)
@@ -469,13 +475,10 @@
 
 (define-accept-values-command (com-edit-query)
     ((query 'accepting-values-query :gesture :edit))
-  (when-let ((prompt (av-query-prompt query)))
-    (let* ((av (query-stream query))
-           (thunk (lambda () (av-focus-stream prompt query nil)))
-           (event (make-instance 'lambda-event
-                                 :sheet av
-                                 :thunk thunk)))
-      (queue-event av event))))
+  (let* ((av (query-stream query))
+         (thunk (lambda () (av-focus-dialog av query nil)))
+         (event (make-instance 'lambda-event :sheet av :thunk thunk)))
+    (queue-event av event)))
 
 (define-accept-values-command (com-edit-selected-query :keystroke :edit)
     ()
@@ -729,7 +732,9 @@
 (define-default-presentation-method accept
     (type stream (view textual-dialog-view) &key default query-identifier)
   (if-let ((av-stream *accepting-values-stream*))
-    (query-record (find-av-query query-identifier av-stream))
+    (let* ((object (find-av-query query-identifier av-stream))
+           (prompt (av-query-prompt object)))
+      (av-focus-stream prompt object nil))
     (accepting-values (stream)
       (accept type :stream stream :view view :default default
                    :query-identifier query-identifier :prompt nil))))
