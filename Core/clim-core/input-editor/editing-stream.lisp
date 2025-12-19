@@ -542,11 +542,12 @@
 
 (defmethod stream-read-gesture :around
     ((stream standard-input-editing-stream) &rest args &key peek-p &allow-other-keys)
-  (when-let ((gesture (with-accelerator-gestures (nil :override peek-p)
-                        (apply #'call-next-method stream :peek-p nil args))))
-    (when peek-p
+  (multiple-value-bind (gesture reason)
+      (with-accelerator-gestures (nil :override peek-p)
+        (apply #'call-next-method stream :peek-p nil args))
+    (when (and gesture peek-p)
       (stream-unread-gesture stream gesture))
-    gesture))
+    (values gesture reason)))
 
 (defmethod stream-unread-gesture ((stream standard-input-editing-stream) gesture)
   (cond
