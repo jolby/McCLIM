@@ -207,10 +207,16 @@
                   (presentation-replace-input*
                    stream default default-type view :rescan nil)
                   (return-from accept-1
-                    (values accepted-object accepted-type)))))))
+                    (values accepted-object accepted-type)))))
+            ;; We can reach EOF only when the stream has been
+            ;; activated. Immediate rescan resets the activator.
+            (end-of-file-handler (c)
+              (declare (ignore c))
+              (immediate-rescan stream))))
      (with-input-context (type)
          (object object-type event options)
-         (handler-bind ((input-not-of-required-type #'empty-input-handler))
+         (handler-bind ((input-not-of-required-type #'empty-input-handler)
+                        (end-of-file #'end-of-file-handler))
            (invoke-accept stream)
            ;; Below is not strictly necessary but it it groups parsed input into
            ;; a single ACCEPT-RESULT, so during rescan we have less parsing.
