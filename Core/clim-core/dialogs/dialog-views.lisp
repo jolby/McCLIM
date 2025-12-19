@@ -13,6 +13,15 @@
 
 ;;; Views described in the Franz User manual (CLIM 2.2). Sec. 8.6.13
 
+;;; These two functions are used to initialize gadgets and compare views.
+(defgeneric view-gadget-name (gadget)
+  (:method ((gadget gadget-view))
+    (class-name (class-of gadget))))
+
+(defgeneric view-gadget-initargs (gadget)
+  (:method ((gadget gadget-view))
+    '()))
+
 (macrolet
     ((define-gadget-view (name)
        ;; The gadget class stores the information required to make an
@@ -291,9 +300,12 @@ COMPLETION presentation type as a pop-up menu."))
   (declare (ignore present-p))
   (unless default-supplied-p
     (setq default (funcall value-key (elt sequence 0))))
-  (let ((record (updating-output (stream :unique-id query-identifier
-                                         :id-test #'equal
-                                         :cache-value default)
+  ;; The record is always redisplayed to account for styles (i.e 'selected') and
+  ;; default values. We still provice CACHE-VALUE for the test compatibility
+  ;; with other dialog gadgets. -- jd 2025-12-19
+  (let ((record (updating-output (stream :unique-id :dialog-gadget
+                                         :cache-value (list type view)
+                                         :cache-test (constantly nil))
                   (surrounding-output-with-border
                       (stream :shape :inset :move-cursor t
                               :padding 0 :padding-left 2)
