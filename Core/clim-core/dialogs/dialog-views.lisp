@@ -276,12 +276,12 @@
       (with-output-as-gadget (stream)
         gadget))))
 
-;;; A gadget that's not in the spec but which would  be useful.
+;;; A gadget that's not in the spec but which would be useful. While rather
+;;; similar to OPTION-PANE dialog view, it may be used inline. Also it tests if
+;;; we can activate dialogs taht are not streams nor gadgets. -- jd 2025-12-19
+
 (defclass pop-up-menu-view (gadget-dialog-view)
-  ((pop-up-sequence :accessor pop-up-sequence :initform nil)
-   (pop-up-test :accessor pop-up-test :initform nil)
-   (pop-up-value-key :accessor pop-up-value-key :initform nil)
-   (pop-up-name-key :accessor pop-up-name-key :initform nil))
+  ()
   (:documentation "A dialog view that presents the elements of a
 COMPLETION presentation type as a pop-up menu."))
 
@@ -295,25 +295,20 @@ COMPLETION presentation type as a pop-up menu."))
                                          :id-test #'equal
                                          :cache-value default)
                   (surrounding-output-with-border
-                      (stream :shape :inset :move-cursor t)
+                      (stream :shape :inset :move-cursor t
+                              :padding 0 :padding-left 2)
                     (write-string (funcall name-key default) stream)))))
-    (setf (pop-up-sequence view) sequence)
-    (setf (pop-up-test view) test)
-    (setf (pop-up-value-key view) value-key)
-    (setf (pop-up-name-key view) name-key)
     record))
 
 (define-presentation-method accept
     ((type completion) stream (view pop-up-menu-view) &key query-identifier)
-  (let* ((value-key (pop-up-value-key view))
-         (name-key (pop-up-name-key view)))
-    (multiple-value-bind (new-value item event)
-        (menu-choose (map 'list
-                          #'(lambda (item)
-                              `(,(funcall name-key item)
-                                :value ,(funcall value-key item)))
-                          (pop-up-sequence view))
-                     :associated-window stream)
-      (declare (ignore item))
-      (when event
-        (av-change-query query-identifier new-value)))))
+  (multiple-value-bind (new-value item event)
+      (menu-choose (map 'list
+                        #'(lambda (item)
+                            `(,(funcall name-key item)
+                              :value ,(funcall value-key item)))
+                        sequence)
+                   :associated-window stream)
+    (declare (ignore item))
+    (when event
+      (av-change-query query-identifier new-value))))
