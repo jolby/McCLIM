@@ -460,11 +460,15 @@
     (declare (special *input-context* *input-wait-test* *input-wait-handler*
                       *pointer-button-press-handler*))
     (when (eq (frame-state frame) :disowned) ; Adopt frame into frame manager
-      (adopt-frame (or (frame-manager frame) (find-frame-manager :port port))
+      (adopt-frame (or (frame-manager frame)
+                       (find-frame-manager :port port))
                    frame))
     (unless (or (eq (frame-state frame) :enabled)
                 (eq (frame-state frame) :shrunk))
       (enable-frame frame))
+    (unless (or (eq original-state :disowned)
+                (eq original-state :disabled))
+      (return-from run-frame-top-level))
     (unwind-protect
          (loop named run-frame-loop
                for query-io = (frame-query-io frame)
