@@ -417,50 +417,24 @@
    present (pathname object) type stream view args))
 
 (defun filename-completer-get-directory (string)
-  (flet
-      ((deal-with-home (pathname his-directory)
-         ;; SBCL (and maybe others) treat "~/xxx" specially, returning a pathname
-         ;; whose directory is (:ABSOLUTE :HOME xxx)
-         ;; But if you call Directory on that pathname the returned list
-         ;; are all complete pathnames without the :Home part!.
-         ;; So this replaces the :HOME with what it actually means
-         (let* ((home-env-variable (get-environment-variable "HOME"))
-                (home (loop for pos = 1 then (1+ next-pos)
-                            for next-pos = (position #\/ home-env-variable :start pos)
-                            collect (subseq home-env-variable pos next-pos)
-                            until (null next-pos)))
-                (new-directory (cons
-                                (first his-directory)
-                                (append home (rest (rest his-directory))))))
-           (make-pathname :host (pathname-host pathname)
-                          :device (pathname-device pathname)
-                          :name (pathname-name pathname)
-                          :version (pathname-version pathname)
-                          :type (pathname-type pathname)
-                          :directory new-directory))))
-    (let* ((raw-pathname (pathname string))
-           (raw-directory (pathname-directory raw-pathname))
-           (original-pathname (if (and (listp raw-directory)
-                                       (eql (first raw-directory) :absolute)
-                                       (eql (second raw-directory) :Home))
-                                  (deal-with-home raw-pathname raw-directory)
-                                  raw-pathname))
-           ;; Complete logical pathnames as well as regular pathnames
-           ;; strategy is to keep track of both original string provided and translated string
-           ;; but to return pathname built from original components except for the name.
-           (logical-pathname-p (typep original-pathname 'logical-pathname))
-           (actual-pathname (if logical-pathname-p
-                                (translate-logical-pathname original-pathname)
-                                original-pathname))
-           ;; merge in *default-pathname-defaults*
-           (merged-pathname (merge-pathnames actual-pathname))
-           (search-pathname  (make-pathname :host (pathname-host merged-pathname)
-                                            :device (pathname-device merged-pathname)
-                                            :directory (pathname-directory merged-pathname)
-                                            :version :unspecific
-                                            :type :wild
-                             :name :wild)))
-      (values search-pathname original-pathname))))
+  (let* ((raw-pathname (pathname string))
+         (original-pathname raw-pathname)
+         ;; Complete logical pathnames as well as regular pathnames
+         ;; strategy is to keep track of both original string provided and translated string
+         ;; but to return pathname built from original components except for the name.
+         (logical-pathname-p (typep original-pathname 'logical-pathname))
+         (actual-pathname (if logical-pathname-p
+                              (translate-logical-pathname original-pathname)
+                              original-pathname))
+         ;; merge in *default-pathname-defaults*
+         (merged-pathname (merge-pathnames actual-pathname))
+         (search-pathname  (make-pathname :host (pathname-host merged-pathname)
+                                          :device (pathname-device merged-pathname)
+                                          :directory (pathname-directory merged-pathname)
+                                          :version :unspecific
+                                          :type :wild
+                                          :name :wild)))
+    (values search-pathname original-pathname)))
 
 (defun filename-completer-get-candidates (search-pathname original-pathname)
   (let ((orginal-is-logical-pathname (typep original-pathname 'logical-pathname))
