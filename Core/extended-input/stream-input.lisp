@@ -438,12 +438,11 @@ keys read."))
                   (vector-push-extend char result)))))
 
 
-;;; stream-read-gesture on string strings. Needed for accept-from-string.
+;;; STREAM-READ-GESTURE on string-streams. Needed for ACCEPT-FROM-STRING.
 
-(defmethod stream-read-gesture ((stream string-stream)
-                                &key peek-p &allow-other-keys)
+(defmethod stream-read-gesture ((stream string-stream) &key peek-p &allow-other-keys)
   (if-let ((char (if peek-p
-                     (peek-char nil stream nil nil)
+                     (peek-char t stream nil nil)
                      (read-char stream nil nil))))
     char
     (values nil :eof)))
@@ -451,3 +450,17 @@ keys read."))
 (defmethod stream-unread-gesture ((stream string-stream) gesture)
   (unread-char gesture stream))
 
+;;; STREAM-READ-GESTURE on arbitrary streams. Defined for convenience.
+
+(defmethod stream-read-gesture ((stream stream) &key peek-p &allow-other-keys)
+  (assert (eql (stream-element-type stream) 'character))
+  (if-let ((char (if peek-p
+                     ;; SLIME/SBCL INPUT streams block on PEEK-CHAR.
+                     (and (listen stream)
+                          (peek-char t stream nil nil))
+                     (read-char stream nil nil))))
+    char
+    (values nil :eof)))
+
+(defmethod stream-unread-gesture ((stream stream) gesture)
+  (unread-char gesture stream))
