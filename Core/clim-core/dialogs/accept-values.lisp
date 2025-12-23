@@ -376,7 +376,7 @@
   (with-av-focus-manager (stream query event)
     (with-input-context ((query-ptype query))
         (object object-type)
-        (let ((old-value (stream-input-buffer stream)))
+        (let ((old-value (copy-seq (stream-input-buffer stream))))
           (when (query-replace-p query)
             (av-reset-stream stream ""))
           (setf (stream-open-p stream) t)
@@ -423,7 +423,12 @@
         (av-update-query query object object-type))
     (error (condition)
       (declare (ignore condition))
-      (av-update-query query (stream-input-buffer stream) nil))))
+      (let ((string (copy-seq (stream-input-buffer stream))))
+        (if (and (presentation-subtypep (query-ptype query) 'string)
+                 (equal string ""))
+            ;; When the input is empty we may end up here.
+            (av-update-query query string (query-ptype query))
+            (av-update-query query string nil))))))
 
 ;;; stream <- (or string query)
 (defun av-reset-stream (stream query)
