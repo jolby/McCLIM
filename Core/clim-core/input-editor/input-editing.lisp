@@ -152,6 +152,10 @@
                           (abort-gesture #'handle-abort-gesture)
                           (accelerator-gesture #'handle-accelerator-gesture)
                           (parse-error #'handle-parse-error))
+            ;; KLUDGE CLIM II doesn't have an operator to close the
+            ;; typeout. Provide an appropriate protocol. -- jd 2025-12-23
+            (when (typep editing-stream 'standard-input-editing-stream)
+              (erase-typeout editing-stream))
             (return-from input-editing-rescan-loop
               (input-editing-rescan-step editing-stream continuation sp))))))))
 
