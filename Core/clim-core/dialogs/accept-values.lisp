@@ -409,8 +409,8 @@
                 (return-from av-accept-from-stream
                   (values (accept-result-object event) typ))))))))
     (let ((string (stream-input-buffer stream))
-          (default (query-current-value query))
-          (default-supplied-p (query-current-ptype query)))
+          (default (query-default-value query))
+          (default-supplied-p (query-default-ptype query)))
       (if default-supplied-p
           (accept-from-string type string :default default
                                           :default-type type)
@@ -431,10 +431,12 @@
         (stream-fill-pointer stream))
   (if (stringp query)
       (replace-input stream query)
-      (presentation-replace-input* stream
-                                   (query-current-value query)
-                                   (query-current-ptype query)
-                                   (query-view query))))
+      (if (query-current-ptype query)
+          (presentation-replace-input* stream
+                                       (query-current-value query)
+                                       (query-current-ptype query)
+                                       (query-view query))
+          (replace-input stream ""))))
 
 (defun av-focus-dialog (stream object event)
   (if-let ((ie-stream (av-query-prompt object)))
