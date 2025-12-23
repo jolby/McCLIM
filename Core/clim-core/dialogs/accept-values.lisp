@@ -640,10 +640,8 @@
                      &allow-other-keys)
   (declare (ignore args))
   (check-type stream accept-values)
-  (check-type query-identifier (not null))
   ;; This assert is to ensure, that in the body there are no two accept
-  ;; invocations with the same QUERY-IDENTIFIER.
-  ;; FIXME signal a proper error.
+  ;; invocations with the same QUERY-IDENTIFIER. -- jd 2025-12-13
   (assert (not (find-av-query query-identifier stream))
           ()
           "ACCEPT-VALUES :QUERY-IDENTIFIER ~s is not unique." query-identifier)
