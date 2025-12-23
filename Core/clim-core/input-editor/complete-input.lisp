@@ -317,7 +317,7 @@
          (otherwise
           (if exact-match
               (values best-string t best-object match-count nil)
-              (values (subseq best-string 0 diverge-ndx) nil best-object match-count nil))))))))
+              (values (subseq best-string 0 diverge-ndx) nil nil match-count nil))))))))
 
 #+ (or)
 (multiple-value-bind (add fin)
@@ -337,7 +337,7 @@
            (funcall finish)
          (if-let ((ndx (position-if #'partial-completion-gesture-p string
                                     :start (length so-far))))
-           (values (subseq string 0 ndx) nil object nmatches nil)
+           (values (subseq string 0 ndx) nil nil nmatches nil)
            (values string success object nmatches nil)))))))
 
 ;;; The maximal completer has a nice property of ignoring mismatch between
