@@ -711,7 +711,7 @@
                     (if (emptyp string)
                         (with-text-face (stream :italic)
                           (describe-presentation-type type stream 1))
-                        (format stream string))))))))
+                        (format stream "~a" string))))))))
     (let ((redisplayed-p nil))
       (updating-output (stream :unique-id :dialog-gadget
                                :cache-value (list type view)
