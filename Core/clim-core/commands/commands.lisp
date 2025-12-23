@@ -253,7 +253,7 @@
     (with-keywords-removed (options (:provide-output-destination-keyword))
       (if provide-output-destination-keyword
           (let* ((key-supplied (find '&key args))
-                 (destination-arg '(output-destination 'output-destination
+                 (destination-arg '(output-destination '(or output-destination null)
                                     :default nil :display-default nil))
                  (new-args (if key-supplied
                                `(,@args ,destination-arg)
