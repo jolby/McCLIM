@@ -57,11 +57,6 @@
 (defmethod stream-present :around
     ((stream listener-interactor-pane) object type
      &rest args &key (single-box nil sbp) &allow-other-keys)
-  (declare (ignore single-box sbp))
-  (apply #'call-next-method stream object type :single-box t args)
-  ;; we would do this, but CLIM:PRESENT calls STREAM-PRESENT with all
-  ;; the keyword arguments explicitly.  *sigh*.
-  #+nil
   (if sbp
       (call-next-method)
       (apply #'call-next-method stream object type :single-box t args)))
