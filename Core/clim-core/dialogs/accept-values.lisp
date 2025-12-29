@@ -547,16 +547,36 @@
   (funcall cont))
 
 
-(define-presentation-type av-exit-button (button-documentation))
+(define-presentation-type av-exit-button (pointer-documentation label))
 
 (define-presentation-to-command-translator act-av-query-exit
     (av-exit-button com-query-exit accept-values
      :pointer-documentation ((object presentation stream)
                              (with-presentation-type-parameters
                                  (av-exit-button (presentation-type presentation))
-                               (write-string button-documentation stream))))
+                               (write-string pointer-documentation stream))))
     (object)
   `(,object))
+
+(define-presentation-method present (object
+                                     (type av-exit-button)
+                                     stream
+                                     (view textual-view)
+                                     &rest args)
+  (declare (ignore args))
+  (format stream "[~a]" label))
+
+(define-presentation-method present (object
+                                     (type av-exit-button)
+                                     stream
+                                     (view gadget-view)
+                                     &rest args)
+  (declare (ignore args))
+  (surrounding-output-with-border (stream :shape :rounded
+                                          :background +light-grey+
+                                          :highlight-background +light-yellow+
+                                          :padding-y 1)
+    (format stream "~a" label)))
 
 (macrolet ((define-accelerator (keystroke command)
              `(add-keystroke-to-command-table
@@ -585,9 +605,9 @@
              (destructuring-bind (button pdoc
                                   &key (label (string-capitalize button)))
                  exit-button
-               (with-output-as-presentation
-                   (stream button `(av-exit-button ,pdoc))
-                 (format stream "[~a]" label)))))
+               (let ((ptype `(av-exit-button ,pdoc ,label)))
+                 (present button ptype :stream stream :view view
+                                       :single-box nil)))))
       (destructuring-bind (&optional b1 b2) exits
         (when b1
           (fresh-line stream)
