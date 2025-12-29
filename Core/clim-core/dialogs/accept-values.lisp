@@ -129,7 +129,7 @@
     :initform nil)
    ;; Stream options (applicable only when OWN-WINDOW is true).
    (view
-    :initarg :view
+    :initarg :default-view
     :initform +gadget-dialog-view+
     :accessor stream-default-view)
    (label
@@ -249,7 +249,7 @@
 
 (defgeneric display-accept-values (frame stream)
   (:method ((frame accept-values) stream)
-    (let ((view (stream-default-view stream)))
+    (let ((view (stream-default-view frame)))
       (display-av-label frame stream view)
       (display-av-queries frame stream view)
       (display-exit-boxes frame stream view))))
@@ -700,6 +700,32 @@
               (av-recast-query query current-value ptype)))))
     query))
 
+;;; "Upgrade" TEXTUAL-VIEW to TEXTUAL-DIALOG-VIEW.
+(defun compute-default-textual-view (type view)
+  (declare (ignore type view))
+  +textual-dialog-view+)
+
+(define-default-presentation-method accept-present-default
+    (type stream (view textual-view) default default-supplied-p
+          present-p query-identifier)
+  (funcall-presentation-generic-function accept-present-default
+                                         type
+                                         stream
+                                         (compute-default-textual-view type view)
+                                         default default-supplied-p
+                                         present-p
+                                         query-identifier))
+
+(define-default-presentation-method accept
+    (type stream (view textual-view) &key default default-type query-identifier)
+  (funcall-presentation-generic-function accept
+                                         type
+                                         stream
+                                         (compute-default-textual-view type view)
+                                         :default default
+                                         :default-type default-type
+                                         :query-identifier query-identifier))
+
 ;;; The parameter present-p is not described in the specification. We use it
 ;;; internally to pass the query object that contains the current value, the
 ;;; record etc. Less sophisticated methods may ignore it.
@@ -786,7 +812,8 @@
                                               ,prompt ,@args)))))
 
 (defun invoke-accepting-values (stream continuation &rest args
-                                &key own-window x-position y-position width height
+                                &key own-window view
+                                     x-position y-position width height
                                 &allow-other-keys)
   (let* ((frame (apply #'make-application-frame 'accept-values
                        :continuation continuation :stream stream
@@ -802,6 +829,8 @@
                (new-pretty (format nil "~a - Accepting Values" old-pretty)))
           (letf (((frame-command-table pane-frame) (frame-command-table frame))
                  ((frame-pretty-name pane-frame) new-pretty))
+            (orf view (stream-default-view stream))
+            (setf (stream-default-view frame) view)
             (unwind-protect (accept-values-top-level frame)
               (when-let ((record (av-record frame)))
                 (multiple-value-bind (cx cy)

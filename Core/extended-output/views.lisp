@@ -21,7 +21,7 @@
 (defclass textual-dialog-view (textual-view)
   ())
 
-(defclass gadget-view (view)
+(defclass gadget-view (textual-view)
   ((foreground :initarg :foreground :reader gadget-view-foreground)
    (background :initarg :background :reader gadget-view-background)
    (text-style :initarg :text-style :reader gadget-view-text-style)))

@@ -150,7 +150,8 @@
 ;;; Use TEXTUAL-DIALOG-VIEW as default for views that not implemented, but first
 ;;; try to find a matching view (currently hardcoded). -- jd 2025-12-29
 
-(defun compute-default-gadget-view (type)
+(defun compute-default-gadget-view (type view)
+  (declare (ignore view))
   (cond
     ((presentation-subtypep type 'boolean)
      +toggle-button-view+)
@@ -174,7 +175,7 @@
   (funcall-presentation-generic-function accept-present-default
                                          type
                                          stream
-                                         (compute-default-gadget-view type)
+                                         (compute-default-gadget-view type view)
                                          default default-supplied-p
                                          present-p
                                          query-identifier))
@@ -184,7 +185,7 @@
   (funcall-presentation-generic-function accept
                                          type
                                          stream
-                                         (compute-default-gadget-view type)
+                                         (compute-default-gadget-view type view)
                                          :default default
                                          :default-type default-type
                                          :query-identifier query-identifier))
