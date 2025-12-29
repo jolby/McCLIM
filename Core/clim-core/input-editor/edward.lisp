@@ -37,11 +37,6 @@
     :accessor numeric-argument
     :initform 1)))
 
-(defmethod print-object ((object edward-mixin) stream)
-  (print-unreadable-object (object stream :type t :identity t)
-    (let ((buffer (input-editor-buffer object)))
-      (format stream "~s ~d" :lines (cluffer:line-count buffer)))))
-
 (defmethod initialize-instance :after ((editor edward-mixin) &key)
   (let* ((buffer (input-editor-buffer editor))
          (line-0 (cluffer:find-line buffer 0))
