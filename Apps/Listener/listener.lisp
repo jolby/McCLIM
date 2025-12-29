@@ -24,8 +24,12 @@
 ;;; FIXME this TEXTUAL-VIEW thing is a lie: we can draw graphics.  However, all
 ;;; the various presentation methods around the world are specialized on textual
 ;;; view, and it sucks to have to reimplement them all. -- CSR 2006-11-17
+;;;
+;;; FIXED I've made it so that GADGET-VIEW inherits from TEXTUAL-VIEW. This way
+;;; we can gradually implement fancy presentations while starting with defaults.
+;;; -- jd 2025-12-29
 
-(defclass listener-view (textual-view) ())
+(defclass listener-view (gadget-view) ())
 
 (defclass listener-pointer-documentation-view
     (listener-view pointer-documentation-view)
@@ -57,6 +61,7 @@
 (defmethod stream-present :around
     ((stream listener-interactor-pane) object type
      &rest args &key (single-box nil sbp) &allow-other-keys)
+  (declare (ignore single-box))
   (if sbp
       (call-next-method)
       (apply #'call-next-method stream object type :single-box t args)))
