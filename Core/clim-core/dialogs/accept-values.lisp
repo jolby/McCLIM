@@ -196,7 +196,7 @@
                 (query (find-av-query qid frame)))
       (when (modify-initial-query frame)
         (setf (query-replace-p query) nil))
-      (com-select-query query))
+      (com-edit-query query))
     (flet ((execute-command ()
              (when-let ((command (read-frame-command frame :stream frame)))
                (setq needs-redisplay t)
@@ -458,10 +458,11 @@
     (accepting-values-query nil accept-values
      :gesture :select
      :menu nil)
-    (object event)
+    (object event frame)
   (let ((av (query-stream object)))
-    (setf (selected-query av) object)
-    (av-focus-dialog av object event)))
+    (if (eql (selected-query av) object)
+        (av-focus-dialog av object event)
+        (execute-frame-command frame `(com-edit-query ,object :event ,event)))))
 
 (define-accept-values-command (com-change-query)
     ((query-identifier 't)
@@ -484,11 +485,14 @@
     (av-reset-stream prompt query)))
 
 (define-accept-values-command (com-edit-query)
-    ((query 'accepting-values-query :gesture :edit))
+    ((query 'accepting-values-query :gesture :edit)
+     &key
+     (event '(or null event) :default nil ))
   (let* ((av (query-stream query))
-         (thunk (lambda () (av-focus-dialog av query nil)))
-         (event (make-instance 'lambda-event :sheet av :thunk thunk)))
-    (queue-event av event)))
+         (thunk (lambda () (av-focus-dialog av query event)))
+         (lambda-event (make-instance 'lambda-event :sheet av :thunk thunk)))
+    (setf (selected-query av) query)
+    (queue-event av lambda-event)))
 
 (define-accept-values-command (com-edit-selected-query :keystroke :edit)
     ()
@@ -501,17 +505,6 @@
   (when-let* ((av *accepting-values-stream*)
               (query (selected-query av)))
     (com-reset-query query)))
-
-(define-accept-values-command (com-select-query)
-    ((arg 'accepting-values-query))
-  (let ((av (query-stream arg)))
-    (setf (selected-query av) arg)
-    (com-edit-query arg)))
-
-(define-accept-values-command (com-deselect-query)
-    ()
-  (when-let ((av *accepting-values-stream*))
-    (setf (selected-query av) nil)))
 
 (define-accept-values-command (com-next-query :keystroke (#\n :meta))
     ()
