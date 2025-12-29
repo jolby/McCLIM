@@ -127,7 +127,11 @@
     :initarg :own-window
     :reader accept-values-own-window-p
     :initform nil)
-   ;; Stream options (applicable only when OWN-WINDOW is true.
+   ;; Stream options (applicable only when OWN-WINDOW is true).
+   (view
+    :initarg :view
+    :initform +gadget-dialog-view+
+    :accessor stream-default-view)
    (label
     :initarg :label
     :initform nil)
@@ -135,11 +139,13 @@
     :initarg :scroll-bars
     :initform nil))
   (:menu-bar nil)
-  (:pane (with-slots (scroll-bars label) *application-frame*
-           (make-clim-stream-pane :type 'application-pane
-                                  :scroll-bars scroll-bars
-                                  :label label
-                                  :width 480 :height 360)))
+  (:pane (with-application-frame (frame)
+           (with-slots (scroll-bars label view) frame
+             (make-clim-stream-pane :type 'application-pane
+                                    :scroll-bars scroll-bars
+                                    :label label
+                                    :default-view view
+                                    :width 480 :height 360))))
   (:default-initargs :exit-boxes '((:exit "Submit this form" :label "OK")
                                    (:abort "Abort this form" :label "Cancel"))))
 
@@ -215,9 +221,6 @@
 
 (defmethod run-frame-top-level ((frame accept-values) &key &allow-other-keys)
   (accept-values-top-level frame))
-
-(defmethod stream-default-view ((stream accept-values))
-  +textual-dialog-view+)
 
 (defmacro accepting-values ((&optional (stream t) &rest args)
                             &body body)
