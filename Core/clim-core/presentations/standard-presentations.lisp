@@ -574,6 +574,9 @@
 
 (define-presentation-method presentation-subtypep ((type completion)
                                                    maybe-supertype)
+  (when (and (eql (presentation-type-name maybe-supertype) 'completion)
+             (null (decode-parameters maybe-supertype)))
+    (return-from presentation-subtypep (values t t)))
   (with-presentation-type-parameters (completion maybe-supertype)
     (let ((super-sequence sequence)
           (super-test test)
@@ -678,6 +681,9 @@
 
 (define-presentation-method presentation-subtypep ((type subset-completion)
                                                    maybe-supertype)
+  (when (and (eql (presentation-type-name maybe-supertype) 'subset-completion)
+             (null (decode-parameters maybe-supertype)))
+    (return-from presentation-subtypep (values t t)))
   (with-presentation-type-parameters (subset-completion maybe-supertype)
     (let ((super-sequence sequence)
           (super-test test)
