@@ -142,6 +142,17 @@ otherwise return false."
                         completion-type-parameters)
   nil)
 
+;;; PRESENTATION-SUBTYPEP does some tricks to compare completion with other
+;;; type. For example (COMPLETION 1 2 3) is a subtype of integer. This applies
+;;; only when completion has all parameters supplied, contrary to
+;;;
+;;;     (presentation-subtypep 'completion 'integer)
+;;;
+;;; In this case COMPLETION is a supertype of all completions. -- jd 2025-12-29
+(defun comparable-completion-p (name parameters)
+  (and (member name '(completion subset-completion))
+       (not (null parameters))))
+
 ;;; PRESENTATION-SUBTYPEP suffers from some of the same problems as
 ;;; CL:SUBTYPEP, most (but sadly not all) of which were solved in H. Baker "A
 ;;; Decision Procedure for SUBTYPEP"; additionally, it suffers from the
@@ -246,7 +257,7 @@ otherwise return false."
                                (values result result)))
              (cond
                ((and (consp and-type) (eq (car and-type) 'satisfies))
-                (if (eq maybe-subtype-name 'completion)
+                (if (comparable-completion-p maybe-subtype-name maybe-subtype-parameters)
                     (let ((predicate (second and-type)))
                       (unless (every-completion-item predicate maybe-subtype-parameters)
                         (return-from presentation-subtypep (values nil t))))
@@ -288,7 +299,7 @@ otherwise return false."
              (presentation-subtypep (car maybe-subtype-parameters) maybe-supertype)
            (declare (ignore sp))
            (return-from presentation-subtypep (values yp yp))))
-        ((and (eq maybe-subtype-name 'completion)
+        ((and (comparable-completion-p maybe-subtype-name maybe-subtype-parameters)
               (not (eq maybe-supertype-name 'completion)))
          (return-from presentation-subtypep
            (values (every-completion-item
@@ -296,13 +307,13 @@ otherwise return false."
                     maybe-subtype-parameters)
                    t)))
         ((and (not (eq maybe-subtype-name 'completion))
-              (eq maybe-supertype-name 'completion))
+              (comparable-completion-p maybe-supertype-name maybe-supertype-parameters))
          (return-from presentation-subtypep
            (values nil
                    (not (some-completion-item
                          (alexandria:rcurry #'presentation-typep maybe-subtype)
                          maybe-supertype-parameters)))))
-        ((and (eq maybe-subtype-name 'subset-completion)
+        ((and (comparable-completion-p maybe-subtype-name maybe-subtype-parameters)
               (eq maybe-supertype-name 'sequence))
          (let ((element-type (first maybe-supertype-parameters)))
            (return-from presentation-subtypep
