@@ -459,7 +459,7 @@
       `(flet ((,completer (so-far action)
                 (flet ((generator (,user-input ,suggester)
                          (declare (ignore ,user-input))
-                         (flet ((suggest (completion object)
+                         (flet ((suggest (completion &optional (object completion))
                                   (funcall ,suggester completion object)))
                            ,@body)))
                   (complete-from-generator so-far #'generator
