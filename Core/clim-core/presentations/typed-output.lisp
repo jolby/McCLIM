@@ -60,29 +60,23 @@
       (princ object stream)))
 
 (defun present (object &optional (type (presentation-type-of object))
-                &key
-                  (stream *standard-output*)
-                  (view (stream-default-view stream))
-                  modifier
-                  acceptably
-                  (for-context-type type)
-                  single-box
-                  (sensitive t)
-                  (allow-sensitive-inferiors sensitive)
-                  (record-type 'standard-presentation))
-  #+sbcl (declare (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
+                &rest args
+                &key (stream *standard-output*) (for-context-type type)
+                     view modifier acceptably single-box sensitive
+                     allow-sensitive-inferiors record-type)
+  (declare (ignore view modifier acceptably single-box sensitive
+                   allow-sensitive-inferiors record-type))
   (with-stream-designator (stream *standard-output*)
     (let* ((real-type (expand-presentation-type-abbreviation type))
            (context-type (if (eq for-context-type type)
                              real-type
                              (expand-presentation-type-abbreviation
                               for-context-type))))
-      (stream-present stream object real-type
-                      :view view :modifier modifier :acceptably acceptably
-                      :for-context-type context-type :single-box single-box
-                      :allow-sensitive-inferiors allow-sensitive-inferiors
-                      :sensitive sensitive
-                      :record-type record-type))))
+      (with-keywords-selected
+          (args (:view :modifier :acceptably :single-box
+                 :sensitive :allow-sensitive-inferiors :record-type))
+        (apply #'stream-present stream object real-type
+               :for-context-type context-type args)))))
 
 ;;; This function is a syntactic sugar that has a lambda list compatible with
 ;;; PRIN* function family and the display function. -- jd 2025-03-31
