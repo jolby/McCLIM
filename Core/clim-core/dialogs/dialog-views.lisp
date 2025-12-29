@@ -170,7 +170,7 @@
      +textual-dialog-view+)))
 
 (define-default-presentation-method accept-present-default
-    (type stream (view gadget-view) default default-supplied-p
+    (type stream (view gadget-dialog-view) default default-supplied-p
           present-p query-identifier)
   (funcall-presentation-generic-function accept-present-default
                                          type
@@ -181,7 +181,7 @@
                                          query-identifier))
 
 (define-default-presentation-method accept
-    (type stream (view gadget-view) &key default default-type query-identifier)
+    (type stream (view gadget-dialog-view) &key default default-type query-identifier)
   (funcall-presentation-generic-function accept
                                          type
                                          stream
