@@ -74,14 +74,14 @@
 ;;; that this initarg may contain only entries for :EXIT or :ABORT and the list
 ;;; has the following shape and defaults:
 ;;;
-;;;   (button-type pointer-documentation &key prompt)
+;;;   (button-type pointer-documentation &key label)
 ;;;
-;;; Where PROMPT defaults to (string-capitalize button-type). This way it is
+;;; Where LABEL defaults to (string-capitalize button-type). This way it is
 ;;; possible to declare that some buttons are not present, and specify labels.
 ;;; We also change a bit default pointer documentation to:
 ;;;
-;;;   '((:exit "Submit this form" :prompt (string-capitalize :exit))
-;;;     (:abort "Abort this form" :prompt (string-capitalize :abort))
+;;;   '((:exit "Submit this form" :label (string-capitalize :exit))
+;;;     (:abort "Abort this form" :label (string-capitalize :abort))
 ;;;
 ;;; ---------------------------------------------------------------------------
 
@@ -140,8 +140,8 @@
                                   :scroll-bars scroll-bars
                                   :label label
                                   :width 480 :height 360)))
-  (:default-initargs :exit-boxes '((:exit "Submit this form")
-                                   (:abort "Abort this form"))))
+  (:default-initargs :exit-boxes '((:exit "Submit this form" :label "OK")
+                                   (:abort "Abort this form" :label "Cancel"))))
 
 (defclass accepting-values-query ()
   ((query-identifier :reader query-identifier :initarg :query-identifier)
@@ -580,11 +580,11 @@
   (let ((exits (accept-values-exit-boxes frame)))
     (flet ((draw-exit (exit-button)
              (destructuring-bind (button pdoc
-                                  &key (prompt (string-capitalize button)))
+                                  &key (label (string-capitalize button)))
                  exit-button
                (with-output-as-presentation
                    (stream button `(av-exit-button ,pdoc))
-                 (format stream "[~a]" prompt)))))
+                 (format stream "[~a]" label)))))
       (destructuring-bind (&optional b1 b2) exits
         (when b1
           (fresh-line stream)

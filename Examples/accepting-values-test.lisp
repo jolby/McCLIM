@@ -367,7 +367,8 @@
     (accepting-values (stream :resynchronize-every-pass t
                               :own-window *own-window-p*
                               :align-prompts *align-prompts-p*
-                              :exit-boxes '((:exit "Accept") (:abort "Cancel")))
+                              :exit-boxes '((:exit "Accept" :label "Accept")
+                                            (:abort "Cancel" :label "Cancel")))
       (formatting-table (stream :x-spacing 28)
         (formatting-row (stream)
           (formatting-cell (stream)
