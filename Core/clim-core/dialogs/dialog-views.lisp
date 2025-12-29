@@ -142,12 +142,31 @@
                         :query-identifier query-identifier :prompt nil))))))
 
 ;;; Yay, calling AV from the command line. This is a gimmick and may need work.
-;;; Example: (accept '(integer 0 10) :view clim:+slider-view+)
+;;; Example: (accept '(integer 0 10) :view clim:+slider-view+).
 (defmethod stream-accept (stream ptype &rest args)
   (accepting-values (stream :own-window t)
     (apply #'accept ptype :stream stream args)))
 
-;;; Use textual-dialog-view as default for Views not implemented
+;;; Use TEXTUAL-DIALOG-VIEW as default for views that not implemented, but first
+;;; try to find a matching view (currently hardcoded). -- jd 2025-12-29
+
+(defun compute-default-gadget-view (type)
+  (cond
+    ((presentation-subtypep type 'boolean)
+     +toggle-button-view+)
+    ((presentation-subtypep type 'completion)
+     +option-pane-view+)
+    ((presentation-subtypep type 'subset-completion)
+     +check-box-view+)
+    ((and (presentation-subtypep type 'real)
+          (destructuring-bind (&optional low high)
+              (decode-parameters type)
+            (and (realp low) (realp high))))
+     +slider-view+)
+    ((presentation-subtypep type 'string)
+     +text-editor-view+)
+    (t
+     +textual-dialog-view+)))
 
 (define-default-presentation-method accept-present-default
     (type stream (view gadget-view) default default-supplied-p
@@ -155,19 +174,20 @@
   (funcall-presentation-generic-function accept-present-default
                                          type
                                          stream
-                                         +textual-dialog-view+
+                                         (compute-default-gadget-view type)
                                          default default-supplied-p
                                          present-p
                                          query-identifier))
 
 (define-default-presentation-method accept
-    (type stream (view gadget-view) &key default default-type)
+    (type stream (view gadget-view) &key default default-type query-identifier)
   (funcall-presentation-generic-function accept
                                          type
                                          stream
-                                         +textual-dialog-view+
+                                         (compute-default-gadget-view type)
                                          :default default
-                                         :default-type default-type))
+                                         :default-type default-type
+                                         :query-identifier query-identifier))
 
 (define-dialog-accept-methods (boolean toggle-button-view)
   (make-output-record-from-view view stream query-identifier
@@ -287,7 +307,7 @@
 
 ;;; A gadget that's not in the spec but which would be useful. While rather
 ;;; similar to OPTION-PANE dialog view, it may be used inline. Also it tests if
-;;; we can activate dialogs taht are not streams nor gadgets. -- jd 2025-12-19
+;;; we can activate dialogs that are not streams nor gadgets. -- jd 2025-12-19
 
 (defclass pop-up-menu-view (gadget-dialog-view)
   ()
