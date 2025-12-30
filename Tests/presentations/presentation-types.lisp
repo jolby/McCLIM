@@ -53,10 +53,10 @@
 ;;;   (presentation-subtypep '(integer 1 2) '(integer 2 4)) ; -> (nil t)
 ;;;   (stupid-subtypep       '(integer 1 2) '(integer 2 4)) ; -> t
 ;;;
-;;; McCLIM makes an exception for types OR, AND, COMPLETION and
-;;; SUBSET-COMPLETION and sometimes accesses parameters. This is because
-;;; subtypep relation these cases may be an exception, because type A may be a
-;;; subtype of type B despite not inheriting from it.
+;;; McCLIM makes an exception for types OR, AND and SUBSET-COMPLETION and
+;;; sometimes accesses parameters. This is because subtypep relation in these
+;;; cases may be an exception, because type A may be a subtype of type B despite
+;;; not inheriting from it.
 
 (defun expect-t-t (type supertype)
   (multiple-value-bind (yesp surep)
@@ -157,26 +157,25 @@
 
 ;;; COMPLETION
 (test presentations.type-relations.6
-  (expect-t-t '(completion (1 2 3)) 'integer)
+  (expect-nil-t '(completion (1 2 3)) 'integer)
   (expect-nil-t '(completion (1 2 3)) 'string)
   (expect-nil-t '(completion (1 2 3 "foo")) 'integer)
-  ;; See FIXME in presentation-type-functions.lisp for OR supertype.
-  (fails (expect-t-t '(completion (1 2 3 "foo")) '(or string integer)))
-  (expect-t-t '(completion (1 2 3)) '(and number (satisfies integerp)))
+  (expect-nil-t '(completion (1 2 3 "foo")) '(or string integer))
+  (expect-nil-t '(completion (1 2 3)) '(and number (satisfies integerp)))
   (expect-nil-t '(completion (1 2 3 3.14)) '(and number (satisfies integerp)))
-  (expect-t-t '(completion (3)) '(and (satisfies integerp)))
+  (expect-nil-nil '(completion (3)) '(and (satisfies integerp)))
   ;; completion vs completion
   (expect-t-t '(completion (3)) '(completion (3 4 5)))
   (expect-nil-t '(completion (3 4)) '(completion (3 5)))
   ;; other presentation vs completion
-  (expect-nil-nil 'integer '(completion (1 2 3 "foo")))
+  (expect-nil-t 'integer '(completion (1 2 3 "foo")))
   (expect-nil-t 'integer '(completion ("foo" "bar"))))
 
 ;;; SUBSET-COMPLETION
 (test presentations.type-relations.7
-  (expect-t-t '(subset-completion (1 2 3 4)) '(sequence integer))
+  (expect-nil-t '(subset-completion (1 2 3 4)) '(sequence integer))
   (expect-nil-t '(subset-completion (1 2 3 4.3)) '(sequence integer))
-  (expect-t-t '(subset-completion (1 2 "fam")) '(sequence t))
+  (expect-nil-t '(subset-completion (1 2 "fam")) '(sequence t))
   (expect-nil-t '(subset-completion (1 2)) 'integer)
   ;; subset-completion vs subset-completion
   (expect-t-t '(subset-completion (1 2)) '(subset-completion (1 2 3)))
