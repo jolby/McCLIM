@@ -2033,6 +2033,13 @@
    #:pointer-place-rubber-band-line*
    #:pointer-input-rectangle*
    #:pointer-input-rectangle
+   #:window-expose
+   #:window-stack-on-bottom
+   #:window-stack-on-top
+   #:window-visibility
+   #:window-inside-edges
+   #:window-inside-size
+   #:select-file
    ;; drawing
    #:with-output-to-drawing-stream
    #:invoke-with-output-to-drawing-stream

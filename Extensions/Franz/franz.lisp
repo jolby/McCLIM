@@ -38,7 +38,7 @@ visible on the `stream' otherwise no."
             (when finish-on-release
               (end x y))))))))
 
-(defun clime:pointer-place-rubber-band-line* (&key (stream *standard-output*)
+(defun pointer-place-rubber-band-line* (&key (stream *standard-output*)
                                         (pointer (port-pointer (port stream)))
                                         multiple-window start-x start-y
                                         (finish-on-release t) draw-on-exit)
@@ -97,7 +97,7 @@ or none at all")
 ;; something more complicated. These changes should be invisible to
 ;; the calling program.
 
-(defun clime:pointer-input-rectangle* (&key (stream *standard-output*)
+(defun pointer-input-rectangle* (&key (stream *standard-output*)
                                  (pointer (port-pointer (port stream)))
                                  multiple-window left top right bottom
                                  (finish-on-release t) draw-on-exit)
@@ -146,7 +146,7 @@ finishes the rectangle will be recorded and visible on the `stream' otherwise no
     (values (min left x) (min top y)
             (max left x) (max top y))))
 
-(defun clime:pointer-input-rectangle (&rest args &key (stream *standard-output*)
+(defun pointer-input-rectangle (&rest args &key (stream *standard-output*)
                                 (pointer (port-pointer (port stream)))
                                 multiple-window rectangle
                                 (finish-on-release t) draw-on-exit)
@@ -155,3 +155,37 @@ rectangle instead of coordinates."
   (declare (ignore pointer multiple-window rectangle finish-on-release draw-on-exit))
   (climi::with-keywords-removed (args (:rectangle))
     (apply #'make-bounding-rectangle (multiple-value-list (apply #'pointer-input-rectangle* args)))))
+
+(defgeneric window-expose (window)
+  (:method (window)
+    (setf (sheet-enabled-p window) t)))
+
+(defgeneric window-stack-on-bottom (window)
+  (:method (window)
+    (bury-sheet window)))
+
+(defgeneric window-stack-on-top (window)
+  (:method (window)
+    (raise-sheet window)))
+
+(defgeneric window-visibility (window)
+  (:method (window)
+    (sheet-enabled-p window)))
+
+(defgeneric (setf window-visibility) (new-value window)
+  (:method (new-value window)
+    (setf (sheet-enabled-p window) new-value)))
+
+(defgeneric window-inside-edges (window)
+  (:method (window)
+    (bounding-rectangle* (sheet-region window))))
+
+(defgeneric window-inside-size (window)
+  (:method (window)
+    (bounding-rectangle-size (sheet-region window))))
+
+;;; FIXME this should be way nicer and included as a first-class extension.
+(defgeneric select-file (frame &rest options)
+  (:method (frame &rest options)
+    (declare (ignore frame options))
+    (accept 'pathname)))
