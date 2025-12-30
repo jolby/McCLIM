@@ -126,7 +126,8 @@
                       (constantly nil) stream))))
     ;; KLUDGE the macro ACCEPTING-VALUES is not yet defined so we directly
     ;; invoke the function that it expands to.
-    (flet ((accepting-body (stream)
+    (flet ((accepting-body (frame stream)
+             (declare (ignore frame))
              (let ((command-args command-arguments)
                    (last-delimiter nil))
                (collect (all-args)

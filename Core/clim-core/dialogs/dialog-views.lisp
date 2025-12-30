@@ -135,7 +135,7 @@
                       (t 'default)))))))
      (define-presentation-method accept
          ((type ,type) stream (view ,view) &key default query-identifier)
-       (if-let ((av-stream *accepting-values-stream*))
+       (if-let ((av-stream (av-stream *application-frame*)))
          (query-record (find-av-query query-identifier av-stream))
          (accepting-values (stream)
            (accept type :stream stream :view view :default default
@@ -146,6 +146,67 @@
 (defmethod stream-accept (stream ptype &rest args)
   (accepting-values (stream :own-window t)
     (apply #'accept ptype :stream stream args)))
+
+;;; This is the default TEXTUAL-DIALOG-VIEW implementation.
+;;; The parameter present-p is not described in the specification. We use it
+;;; internally to pass the query object that contains the current value, the
+;;; record etc. Less sophisticated methods may ignore it.
+;;;
+;;; When user edits the query, then we pass its presentation type and value as
+;;; the presentation-type and default parameters. This method may be ignorant
+;;; whether it is really the "default" value.
+(define-default-presentation-method accept-present-default
+    (type stream (view textual-dialog-view)
+     default default-supplied-p present-p query-identifier)
+  (labels ((ensure-min (ie-stream)
+             ;; Ensure a minimal size of the editor.
+             (multiple-value-bind (cx cy) (stream-cursor-position ie-stream)
+               (let ((min-hs 24)
+                     (min-ws 48))
+                 (with-translation (stream cx cy)
+                   (draw-rectangle* stream 0 0 min-ws min-hs :ink +transparent-ink+)))))
+           (sensitizer (ie-stream cont)
+             (ensure-min ie-stream)
+             (cond
+               ((open-stream-p ie-stream)
+                (funcall cont ie-stream))
+               ((av-query-ok-p present-p)
+                (let ((value (query-current-value present-p))
+                      (ptype (query-current-ptype present-p)))
+                  (present value ptype :stream stream :view view :sensitive nil)))
+               (t
+                (let ((string (stream-input-buffer ie-stream)))
+                  (with-drawing-options (stream :ink (av-query-ink present-p))
+                    (if (emptyp string)
+                        (with-text-face (stream :italic)
+                          (describe-presentation-type type stream 1))
+                        (format stream "~a" string))))))))
+    (let ((redisplayed-p nil))
+      (updating-output (stream :unique-id :dialog-gadget
+                               :cache-value (list type view)
+                               :cache-test #'equal)
+        (setf redisplayed-p t)
+        (let ((contents (cond (default-supplied-p
+                               (present-to-string default type :view view))
+                              ((stringp default)
+                               default))))
+          (make-instance 'standard-input-editing-stream
+                         :stream stream :open-p nil
+                         :initial-contents contents
+                         :input-sensitizer #'sensitizer)))
+      (unless redisplayed-p
+        (when-let ((stream (av-query-prompt present-p)))
+          (redisplay-output-record (%stream-editor-record stream) stream))))))
+
+(define-default-presentation-method accept
+    (type stream (view textual-dialog-view) &key default query-identifier)
+  (if-let ((av-stream (av-stream *application-frame*)))
+    (let* ((object (find-av-query query-identifier av-stream))
+           (prompt (av-query-prompt object)))
+      (av-focus-stream prompt object nil))
+    (accepting-values (stream)
+      (accept type :stream stream :view view :default default
+                   :query-identifier query-identifier :prompt nil))))
 
 ;;; Use TEXTUAL-DIALOG-VIEW as default for views that not implemented, but first
 ;;; try to find a matching view (currently hardcoded). -- jd 2025-12-29

@@ -1932,6 +1932,8 @@
    ;; medium
    #:medium-miter-limit
    ;; panes
+   #:accept-values-pane
+   #:accept-values-pane-displayer
    #:border-pane #:bordering
    #:raised-pane #:raising
    #:lowered-pane #:lowering
