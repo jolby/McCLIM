@@ -591,7 +591,7 @@
                                      &key acceptably for-context-type)
   (declare (ignore acceptably for-context-type))
   (if-let ((obj-pos (position object sequence :test test :key value-key)))
-    (write-string (funcall name-key (elt sequence obj-pos)) stream)
+    (princ (funcall name-key (elt sequence obj-pos)) stream)
     ;; Should define a condition type here.
     (error "~S is not of presentation type ~S" object type)))
 
