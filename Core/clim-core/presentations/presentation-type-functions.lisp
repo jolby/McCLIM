@@ -120,39 +120,6 @@ otherwise return false."
     presentation-subtypep
   (type-key type putative-supertype))
 
-(defun map-completion-items (function completion-type-parameters)
-  (destructuring-bind (sequence &key (value-key 'identity)
-                                &allow-other-keys)
-      completion-type-parameters
-    (map nil (lambda (element)
-               (funcall function (funcall value-key element)))
-         sequence)))
-
-(defun every-completion-item (function completion-type-parameters)
-  (map-completion-items (lambda (element)
-                          (when (not (funcall function element))
-                            (return-from every-completion-item nil)))
-                        completion-type-parameters)
-  t)
-
-(defun some-completion-item (function completion-type-parameters)
-  (map-completion-items (lambda (element)
-                          (when (funcall function element)
-                            (return-from some-completion-item t)))
-                        completion-type-parameters)
-  nil)
-
-;;; PRESENTATION-SUBTYPEP does some tricks to compare completion with other
-;;; type. For example (COMPLETION 1 2 3) is a subtype of integer. This applies
-;;; only when completion has all parameters supplied, contrary to
-;;;
-;;;     (presentation-subtypep 'completion 'integer)
-;;;
-;;; In this case COMPLETION is a supertype of all completions. -- jd 2025-12-29
-(defun comparable-completion-p (name parameters)
-  (and (member name '(completion subset-completion))
-       (not (null parameters))))
-
 ;;; PRESENTATION-SUBTYPEP suffers from some of the same problems as
 ;;; CL:SUBTYPEP, most (but sadly not all) of which were solved in H. Baker "A
 ;;; Decision Procedure for SUBTYPEP"; additionally, it suffers from the
@@ -207,28 +174,6 @@ otherwise return false."
 ;;; formal predicate over a graph of names.  This gives rise to the
 ;;; implementation below for OR and AND types, and the hierarchical walk for
 ;;; all other types.  -- CSR, 2007-01-10
-;;;
-;;; (5) the COMPLETION presentation type ("one of") is equivalent to the
-;;;     Common Lisp type MEMBER.
-;;;
-;;;     - when both types are COMPLETION then "normal" rules apply
-;;;
-;;;     - when MAYBE-SUBTYPE is COMPLETION then use individual objects to
-;;;       determine its relation with MAYBE-SUPERTYPE
-;;;
-;;;     - when MAYBE-SUPERTYPE is COMPLETION return (values t nil), because we
-;;;       can't tell whether the object presented with MAYBE-SUBTYPE is not
-;;;       one of the completion possibilities
-;;;
-;;; (6) the SUBSET-COMPLETION presentation type ("some of") doesn't have
-;;;     equivalent Common Lisp type. When it is used as MAYBE-SUBTYPE and
-;;;     MAYBE-SUPERTYPE is SEQUENCE, then individual objects are used to
-;;;     determine whether they satisfy the sequence element type.
-;;;
-;;; Both types depend on the result of calling PRESENTATION-TYPE-OF or
-;;; PRESENTATION-TYPEP on member objects and can't be determined based on the
-;;; single-inheritance lattice alone. -- jd 2020-07-10
-;;;
 (defun presentation-subtypep (maybe-subtype maybe-supertype)
   ;; special shortcuts: the universal subtype is privileged (and
   ;; doesn't in fact fit into a hierarchical lattice); the universal
@@ -257,11 +202,7 @@ otherwise return false."
                                (values result result)))
              (cond
                ((and (consp and-type) (eq (car and-type) 'satisfies))
-                (if (comparable-completion-p maybe-subtype-name maybe-subtype-parameters)
-                    (let ((predicate (second and-type)))
-                      (unless (every-completion-item predicate maybe-subtype-parameters)
-                        (return-from presentation-subtypep (values nil t))))
-                    (setq result nil)))
+                (setq result nil))
                ((and (consp and-type) (eq (car and-type) 'not))
                 (multiple-value-bind (yp sp)
                     (presentation-subtypep maybe-subtype (cadr and-type))
@@ -299,28 +240,6 @@ otherwise return false."
              (presentation-subtypep (car maybe-subtype-parameters) maybe-supertype)
            (declare (ignore sp))
            (return-from presentation-subtypep (values yp yp))))
-        ((and (comparable-completion-p maybe-subtype-name maybe-subtype-parameters)
-              (not (eq maybe-supertype-name 'completion)))
-         (return-from presentation-subtypep
-           (values (every-completion-item
-                    (alexandria:rcurry #'presentation-typep maybe-supertype)
-                    maybe-subtype-parameters)
-                   t)))
-        ((and (not (eq maybe-subtype-name 'completion))
-              (comparable-completion-p maybe-supertype-name maybe-supertype-parameters))
-         (return-from presentation-subtypep
-           (values nil
-                   (not (some-completion-item
-                         (alexandria:rcurry #'presentation-typep maybe-subtype)
-                         maybe-supertype-parameters)))))
-        ((and (comparable-completion-p maybe-subtype-name maybe-subtype-parameters)
-              (eq maybe-supertype-name 'sequence))
-         (let ((element-type (first maybe-supertype-parameters)))
-           (return-from presentation-subtypep
-             (values (every-completion-item
-                      (alexandria:rcurry #'presentation-typep element-type)
-                      maybe-subtype-parameters)
-                     t))))
         ((and (eq maybe-subtype-name 'sequence-enumerated)
               (eq maybe-supertype-name 'sequence))
          (let ((sub-element-types maybe-subtype-parameters)
