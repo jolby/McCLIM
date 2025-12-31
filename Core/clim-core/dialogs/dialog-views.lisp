@@ -135,11 +135,11 @@
                       (t 'default)))))))
      (define-presentation-method accept
          ((type ,type) stream (view ,view) &key default query-identifier)
-       (if-let ((av-stream (av-stream *application-frame*)))
-         (query-record (find-av-query query-identifier av-stream))
-         (accepting-values (stream)
-           (accept type :stream stream :view view :default default
-                        :query-identifier query-identifier :prompt nil))))))
+       (if (typep stream 'accept-values-mixin)
+           (query-record (find-av-query query-identifier stream))
+           (accepting-values (stream)
+             (accept type :stream stream :view view :default default
+                          :query-identifier query-identifier :prompt nil))))))
 
 ;;; Yay, calling AV from the command line. This is a gimmick and may need work.
 ;;; Example: (accept '(integer 0 10) :view clim:+slider-view+).
@@ -200,13 +200,13 @@
 
 (define-default-presentation-method accept
     (type stream (view textual-dialog-view) &key default query-identifier)
-  (if-let ((av-stream (av-stream *application-frame*)))
-    (let* ((object (find-av-query query-identifier av-stream))
-           (prompt (av-query-prompt object)))
-      (av-focus-stream prompt object nil))
-    (accepting-values (stream)
-      (accept type :stream stream :view view :default default
-                   :query-identifier query-identifier :prompt nil))))
+  (if (typep stream 'accept-values-mixin)
+      (let* ((object (find-av-query query-identifier stream))
+             (prompt (av-query-prompt object)))
+        (av-focus-stream prompt object nil))
+      (accepting-values (stream)
+        (accept type :stream stream :view view :default default
+                     :query-identifier query-identifier :prompt nil))))
 
 ;;; Use TEXTUAL-DIALOG-VIEW as default for views that not implemented, but first
 ;;; try to find a matching view (currently hardcoded). -- jd 2025-12-29
@@ -404,6 +404,6 @@ COMPLETION presentation type as a pop-up menu."))
                         sequence)
                    :associated-window stream)
     (declare (ignore item))
-    (when event
+    (when (and event (typep stream 'accept-values-mixin))
       (let ((query (find-av-query query-identifier stream)))
         (av-change-query query new-value)))))
