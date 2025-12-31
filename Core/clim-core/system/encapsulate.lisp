@@ -443,6 +443,10 @@
                            prompt prompt-mode display-default query-identifier
                            activation-gestures additional-activation-gestures
                            delimiter-gestures additional-delimiter-gestures))
+
+(def-stream-method stream-present ((stream standard-encapsulating-stream) object type
+                           &key view modifier acceptably for-context-type single-box
+                           sensitive allow-sensitive-inferiors record-type))
 ;;; Output recording
 
 (def-stream-method output-recording-stream-p
