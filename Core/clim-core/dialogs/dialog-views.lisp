@@ -73,7 +73,7 @@
     (with-output-as-gadget (stream)
       gadget)))
 
-(defun %standard-value-changed-callback (query-identifier &optional value-transform)
+(defun %standard-value-changed-callback (query &optional value-transform)
   ;; Return a function to be used as value-changed-callback of a
   ;; gadget.  The returned function changes the value of the query
   ;; associated with the gadget inside a dialog. The query is
@@ -87,7 +87,7 @@
     (let ((new-value (if value-transform
                          (funcall value-transform value)
                          value)))
-      (av-change-query query-identifier new-value))))
+      (av-change-query query new-value))))
 
 (defmethod equals ((view1 gadget-view) (view2 gadget-view))
   (and (equal (view-gadget-name view1)
@@ -110,7 +110,7 @@
        ,(when gadget-default-p
           `(unless default-supplied-p
              (setf default ,gadget-default)
-             (av-change-query (query-identifier present-p) default)))
+             (av-change-query present-p default)))
        (let* ((redisplayed-p nil)
               (record (updating-output (stream :unique-id :dialog-gadget
                                                :cache-value (list type view)
@@ -254,7 +254,7 @@
 (define-dialog-accept-methods (boolean toggle-button-view)
   (make-output-record-from-view view stream query-identifier
    :value default
-   :value-changed-callback (%standard-value-changed-callback query-identifier)))
+   :value-changed-callback (%standard-value-changed-callback present-p)))
 
 (define-dialog-accept-methods (completion radio-box-view)
   (let* ((buttons (loop for choice in sequence
@@ -267,7 +267,7 @@
      :choices buttons
      :current-selection selection
      :value-changed-callback (%standard-value-changed-callback
-                              query-identifier #'gadget-id))))
+                              present-p #'gadget-id))))
 
 (define-dialog-accept-methods (subset-completion check-box-view)
   (let* ((buttons (loop for choice in sequence
@@ -282,14 +282,14 @@
      :choices buttons
      :current-selection selection
      :value-changed-callback (%standard-value-changed-callback
-                              query-identifier (lambda (item)
-                                                 (map 'list #'gadget-id item))))))
+                              present-p (lambda (item)
+                                          (map 'list #'gadget-id item))))))
 
 (define-dialog-accept-methods (completion option-pane-view)
-  (flet ((generate-callback (query-identifier)
+  (flet ((generate-callback (query)
            (lambda (pane item)
              (declare (ignore pane))
-             (av-change-query query-identifier item))))
+             (av-change-query query item))))
     (make-output-record-from-view view stream query-identifier
      :mode :exclusive
      :test test
@@ -297,7 +297,7 @@
      :name-key name-key
      :value-key value-key
      :items sequence
-     :value-changed-callback (generate-callback query-identifier))))
+     :value-changed-callback (generate-callback present-p))))
 
 (define-dialog-accept-methods (completion list-pane-view)
   (make-output-record-from-view view stream query-identifier
@@ -307,7 +307,7 @@
    :name-key name-key
    :value-key value-key
    :items sequence
-   :value-changed-callback (%standard-value-changed-callback query-identifier)))
+   :value-changed-callback (%standard-value-changed-callback present-p)))
 
 (define-dialog-accept-methods (subset-completion list-pane-view)
   (make-output-record-from-view view stream query-identifier
@@ -317,7 +317,7 @@
    :name-key name-key
    :value-key value-key
    :items sequence
-   :value-changed-callback (%standard-value-changed-callback query-identifier)))
+   :value-changed-callback (%standard-value-changed-callback present-p)))
 
 (define-dialog-accept-methods (real slider-view :gadget-default low)
   (make-output-record-from-view view stream query-identifier
@@ -326,7 +326,7 @@
    :min-value low  ; presentation parameter
    :show-value-p t
    :orientation :horizontal
-   :value-changed-callback (%standard-value-changed-callback query-identifier)))
+   :value-changed-callback (%standard-value-changed-callback present-p)))
 
 (define-dialog-accept-methods (integer slider-view :gadget-default low)
   (make-output-record-from-view view stream query-identifier
@@ -336,11 +336,11 @@
    :show-value-p t
    :number-of-quanta (1+ (- high low))
    :orientation :horizontal
-   :value-changed-callback (%standard-value-changed-callback query-identifier #'round)))
+   :value-changed-callback (%standard-value-changed-callback present-p #'round)))
 
 (define-dialog-accept-methods (string text-field-view :gadget-default "")
   (let* ((width (or (getf (view-gadget-initargs view) :width) 200))
-         (callback (%standard-value-changed-callback query-identifier))
+         (callback (%standard-value-changed-callback present-p))
          (gadget (make-gadget-pane-from-view view stream
                   :width width
                   :value default
@@ -355,7 +355,7 @@
 
 
 (define-dialog-accept-methods (string text-editor-view :gadget-default "")
-  (let* ((callback (%standard-value-changed-callback query-identifier))
+  (let* ((callback (%standard-value-changed-callback present-p))
          (gadget (make-gadget-pane-from-view view stream
                   :value default
                   :value-changed-callback callback)))
@@ -405,4 +405,5 @@ COMPLETION presentation type as a pop-up menu."))
                    :associated-window stream)
     (declare (ignore item))
     (when event
-      (av-change-query query-identifier new-value))))
+      (let ((query (find-av-query query-identifier stream)))
+        (av-change-query query new-value)))))
