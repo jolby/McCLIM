@@ -20,6 +20,8 @@
    (continuation :accessor av-displayer :reader continuation :initarg :continuation)
    (last-results :accessor last-results :initform nil)
    (generation :accessor generation :initform 0)
+   ;; Top-level record
+   (av-record :accessor av-record :initform nil)
    ;; Moreover we need to keep track of the following options:
    (exit-boxes
     :initarg :exit-boxes
@@ -84,8 +86,9 @@
 
 (defmethod accept-values-resynchronize ((av accept-values-mixin))
   (xxx ("resynchronizing stream ~s~%" av))
-  ;; This calls the continuation to update fields. Side effects follow.
-  (redisplay-frame-pane (pane-frame av) av :force-p t))
+  ;; This calls the continuation to update fields. Side effects follow. Old
+  ;; queries and their values are reused.
+  (redisplay-output-record (av-record av) av))
 
 (defun accept-values-resynchronize-query (query)
   (xxx ("resynchronizing query ~s~%" (query-identifier query)))
@@ -93,6 +96,11 @@
     (if (resynchronize-every-pass stream)
         (accept-values-resynchronize stream)
         (redisplay-output-record (query-record query) stream))))
+
+(defun accept-values-reset-queries (av)
+  (xxx ("resetting stream ~s~%" av))
+  (clrhash (query-from-id av))
+  (setf (fill-pointer (queries av)) 0))
 
 (defun find-av-query (query-identifier stream)
   (find query-identifier (queries stream) :key #'query-identifier :test #'equal))

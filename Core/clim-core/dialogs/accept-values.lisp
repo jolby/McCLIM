@@ -99,9 +99,6 @@
     :initarg :own-window
     :reader accept-values-own-window-p
     :initform nil)
-   (av-record
-    :accessor av-record
-    :initform nil)
    (av-stream
     :accessor av-stream
     :initform nil))
@@ -137,9 +134,7 @@
          (*query-io* stream)
          (resize-frame-p (and (accept-values-own-window-p av-stream)
                               (frame-resize-frame frame)))
-         (av-record (updating-output (stream)
-                      (display-accept-values frame av-stream)
-                      (fresh-line stream))))
+         (av-record (display-accept-values frame av-stream)))
     (setf (av-record frame) av-record)
     (when-let* ((qid (initially-select-query-identifier av-stream))
                 (query (find-av-query qid av-stream)))
@@ -197,9 +192,12 @@
 (defgeneric display-accept-values (frame stream)
   (:method (frame stream)
     (let ((view (stream-default-view stream)))
-      (display-av-label frame stream view)
-      (display-av-queries frame stream view)
-      (display-exit-boxes frame stream view))))
+      (setf (av-record stream)
+            (updating-output (stream)
+              (display-av-label frame stream view)
+              (display-av-queries frame stream view)
+              (display-exit-boxes frame stream view)
+              (fresh-line stream))))))
 
 
 (defmacro accepting-values ((&optional (stream t) &rest args)

@@ -35,6 +35,11 @@
   ()
   (:default-initargs :default-view +gadget-dialog-view+))
 
+(defmethod clim:redisplay-frame-pane :before
+    (frame (av accept-values-pane) &key force-p)
+  (declare (ignore frame force-p))
+  (accept-values-reset-queries av))
+
 (defun accept-values-pane-displayer
     (frame stream &key displayer resynchronize-every-pass)
   (declare (ignore resynchronize-every-pass))
@@ -167,6 +172,9 @@
     (:refresh
      (when-let ((av (av-stream *application-frame*)))
        (accept-values-resynchronize av)))
+    (:reset
+     (when-let ((av (av-stream *application-frame*)))
+       (redisplay-frame-pane *application-frame* av :force-p t)))
     (:exit
      (when-let ((av (av-stream *application-frame*)))
        (accept-values-resynchronize av)
