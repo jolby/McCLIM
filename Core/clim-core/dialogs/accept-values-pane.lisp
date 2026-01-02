@@ -54,7 +54,7 @@
   (declare (ignore documentation resynchronize cache-value cache-test))
   (updating-output (stream :unique-id query-identifier
                            :id-test #'equal)
-    (with-output-as-presentation (stream `(com-query-button ,continuation)
+    (with-output-as-presentation (stream `(com-query-execute ,continuation)
                                          '(command :command-table accept-values-pane))
       (etypecase prompt
         (string (write-string prompt stream))
@@ -73,19 +73,13 @@
                                               (stream-default-view ,stream)
                                               ,prompt ,@args)))))
 
-(defun av-resynchronize (query)
-  (let ((av (query-stream query)))
-    (flet ((resync ()
-             (throw-object-ptype `(com-null-command)
-                                 '(command :command-table accept-values-pane))))
-      (let ((event (make-instance 'lambda-event :sheet av :thunk #'resync)))
-        (queue-event av event)))))
-
 (defun av-change-query (query new-value)
   (let ((av (query-stream query)))
     (flet ((resync ()
-             (throw-object-ptype `(com-change-query ,query ,new-value)
-                                 '(command :command-table accept-values-pane))))
+             (let ((ptype (query-ptype query)))
+               (if (presentation-typep new-value ptype)
+                   (av-update-query query new-value ptype)
+                   (av-update-query query new-value nil)))))
       (let ((event (make-instance 'lambda-event :sheet av :thunk #'resync)))
         (queue-event av event)))))
 
@@ -98,14 +92,6 @@
     (if (eql (selected-query av) object)
         (av-focus-dialog av object event)
         (execute-frame-command frame `(com-edit-query ,object :event ,event)))))
-
-(define-accept-values-command (com-change-query)
-    ((query 'accepting-values-query)
-     (new-value 't))
-  (let ((ptype (query-ptype query)))
-    (if (presentation-typep new-value ptype)
-        (av-update-query query new-value ptype)
-        (av-update-query query new-value nil))))
 
 (define-accept-values-command (com-reset-query)
     ((query 'accepting-values-query :gesture :delete))
@@ -169,7 +155,7 @@
                   (t
                    (first all-queries)))))))
 
-(define-accept-values-command (com-query-button) ((cont t))
+(define-accept-values-command (com-query-execute) ((cont t))
   (funcall cont))
 
 
@@ -210,10 +196,12 @@
   (define-accelerator (#\[ :control) (com-query-exit :exit))
   (define-accelerator (#\] :control) (com-query-exit :abort)))
 
+;;; FIXME provide a specializable function for user-specified buttons.
 (define-accept-values-command (com-query-exit) ((button t))
-  (ecase button
-    (:abort
-     (abort))
+  (case button
+    (:refresh
+     (when-let ((av (av-stream *application-frame*)))
+       (accept-values-resynchronize av)))
     (:exit
      (when-let ((av (av-stream *application-frame*)))
        (let ((all-good-p t))
@@ -223,4 +211,14 @@
                    all-good-p nil)))
          (if all-good-p
              (setf (last-results av) t)
-             (accept-values-resynchronize av)))))))
+             (accept-values-resynchronize av)))))
+    (:abort
+     (abort))
+    (:help
+     (notify-user *application-frame* "There is no helping that."))
+    (otherwise
+     (flet ((doom ()
+              (notify-user *application-frame*
+                           (format nil "Pressed ~s." button))))
+      (execute-frame-command *application-frame*
+                             `(com-query-execute ,(function  doom)))))))

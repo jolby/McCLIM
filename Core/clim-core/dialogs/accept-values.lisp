@@ -187,14 +187,12 @@
                (let ((ptype `(av-exit-button ,pdoc ,label)))
                  (present button ptype :stream stream :view view
                                        :single-box nil)))))
-      (destructuring-bind (&optional b1 b2) exits
-        (when b1
-          (fresh-line stream)
-          (draw-exit b1))
-        (when b2
-          (assert b1)
-          (format stream " ")
-          (draw-exit b2))))))
+      (fresh-line stream)
+      (loop for rest on exits
+            for exit in exits do
+        (draw-exit exit)
+        (when (cdr rest)
+          (format stream " "))))))
 
 (defgeneric display-accept-values (frame stream)
   (:method (frame stream)

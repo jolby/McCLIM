@@ -58,11 +58,6 @@
   (:default-initargs :exit-boxes '((:exit "Submit this form" :label "Done")
                                    (:abort "Abort this form" :label "Cancel"))))
 
-;;; FIXME generation is not used in updating-output cache values
-;;; FIXME should calling this function queue a command like AV-RESYNCHRONIZE?
-(defmethod accept-values-resynchronize ((av accept-values-mixin))
-  (incf (generation av)))
-
 (defclass accepting-values-query ()
   ((query-identifier :reader query-identifier :initarg :query-identifier)
    (query-ptype :accessor query-ptype :initarg :query-ptype)
@@ -86,6 +81,18 @@
    :query-default-ptype (alexandria:required-argument :query-default-ptype)
    :query-current-value (alexandria:required-argument :query-current-value)
    :query-current-ptype (alexandria:required-argument :query-current-ptype)))
+
+(defmethod accept-values-resynchronize ((av accept-values-mixin))
+  (xxx ("resynchronizing ~s~%" av))
+  ;; This calls the continuation to update fields. Side effects follow.
+  (redisplay-frame-pane (pane-frame av) av :force-p t))
+
+(defun accept-values-resynchronize-query (query)
+  (xxx ("resynchronizing ~s~%" (query-identifier query)))
+  (let ((stream (query-stream query)))
+    (if (resynchronize-every-pass stream)
+        (redisplay-frame-pane (pane-frame stream) stream :force-p t)
+        (redisplay-output-record (query-record query) stream))))
 
 (defun find-av-query (query-identifier stream)
   (find query-identifier (queries stream) :key #'query-identifier :test #'equal))
@@ -193,15 +200,13 @@
               (av-recast-query query current-value ptype)))))
     query))
 
-;;; FIXME when RESYNCHRONIZE-EVERY-PASS is true use ACCEPT-VALUES-RESYNCHRONIZE,
-;;; otherwise we should update only the query record. -- jd 2025-10-15
-
 (defun av-update-query (query value ptype)
   (setf (query-current-ptype query) ptype
         (query-current-value query) value
         (query-replace-p query) nil
         (query-invalid-p query) (null ptype)
-        (query-changed-p query) t))
+        (query-changed-p query) t)
+  (accept-values-resynchronize-query query))
 
 (defun av-recast-query (query value ptype)
   (assert (not (presentation-typep value ptype)))
@@ -266,14 +271,11 @@
               (restart-case (progn ,@body (loop-finish))
                 (refocus-stream (,nstream ,nquery ,nevent)
                   (unless (eql ,stream ,nstream)
-                    ;; FIXME we should reopen stream using initially-seleced-query.
-                    ;; FIXME resynchronizing query will escape from this context.
                     (av-apply-stream ,stream ,query)
                     (close ,stream))
                   (setf ,stream ,nstream ,query ,nquery ,event ,nevent))))
          (av-apply-stream ,stream ,query)
-         (close stream)
-         (av-resynchronize query)))))
+         (close stream)))))
 
 (defun av-focus-stream (stream query event)
   (with-av-focus-manager (stream query event)
