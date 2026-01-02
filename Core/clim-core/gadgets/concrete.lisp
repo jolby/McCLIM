@@ -1602,9 +1602,10 @@ if INVOKE-CALLBACK is given."))
   (setf (output-record-position record) (values x y)))
 
 (defmethod note-output-record-got-sheet ((record gadget-output-record) sheet)
-  (declare (ignore sheet))
-  ;; The sheet is already adopted by INVOKE-WITH-OUTPUT-AS-GADGET.
-  #+ (or) (sheet-adopt-child sheet (gadget record))
+  ;; The sheet may be already adopted by INVOKE-WITH-OUTPUT-AS-GADGET, but it
+  ;; may also be disowned during redisplay.
+  (unless (sheet-parent (gadget record))
+    (sheet-adopt-child sheet (gadget record)))
   (multiple-value-bind (x0 y0) (output-record-position record)
     (let* ((gadget (gadget record))
            (ws (rectangle-width record))
