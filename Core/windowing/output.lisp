@@ -153,7 +153,7 @@
     (engraft-medium medium port sheet)))
 
 (defmethod note-sheet-degrafted-internal :after (port (sheet permanent-medium-sheet-output-mixin))
-  (let ((medium (%sheet-medium sheet)))
+  (when-let ((medium (%sheet-medium sheet)))
     (setf (%sheet-medium sheet) nil)
     (degraft-medium medium port sheet)
     (deallocate-medium port medium)))
