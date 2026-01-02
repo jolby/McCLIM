@@ -58,14 +58,20 @@
                      :documentation nil))
 
 (defmethod print-object ((item %menu-item) stream)
-  (print-unreadable-object (item stream :identity t :type t)
-    (let ((menu-name (command-menu-item-name item))
+  (print-unreadable-object (item stream)
+    (let ((menu-type (command-menu-item-type item))
+          (menu-name (command-menu-item-name item))
+          (menu-value (command-menu-item-value item))
           (keystroke (slot-value item 'keystroke)))
-     (when menu-name
-       (format stream "~S" menu-name))
-     (when keystroke
-       (format stream "~:[~; ~]keystroke ~A"
-               menu-name keystroke)))))
+      (ecase menu-type
+        (:command (format stream "Command ~a" (command-name menu-value)))
+        (:function (format stream "Action ~a" menu-value))
+        (:menu "Sub-Table ")
+        (:divider "Divider "))
+      (when menu-name
+        (format stream " ~S" menu-name))
+      (when keystroke
+        (format stream " keystroke: ~A" keystroke)))))
 
 (defun command-menu-item-options (menu-item)
   (with-slots (documentation text-style) menu-item

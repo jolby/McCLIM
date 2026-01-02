@@ -41,8 +41,8 @@
     (error "~s is not a presentation type." to-type)))
 
 (defmethod print-object ((obj presentation-translator) stream)
-  (print-unreadable-object (obj stream :identity t)
-    (format stream "Translator ~S from ~S to ~S"
+  (print-unreadable-object (obj stream)
+    (format stream "Translator ~s from ~s to ~s"
             (name obj) (from-type obj) (to-type obj))))
 
 (defclass presentation-action (presentation-translator)
@@ -53,8 +53,10 @@
   (setf (slot-value obj 'tester-definitive) t))
 
 (defmethod print-object ((obj presentation-action) stream)
-  (print-unreadable-object (obj stream :identity t)
-    (format stream "Action from ~S to ~S" (from-type obj) (to-type obj))))
+  (print-unreadable-object (obj stream)
+    (if-let ((to-type (to-type obj)))
+      (format stream "Action ~s on ~s for ~s" (name obj) (from-type obj) to-type)
+      (format stream "Action ~s on ~s" (name obj) (from-type obj)))))
 
 ;; Wraps the tester function with a test that determines if the
 ;; command is enabled.
