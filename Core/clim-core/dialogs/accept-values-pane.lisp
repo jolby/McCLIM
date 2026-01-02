@@ -161,14 +161,54 @@
 
 (define-presentation-type av-exit-button (pointer-documentation label))
 
-(define-presentation-to-command-translator act-av-query-exit
-    (av-exit-button com-query-exit accept-values-pane
+;;; FIXME provide a specializable function for user-specified buttons.
+(defun av-execute-exit-button (button)
+  (case button
+    (:refresh
+     (when-let ((av (av-stream *application-frame*)))
+       (accept-values-resynchronize av)))
+    (:exit
+     (when-let ((av (av-stream *application-frame*)))
+       (let ((all-good-p t))
+         (domap (query (queries av))
+           (unless (av-query-ok-p query)
+             (setf (query-invalid-p query) t
+                   all-good-p nil)))
+         (if all-good-p
+             (progn
+               (setf (last-results av) t)
+               ;; Ensure progress of the command loop.
+               (execute-frame-command *application-frame* `(com-null-command)))
+             (accept-values-resynchronize av)))))
+    (:abort
+     (abort))
+    (:help
+     (notify-user *application-frame* "There is no helping that."))
+    (otherwise
+     (flet ((doom ()
+              (notify-user *application-frame*
+                           (format nil "Pressed ~s." button))))
+       (execute-frame-command *application-frame*
+                              `(com-query-execute ,(function  doom)))))))
+
+(macrolet ((define-accelerator (keystroke command)
+             `(add-keystroke-to-command-table
+               'accept-values-pane ',keystroke
+               :function (lambda (&rest args)
+                           (declare (ignore args))
+                           ,command)
+               :errorp nil)))
+  (define-accelerator (#\[ :control) (av-execute-exit-button :exit))
+  (define-accelerator (#\] :control) (av-execute-exit-button :abort)))
+
+(define-presentation-action act-av-query-exit
+    (av-exit-button nil accept-values-pane
      :pointer-documentation ((object presentation stream)
                              (with-presentation-type-parameters
                                  (av-exit-button (presentation-type presentation))
                                (write-string pointer-documentation stream))))
-    (object)
-  `(,object))
+    (button)
+  (av-execute-exit-button button))
 
 (define-presentation-method present (object
                                      (type av-exit-button)
@@ -189,36 +229,3 @@
                                           :highlight-background +light-yellow+
                                           :padding-y 1)
     (format stream "~a" label)))
-
-(macrolet ((define-accelerator (keystroke command)
-             `(add-keystroke-to-command-table
-               'accept-values-pane ',keystroke :command ',command :errorp nil)))
-  (define-accelerator (#\[ :control) (com-query-exit :exit))
-  (define-accelerator (#\] :control) (com-query-exit :abort)))
-
-;;; FIXME provide a specializable function for user-specified buttons.
-(define-accept-values-command (com-query-exit) ((button t))
-  (case button
-    (:refresh
-     (when-let ((av (av-stream *application-frame*)))
-       (accept-values-resynchronize av)))
-    (:exit
-     (when-let ((av (av-stream *application-frame*)))
-       (let ((all-good-p t))
-         (domap (query (queries av))
-           (unless (av-query-ok-p query)
-             (setf (query-invalid-p query) t
-                   all-good-p nil)))
-         (if all-good-p
-             (setf (last-results av) t)
-             (accept-values-resynchronize av)))))
-    (:abort
-     (abort))
-    (:help
-     (notify-user *application-frame* "There is no helping that."))
-    (otherwise
-     (flet ((doom ()
-              (notify-user *application-frame*
-                           (format nil "Pressed ~s." button))))
-      (execute-frame-command *application-frame*
-                             `(com-query-execute ,(function  doom)))))))

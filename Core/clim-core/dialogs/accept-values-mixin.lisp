@@ -83,15 +83,15 @@
    :query-current-ptype (alexandria:required-argument :query-current-ptype)))
 
 (defmethod accept-values-resynchronize ((av accept-values-mixin))
-  (xxx ("resynchronizing ~s~%" av))
+  (xxx ("resynchronizing stream ~s~%" av))
   ;; This calls the continuation to update fields. Side effects follow.
   (redisplay-frame-pane (pane-frame av) av :force-p t))
 
 (defun accept-values-resynchronize-query (query)
-  (xxx ("resynchronizing ~s~%" (query-identifier query)))
+  (xxx ("resynchronizing query ~s~%" (query-identifier query)))
   (let ((stream (query-stream query)))
     (if (resynchronize-every-pass stream)
-        (redisplay-frame-pane (pane-frame stream) stream :force-p t)
+        (accept-values-resynchronize stream)
         (redisplay-output-record (query-record query) stream))))
 
 (defun find-av-query (query-identifier stream)
