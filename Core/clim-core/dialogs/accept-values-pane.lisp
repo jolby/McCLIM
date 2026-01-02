@@ -169,17 +169,16 @@
        (accept-values-resynchronize av)))
     (:exit
      (when-let ((av (av-stream *application-frame*)))
+       (accept-values-resynchronize av)
        (let ((all-good-p t))
          (domap (query (queries av))
            (unless (av-query-ok-p query)
              (setf (query-invalid-p query) t
                    all-good-p nil)))
-         (if all-good-p
-             (progn
-               (setf (last-results av) t)
-               ;; Ensure progress of the command loop.
-               (execute-frame-command *application-frame* `(com-null-command)))
-             (accept-values-resynchronize av)))))
+         (when all-good-p
+           (setf (last-results av) t)
+           ;; Ensure progress of the command loop.
+           (execute-frame-command *application-frame* `(com-null-command))))))
     (:abort
      (abort))
     (:help
