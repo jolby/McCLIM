@@ -512,6 +512,9 @@ menu item to see if it is `:menu'."
                          (:function
                           (funcall (command-menu-item-value item)
                                    gesture numeric-arg))
+                         (:action
+                          (funcall (command-menu-item-value item)
+                                   gesture numeric-arg))
                          ;; XXX What about the :menu case?
                          (otherwise nil))))
     ;; Return a literal command, or create a partial command from a

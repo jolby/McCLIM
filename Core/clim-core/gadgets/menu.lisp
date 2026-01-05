@@ -239,9 +239,10 @@
   ((command-name :initform nil :initarg :command-name)))
 
 (defmethod gadget-active-p ((gadget menu-button-leaf-pane))
-  (and (command-enabled (slot-value gadget 'command-name)
-                        (pane-frame gadget))
-       (call-next-method)))
+  (if-let ((command-name (slot-value gadget 'command-name)))
+    (and (command-enabled command-name (pane-frame gadget))
+         (call-next-method))
+    (call-next-method)))
 
 (defclass menu-divider-leaf-pane (sheet-leaf-mixin basic-gadget)
   ((label :initform nil :initarg :label)))
@@ -352,6 +353,17 @@
             :disarmed-callback 'disarm-menu-button-callback
             :active (command-enabled command-name frame)
             :command-name command-name)))
+        (:action
+         (make-sub-pane
+          'menu-button-leaf-pane
+          :value-changed-callback
+          (lambda (gadget val)
+            (declare (ignore gadget val))
+            (funcall value item nil))
+          :armed-callback 'arm-menu-button-callback
+          :disarmed-callback 'disarm-menu-button-callback
+          :active t
+          :command-name nil))
         (:menu
          (let* ((sub-pane (make-sub-pane
                            'menu-button-submenu-pane

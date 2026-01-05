@@ -65,7 +65,8 @@
           (keystroke (slot-value item 'keystroke)))
       (ecase menu-type
         (:command (format stream "Command ~a" (command-name menu-value)))
-        (:function (format stream "Action ~a" menu-value))
+        (:function (format stream "Function ~a" menu-value))
+        (:action  (format stream "Action ~a" menu-value))
         (:menu "Sub-Table ")
         (:divider "Divider "))
       (when menu-name
@@ -95,7 +96,7 @@
   (ecase type
     (:command
      (check-type value command-designator))
-    (:function
+    ((:function :action)
      ;; A function of two arguments (funcalled).
      (check-type value function-designator))
     (:menu
