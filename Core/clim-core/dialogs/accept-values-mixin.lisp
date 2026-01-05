@@ -84,18 +84,28 @@
    :query-current-value (alexandria:required-argument :query-current-value)
    :query-current-ptype (alexandria:required-argument :query-current-ptype)))
 
-(defmethod accept-values-resynchronize ((av accept-values-mixin))
-  (xxx ("resynchronizing stream ~s~%" av))
+(defun accept-values-redisplay-dialog (stream)
   ;; This calls the continuation to update fields. Side effects follow. Old
   ;; queries and their values are reused.
-  (redisplay-output-record (av-record av) av))
+  (xxx ("refreshing stream ~s~%" stream))
+  (redisplay-output-record (av-record stream) stream))
+
+(defun accept-values-redisplay-queries (stream &rest queries)
+  (loop for query in queries when query do
+    (xxx ("resynchronizing query ~s~%" (query-identifier query)))
+    (redisplay-output-record (query-record query) stream)))
+
+(defmethod accept-values-resynchronize ((av accept-values-mixin))
+  (xxx ("resynchronizing stream ~s~%" av))
+  (accept-values-redisplay-dialog av)
+  ;; This call advances the command loop, effectively it may delete and recreate
+  ;; queries anew for certain display-time values.
+  (execute-frame-command *application-frame* `(com-null-command)))
 
 (defun accept-values-resynchronize-queries (stream &rest queries)
   (if (resynchronize-every-pass stream)
       (accept-values-resynchronize stream)
-      (loop for query in queries when query do
-        (xxx ("resynchronizing query ~s~%" (query-identifier query)))
-        (redisplay-output-record (query-record query) stream))))
+      (apply #'accept-values-redisplay-queries stream queries)))
 
 (defun accept-values-reset-queries (av)
   (xxx ("resetting stream ~s~%" av))
@@ -246,7 +256,7 @@
 
 (defun av-select-query (stream old new)
   (setf (selected-query stream) new)
-  (accept-values-resynchronize-queries stream old new))
+  (accept-values-redisplay-queries stream old new))
 
 (defun av-query-prompt (query)
   (when-let* ((query-record (query-record query))
