@@ -49,6 +49,9 @@
 
 (define-command-table accept-values-pane)
 
+(define-command (com-query-execute :command-table accept-values-pane) ((cont t))
+  (funcall cont))
+
 (defmethod invoke-accept-values-command-button
     ((stream accept-values-mixin) continuation view prompt
      &key documentation (query-identifier prompt) cache-value cache-test resynchronize)
@@ -99,61 +102,62 @@
 (define-presentation-action act-reset-query
     (accepting-values-query nil accept-values-pane :gesture :delete :menu nil)
     (query)
-  (av-update-query query
-                   (query-default-value query)
-                   (query-default-ptype query))
-  (setf (query-replace-p query) t)
-  (setf (query-invalid-p query) nil)
-  (when-let ((prompt (av-query-prompt query)))
-    (av-reset-stream prompt query)))
+  (av-reset-query query))
 
-;; (define-accept-values-command (com-edit-selected-query :keystroke :edit)
-;;     ()
-;;   (when-let* ((av (av-stream *application-frame*))
-;;               (query (selected-query av)))
-;;     (com-edit-query query)))
+;;; Keyboard actions rely on McCLIM extension :ACTION. --jd 2026-01-05
+(defmacro define-av-accelerator ((name &key keystroke) () &body body)
+  (declare (ignore name))
+  (let ((args (gensym)))
+    `(add-keystroke-to-command-table 'accept-values-pane ',keystroke
+                                     :action (lambda (&rest ,args)
+                                               (declare (ignore ,args))
+                                               ,@body)
+                                     :errorp nil)))
 
-;; (define-accept-values-command (com-reset-selected-query :keystroke :delete)
-;;     ()
-;;   (when-let* ((av (av-stream *application-frame*))
-;;               (query (selected-query av)))
-;;     (com-reset-query query)))
+(define-gesture-name av-next :keyboard (#\n :meta))
+(define-gesture-name av-prev :keyboard (#\p :meta))
 
-;; (define-accept-values-command (com-next-query :keystroke (#\n :meta))
-;;     ()
-;;   (when-let ((av (av-stream *application-frame*)))
-;;     (let* ((selected-query (selected-query av))
-;;            (all-queries (coerce (queries av) 'list))
-;;            (member-query (member selected-query all-queries)))
-;;       (setf (selected-query av)
-;;             (cond ((or (null selected-query)
-;;                        (null member-query))
-;;                    (first all-queries))
-;;                   ((rest member-query)
-;;                    (second member-query))
-;;                   (t
-;;                    (first all-queries)))))))
+(define-gesture-name av-exit :keyboard (#\[ :control))
+(define-gesture-name av-abort :keyboard (#\] :control))
 
-;; (define-accept-values-command (com-prev-query :keystroke (#\p :meta))
-;;     ()
-;;   (when-let ((av (av-stream *application-frame*)))
-;;     (let* ((selected-query (selected-query av))
-;;            (all-queries (reverse (coerce (queries av) 'list)))
-;;            (member-query (member selected-query all-queries)))
-;;       (setf (selected-query av)
-;;             (cond ((or (null selected-query)
-;;                        (null member-query))
-;;                    (first all-queries))
-;;                   ((rest member-query)
-;;                    (second member-query))
-;;                   (t
-;;                    (first all-queries)))))))
+(define-av-accelerator (act-edit-selected-query :keystroke :edit) ()
+  (when-let* ((stream (av-stream *application-frame*))
+              (query (selected-query stream)))
+    (av-focus-dialog stream query nil)))
 
-(define-command (com-query-execute :command-table accept-values-pane) ((cont t))
-  (funcall cont))
+(define-av-accelerator (act-reset-selected-query :keystroke :delete) ()
+  (when-let* ((av (av-stream *application-frame*))
+              (query (selected-query av)))
+    (av-reset-query query)))
 
-
-(define-presentation-type av-exit-button (pointer-documentation label))
+(define-av-accelerator (act-next-query :keystroke av-next) ()
+  (when-let ((av (av-stream *application-frame*)))
+    (let* ((all-queries (coerce (queries av) 'list))
+           (selected-query (selected-query av))
+           (member-query (member selected-query all-queries))
+           (new-query (cond ((or (null selected-query)
+                                 (null member-query))
+                             (first all-queries))
+                            ((rest member-query)
+                             (second member-query))
+                            (t
+                             (first all-queries)))))
+      (av-select-query av selected-query new-query))))
+
+(define-av-accelerator (act-prev-query :keystroke av-prev)
+    ()
+  (when-let ((av (av-stream *application-frame*)))
+    (let* ((all-queries (reverse (coerce (queries av) 'list)))
+           (selected-query (selected-query av))
+           (member-query (member selected-query all-queries))
+           (new-query (cond ((or (null selected-query)
+                                 (null member-query))
+                             (first all-queries))
+                            ((rest member-query)
+                             (second member-query))
+                            (t
+                             (first all-queries)))))
+      (av-select-query av selected-query new-query))))
 
 ;;; FIXME provide a specializable function for user-specified buttons.
 (defun av-execute-exit-button (button)
@@ -187,15 +191,13 @@
        (execute-frame-command *application-frame*
                               `(com-query-execute ,(function  doom)))))))
 
-(macrolet ((define-accelerator (keystroke command)
-             `(add-keystroke-to-command-table
-               'accept-values-pane ',keystroke
-               :function (lambda (&rest args)
-                           (declare (ignore args))
-                           ,command)
-               :errorp nil)))
-  (define-accelerator (#\[ :control) (av-execute-exit-button :exit))
-  (define-accelerator (#\] :control) (av-execute-exit-button :abort)))
+(define-av-accelerator (act-exit :keystroke av-exit) ()
+  (av-execute-exit-button :exit))
+
+(define-av-accelerator (act-abort :keystroke av-abort) ()
+  (av-execute-exit-button :abort))
+
+(define-presentation-type av-exit-button (pointer-documentation label))
 
 (define-presentation-action act-av-query-exit
     (av-exit-button nil accept-values-pane

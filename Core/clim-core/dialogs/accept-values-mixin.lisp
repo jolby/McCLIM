@@ -235,6 +235,15 @@
         (when (not (null string))
           (query-invalid-p query) t)))))
 
+(defun av-reset-query (query)
+  (av-update-query query
+                   (query-default-value query)
+                   (query-default-ptype query))
+  (setf (query-replace-p query) t)
+  (setf (query-invalid-p query) nil)
+  (when-let ((prompt (av-query-prompt query)))
+    (av-reset-stream prompt query)))
+
 (defun av-select-query (stream old new)
   (setf (selected-query stream) new)
   (accept-values-resynchronize-queries stream old new))
