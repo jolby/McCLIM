@@ -191,13 +191,14 @@
 
 (defgeneric display-accept-values (frame stream)
   (:method (frame stream)
-    (let ((view (stream-default-view stream)))
+    (let ((view (stream-default-view stream))
+          (av-stream stream))
       (setf (av-record stream)
             (updating-output (stream)
-              (display-av-label frame stream view)
-              (display-av-queries frame stream view)
-              (display-exit-boxes frame stream view)
-              (fresh-line stream))))))
+              (display-av-label frame av-stream view)
+              (display-av-queries frame av-stream view)
+              (display-exit-boxes frame av-stream view)
+              (fresh-line av-stream))))))
 
 
 (defmacro accepting-values ((&optional (stream t) &rest args)
