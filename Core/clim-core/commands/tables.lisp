@@ -408,7 +408,7 @@ menu item to see if it is `:menu'."
              (command-table-designator-as-name command-table)))
     (when old-item-1
       (remove-menu-item-from-command-table command-table string))
-    (when old-item-2
+    (when (and old-item-2 (not (eql old-item-1 old-item-2)))
       (remove-keystroke-from-command-table command-table keystroke))
     (let ((item (apply #'make-menu-item string type value args)))
       (%add-menu-item command-table item after))))
