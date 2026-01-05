@@ -48,10 +48,6 @@
   (display-accept-values frame stream))
 
 (define-command-table accept-values-pane)
-(defmacro define-accept-values-command (name-and-options args &body body)
-  `(define-command (,@name-and-options :command-table accept-values-pane)
-       ,args
-     ,@body))
 
 (defmethod invoke-accept-values-command-button
     ((stream accept-values-mixin) continuation view prompt
@@ -89,17 +85,20 @@
         (queue-event av event)))))
 
 (define-presentation-action act-focus-query
-    (accepting-values-query nil accept-values-pane
-     :gesture :select
-     :menu nil)
-    (object event frame)
-  (let ((av (query-stream object)))
-    (if (eql (selected-query av) object)
-        (av-focus-dialog av object event)
-        (execute-frame-command frame `(com-edit-query ,object :event ,event)))))
+    (accepting-values-query nil accept-values-pane :gesture :select :menu nil)
+    (object)
+  (let ((stream (query-stream object)))
+    (av-select-query stream (selected-query stream) object)))
 
-(define-accept-values-command (com-reset-query)
-    ((query 'accepting-values-query :gesture :delete))
+(define-presentation-action act-edit-query
+    (accepting-values-query nil accept-values-pane :gesture :edit :menu nil)
+    (object event)
+  (let ((stream (query-stream object)))
+    (av-focus-dialog stream object event)))
+
+(define-presentation-action act-reset-query
+    (accepting-values-query nil accept-values-pane :gesture :delete :menu nil)
+    (query)
   (av-update-query query
                    (query-default-value query)
                    (query-default-ptype query))
@@ -108,59 +107,49 @@
   (when-let ((prompt (av-query-prompt query)))
     (av-reset-stream prompt query)))
 
-(define-accept-values-command (com-edit-query)
-    ((query 'accepting-values-query :gesture :edit)
-     &key
-     (event '(or null event) :default nil ))
-  (let* ((av (query-stream query))
-         (thunk (lambda () (av-focus-dialog av query event)))
-         (lambda-event (make-instance 'lambda-event :sheet av :thunk thunk)))
-    (setf (selected-query av) query)
-    (queue-event av lambda-event)))
+;; (define-accept-values-command (com-edit-selected-query :keystroke :edit)
+;;     ()
+;;   (when-let* ((av (av-stream *application-frame*))
+;;               (query (selected-query av)))
+;;     (com-edit-query query)))
 
-(define-accept-values-command (com-edit-selected-query :keystroke :edit)
-    ()
-  (when-let* ((av (av-stream *application-frame*))
-              (query (selected-query av)))
-    (com-edit-query query)))
+;; (define-accept-values-command (com-reset-selected-query :keystroke :delete)
+;;     ()
+;;   (when-let* ((av (av-stream *application-frame*))
+;;               (query (selected-query av)))
+;;     (com-reset-query query)))
 
-(define-accept-values-command (com-reset-selected-query :keystroke :delete)
-    ()
-  (when-let* ((av (av-stream *application-frame*))
-              (query (selected-query av)))
-    (com-reset-query query)))
+;; (define-accept-values-command (com-next-query :keystroke (#\n :meta))
+;;     ()
+;;   (when-let ((av (av-stream *application-frame*)))
+;;     (let* ((selected-query (selected-query av))
+;;            (all-queries (coerce (queries av) 'list))
+;;            (member-query (member selected-query all-queries)))
+;;       (setf (selected-query av)
+;;             (cond ((or (null selected-query)
+;;                        (null member-query))
+;;                    (first all-queries))
+;;                   ((rest member-query)
+;;                    (second member-query))
+;;                   (t
+;;                    (first all-queries)))))))
 
-(define-accept-values-command (com-next-query :keystroke (#\n :meta))
-    ()
-  (when-let ((av (av-stream *application-frame*)))
-    (let* ((selected-query (selected-query av))
-           (all-queries (coerce (queries av) 'list))
-           (member-query (member selected-query all-queries)))
-      (setf (selected-query av)
-            (cond ((or (null selected-query)
-                       (null member-query))
-                   (first all-queries))
-                  ((rest member-query)
-                   (second member-query))
-                  (t
-                   (first all-queries)))))))
+;; (define-accept-values-command (com-prev-query :keystroke (#\p :meta))
+;;     ()
+;;   (when-let ((av (av-stream *application-frame*)))
+;;     (let* ((selected-query (selected-query av))
+;;            (all-queries (reverse (coerce (queries av) 'list)))
+;;            (member-query (member selected-query all-queries)))
+;;       (setf (selected-query av)
+;;             (cond ((or (null selected-query)
+;;                        (null member-query))
+;;                    (first all-queries))
+;;                   ((rest member-query)
+;;                    (second member-query))
+;;                   (t
+;;                    (first all-queries)))))))
 
-(define-accept-values-command (com-prev-query :keystroke (#\p :meta))
-    ()
-  (when-let ((av (av-stream *application-frame*)))
-    (let* ((selected-query (selected-query av))
-           (all-queries (reverse (coerce (queries av) 'list)))
-           (member-query (member selected-query all-queries)))
-      (setf (selected-query av)
-            (cond ((or (null selected-query)
-                       (null member-query))
-                   (first all-queries))
-                  ((rest member-query)
-                   (second member-query))
-                  (t
-                   (first all-queries)))))))
-
-(define-accept-values-command (com-query-execute) ((cont t))
+(define-command (com-query-execute :command-table accept-values-pane) ((cont t))
   (funcall cont))
 
 

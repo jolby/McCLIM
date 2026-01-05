@@ -90,11 +90,11 @@
   ;; queries and their values are reused.
   (redisplay-output-record (av-record av) av))
 
-(defun accept-values-resynchronize-query (query)
-  (xxx ("resynchronizing query ~s~%" (query-identifier query)))
-  (let ((stream (query-stream query)))
-    (if (resynchronize-every-pass stream)
-        (accept-values-resynchronize stream)
+(defun accept-values-resynchronize-queries (stream &rest queries)
+  (if (resynchronize-every-pass stream)
+      (accept-values-resynchronize stream)
+      (loop for query in queries when query do
+        (xxx ("resynchronizing query ~s~%" (query-identifier query)))
         (redisplay-output-record (query-record query) stream))))
 
 (defun accept-values-reset-queries (av)
@@ -214,7 +214,7 @@
         (query-replace-p query) nil
         (query-invalid-p query) (null ptype)
         (query-changed-p query) t)
-  (accept-values-resynchronize-query query))
+  (accept-values-resynchronize-queries (query-stream query) query))
 
 (defun av-recast-query (query value ptype)
   (assert (not (presentation-typep value ptype)))
@@ -233,6 +233,10 @@
               (query-changed-p query) t)
         (when (not (null string))
           (query-invalid-p query) t)))))
+
+(defun av-select-query (stream old new)
+  (setf (selected-query stream) new)
+  (accept-values-resynchronize-queries stream old new))
 
 (defun av-query-prompt (query)
   (when-let* ((query-record (query-record query))
