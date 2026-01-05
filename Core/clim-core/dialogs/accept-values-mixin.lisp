@@ -145,11 +145,12 @@
                                   :cache-test #'equal
                                   :parent-cache real-stream)
       (setf (query-record query) *current-updating-output*)
-      (with-output-as-presentation
-          (real-stream query 'accepting-values-query :single-box t)
-        (apply #'prompt-for-accept stream ptype (query-view query)
-               :display-default nil args)
-        (apply #'query-for-accept stream query args)))
+      (with-drawing-options (real-stream :ink (av-query-ink query))
+        (with-output-as-presentation
+            (real-stream query 'accepting-values-query :single-box t)
+          (apply #'prompt-for-accept stream ptype (query-view query)
+                 :display-default nil args)
+          (apply #'query-for-accept stream query args))))
     (let ((changed-p (query-changed-p query)))
       (setf (query-changed-p query) nil)
       (values (query-current-value query)
@@ -372,18 +373,15 @@
 ;;; Support for ALIGN-PROMPTS.
 
 (defmethod stream-accept :around ((stream accept-values-mixin) ptype &rest args)
-  (let* ((query (apply #'ensure-query stream ptype args))
-         result)
+  (apply #'ensure-query stream ptype args)
+  (let (result)
     (labels ((accept-value ()
                (setf result (multiple-value-list (call-next-method))))
-             (accept-state ()
-               (with-drawing-options (stream :ink (av-query-ink query))
-                 (accept-value)))
              (maybe-table ()
                (if (align-prompts stream)
                    (formatting-row (stream)
-                     (accept-state))
-                   (accept-state))))
+                     (accept-value))
+                   (accept-value))))
       (maybe-table)
       (apply #'values result))))
 
