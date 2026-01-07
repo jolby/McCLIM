@@ -1171,7 +1171,8 @@ if you are interested in fixing this."))
                                                             base-pathname)))))
           (:list (dolist (ent group)
                    (let ((ent (merge-pathnames ent pathname)))
-                     (pretty-pretty-pathname ent *standard-output* full-names)))))))))
+                     (pretty-pretty-pathname ent *standard-output* full-names))))))
+      (fresh-line))))
 
 (define-command (com-change-directory :name "Change Directory"
                                       :menu t
