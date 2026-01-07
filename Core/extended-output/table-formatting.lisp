@@ -249,10 +249,6 @@
 (define-formatting-macro (formatting-row standard-row-output-record)
     ()
   ((stream record)
-   #+ (or)
-   ;; FIXME cols/rows should format cells and table should format blocks.
-   (with-output-to-output-record (stream nil nil :parent record)
-     (ensure-gutter stream 0 0))
    (stream-add-output-record stream record)
    record))
 
@@ -271,10 +267,6 @@
 (define-formatting-macro (formatting-column standard-column-output-record)
     ()
   ((stream record)
-   #+ (or)
-   ;; FIXME cols/rows should format cells and table should format blocks.
-   (with-output-to-output-record (stream nil nil :parent record)
-     (ensure-gutter stream 0 0))
    (stream-add-output-record stream record)
    record))
 
@@ -341,8 +333,6 @@
                                                 x-spacing))
      (equalize-column-widths))
   ((stream record)
-   (with-output-to-output-record (stream nil nil :parent record)
-     (ensure-gutter stream 0 0))
    (format-output-record record stream)
    (format-insert-record record stream move-cursor)
    record))
@@ -423,14 +413,11 @@
      (initial-spacing)
      (row-wise :default t))
     ((stream record)
-      (with-output-to-output-record (stream nil nil :parent record)
-        (ensure-gutter stream 0 0))
-      (format-output-record record stream)
-      (format-insert-record record stream move-cursor)
-      record))
+     (format-output-record record stream)
+     (format-insert-record record stream move-cursor)
+     record))
 
 (defmethod format-output-record ((item-list standard-item-list-output-record) stream)
-  (ensure-gutter stream 0 0)
   (adjust-item-list-cells item-list stream)
   (tree-recompute-extent item-list))
 
