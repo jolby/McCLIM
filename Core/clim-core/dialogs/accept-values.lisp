@@ -90,7 +90,7 @@
 ;;; FIXME some initargs are for the frame (frame-class, command-table, ...), and
 ;;; some are for the stream (scroll-bars, width, height, ...). -- jd 2025-09-23
 (define-application-frame accept-values
-    (accept-values-mixin standard-application-frame)
+    (standard-application-frame)
   (;; Initargs :FRAME-CLASS, :COMMAND-TABLE, :X-POSITION, :LEFT, :Y-POSITION
    ;; :RIGHT, :WIDTH, :HEIGHT and :RESIZE-FRAME are STANDARD-APPLICATION-FRAME.
    ;;
@@ -101,6 +101,24 @@
     :initform nil)
    (av-stream
     :accessor av-stream
+    :initform nil)
+   (continuation
+    :accessor av-displayer
+    :reader continuation
+    :initarg :continuation)
+   (align-prompts
+    :initarg :align-prompts
+    :reader align-prompts
+    :initform nil)
+   (view
+    :initarg :default-view
+    :initform +gadget-dialog-view+
+    :accessor stream-default-view)
+   (label
+    :initarg :label
+    :initform nil)
+   (scroll-bars
+    :initarg :scroll-bars
     :initform nil))
   (:command-definer nil)
   (:command-table (accept-values :inherit-from (accept-values-pane)
@@ -135,18 +153,18 @@
          (resize-frame-p (and (accept-values-own-window-p av-stream)
                               (frame-resize-frame frame)))
          (av-record (display-accept-values frame av-stream)))
-    (setf (av-record frame) av-record)
+    (setf (av-record stream) av-record)
     (when-let* ((qid (initially-select-query-identifier av-stream))
                 (query (find-av-query qid av-stream)))
       (when (modify-initial-query av-stream)
         (setf (query-replace-p query) nil))
-      (com-edit-query query))
+      (av-focus-dialog stream query nil))
     (flet ((execute-command ()
              (when-let ((command (read-frame-command frame :stream stream)))
                (setq needs-redisplay t)
                (execute-frame-command frame command)
-               (when (resynchronize-every-pass frame)
-                 (accept-values-resynchronize frame)))))
+               (when (resynchronize-every-pass stream)
+                 (accept-values-resynchronize stream)))))
       (loop
         (when needs-redisplay
           (with-overflow-actions (stream :allow :allow)
@@ -241,7 +259,7 @@
             (setf (stream-default-view av-stream)
                   (or view (ensure-dialog-view (stream-default-view stream))))
             (unwind-protect (accept-values-top-level frame)
-              (when-let ((record (av-record frame)))
+              (when-let ((record (av-record av-stream)))
                 (multiple-value-bind (cx cy)
                     (output-record-start-cursor-position record)
                   (erase-output-record record stream nil)
