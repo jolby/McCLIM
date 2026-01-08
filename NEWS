@@ -1,4 +1,62 @@
-# * Changes in mcclim-1.0.0 relative to 0.9.9 "Ostara"
+* Changes in mcclim-1.0.0-dev "Koliada" relative to 0.9.9 "Ostara"
+
+** UPDATING-OUTPUT and REDISPLAY changes
+
+*** Pane improvements (gadgets, layouts and clim stream panes)
+
+- ensure that (SETF CLIME:LIST-PANE-ITEMS) works with all LIST-PANE -- fixed by
+  Alexander Konstantinov
+- fix various layout regressions in Clouseau introduced in the last release
+- update frame pane list when layout changes (fix #1481)
+
+**** Improve implementation of the slider gadget by Charlie McMackin
+
+Now sliders respect initargs :NUMBER-OF-TICK-MARKS, :MIN-LABEL, :MAX-LABEL and
+:RANGE-LABEL-TEXT-STYLE. See a demo "Slider Test" in CLIM-EXAMPLES.
+
+**** Page layout of the stream is a thread-local slot
+
+It is possible now to have two different page layouts (i.e margins) and write to
+them concurrently without corrupting the output record history with different
+margins, line directions etc.
+
+*** Windowing substrate changes (ports, pointers, events, repaint etc)
+
+- batch repaints, scrolling and geometry changes until FINISH-OUTPUT is called
+- when there is no keyboard focus dispatch the event to the target mirror sheet
+- McCLIM builds and works again on single-threaded implementations
+
+**** Ensure correct pointer inheritance between sheets and ports
+
+When the sheet has an associated pointer cursor, then it is displayed. Otherwise
+it looks among its ancestors for the closest pointer cursor. Finally the port
+pointer cursor is used.
+
+*** New examples and demos, fixes and improvements
+
+**** Modifier demo by Andrea De Michele
+
+A demo demonstrates the use of a modifier of a presentation.
+
+(clim-demo:demodemo) > "Modifier" button
+
+**** Slider Test by Charlie McMackin
+
+This demo shows new capabilities of slider gadgets including tick marks and
+label styles.
+
+(clim-demo:demodemo) > "Slider Test" button
+
+- fix radar-gadget rendering by Charlie McMackin
+
+*** Redisplay and UPDATING-OUTPUT changes
+- retain updating output records until they need to be removed
+- ensure cache consistency when both parent and child are redisplayed
+
+*** Internal input editor changes
+- allow for non-character elements in the buffer
+- don't bypass sheet trampolines in gadgets to include all drawing options
+
 * Changes in mcclim-0.9.9 "Ostara" relative to 0.9.8 "Yule":
 
 ** [2025-03-05 Thu] Geometry substrate fixes for ellipses
