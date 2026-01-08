@@ -1,61 +1,183 @@
 * Changes in mcclim-1.0.0-dev "Koliada" relative to 0.9.9 "Ostara"
 
-** UPDATING-OUTPUT and REDISPLAY changes
+** Manual additions
 
-*** Pane improvements (gadgets, layouts and clim stream panes)
+- rewrite the introductory section with the first program
+- add documentation for using COMPLETE-INPUT
+- add documentation for using WITH-INPUT-EDITING
+- add documentation for using ACCEPTING-VALUES
+
+** COMPLETE-INPUT changes
+
+- rewrite COMPLETE-INPUT from scratch
+- implement fuzzy and apropos completers
+- allow users to configure completion mode
+- better interagtion with input editing facilities
+- COMPLETE-FROM-SUGGESTIONS's SUGGEST is compatible with old CLIMs
+- write documentation in McCLIM Manual for complete input
+
+** ACCEPTING-VALUES changes
+
+- rewrite ACCEPTING-VALUES from scratch
+- include keyword arguments in a dialog for accepting commands
+- implement a new pane type :ACCEPT-VALUES (ACCEPT-VALUES-PANE)
+- improve dialog views and embedding gadgets
+- slider dialog default orientation is horizontal
+- recast queries when the presentation type changes between passes
+- reuse existing gadgets when possible, otherwise redisplay them
+- remove slots from POP-UP-MENU-VIEW (views are only for specialization)
+- ACCEPTING-VALUES defaults OWN-WINDOW view to GADGET-DIALOG-VIEW
+- it is possible to call ACCEPT from non-clim stream to pop a dialog window
+- TEXTUAL-VIEW for ACCEPT calls in AV doesn't use gadget-like decorations
+- try to automatically find the best matching gadget for GADGET-DIALOG-VIEW
+- write documentation in McCLIM Manual for dialogs
+
+** WITH-INPUT-EDITING changes
+
+- rewrite input editing from scratch
+- implement WITH-INPUT-EDITOR-TYPEOUT
+- make input editing streams be displayed directly on a sheet
+- remove a dependency on the old editing substrate Drei
+- allow multiple input editing contexts to run at the same time
+- improved support for noise strings and accept results
+- store the original accepted string in the presentation history
+- WITH-INPUT-EDITING and WITH-INPUT-EDITOR-TYPEOUT default to *STANDARD-INPUT*
+- Even on complete input do not return before the stream is activated
+- The text in the input editor is wrapped according to the stream flags
+- Allow re-opening input editing streams (useful i.e for spreadsheets)
+- Input editing strams handle pointer gestures (selection, dragging etc)
+- write documentation in McCLIM Manual for input editing
+
+** ACCEPT changes
+
+- rewrite ACCEPT and ACCEPT-1 for better integration with input editing
+- rewrite ACCEPT-FROM-STRING to be more similar to ACCEPT (behavior-wise)
+- seamless ACCEPT-RESULT unparsing when types do not match
+- PRESENTATION-REPLACE-INPUT retains sub-results (i.e other ACCEPT-RESULTs) so
+  when the result is unparsed we can reuse already parsed components
+- ACCEPT-FROM-READ correctly signals end of file
+- Allow merging subsequent characters to ACCEPT-RESULT before the pointer
+- Show parsing errors in the typeout area when using INPUT-EDITING-STREAM
+
+** Command Processing
+- adopt gradual lexical scope for parsing command argument presentation types
+- command translators with :echo nil do not print spurious newlines
+- partial command expanders respects :DEFAULT value for required arguments
+
+  That means that activating the command is possible without supplying arguments
+  with default values. For example:
+
+  #+begin_src lisp
+    (define-command (com-ls :name t :command-table foo)
+        ((arg 'string :default "~/"))
+      (list-directory arg))
+    ;; In the interactor:
+    ;; Command: ls<ret>
+  #+end_src
+
+** Pane improvements (gadgets, layouts and clim stream panes)
 
 - ensure that (SETF CLIME:LIST-PANE-ITEMS) works with all LIST-PANE -- fixed by
   Alexander Konstantinov
 - fix various layout regressions in Clouseau introduced in the last release
 - update frame pane list when layout changes (fix #1481)
 
-**** Improve implementation of the slider gadget by Charlie McMackin
+*** Improve implementation of the slider gadget by Charlie McMackin
 
 Now sliders respect initargs :NUMBER-OF-TICK-MARKS, :MIN-LABEL, :MAX-LABEL and
 :RANGE-LABEL-TEXT-STYLE. See a demo "Slider Test" in CLIM-EXAMPLES.
 
-**** Page layout of the stream is a thread-local slot
+*** Page layout of the stream is a thread-local slot
 
 It is possible now to have two different page layouts (i.e margins) and write to
 them concurrently without corrupting the output record history with different
 margins, line directions etc.
 
-*** Windowing substrate changes (ports, pointers, events, repaint etc)
+
+** Windowing substrate changes (ports, pointers, events, repaint etc)
 
 - batch repaints, scrolling and geometry changes until FINISH-OUTPUT is called
 - when there is no keyboard focus dispatch the event to the target mirror sheet
 - McCLIM builds and works again on single-threaded implementations
 
-**** Ensure correct pointer inheritance between sheets and ports
+*** Ensure correct pointer inheritance between sheets and ports
 
 When the sheet has an associated pointer cursor, then it is displayed. Otherwise
 it looks among its ancestors for the closest pointer cursor. Finally the port
 pointer cursor is used.
 
-*** New examples and demos, fixes and improvements
+** Various Fixes
 
-**** Modifier demo by Andrea De Michele
+- fix radar-gadget rendering by Charlie McMackin
+- rewrite accepting-values demo
+- remove invalid DYNAMIC-EXTENT declarations
+- don't reload swank when its is already loaded (to avoid swank malfunction)
+- don't show ie-context-menu when we use streams (to enable contextual menus)
+- WITH-INPUT-CONTEXT unwinds the stack before handling pointer cases
+- preven't infinite recursion when we update pdoc after EOF
+- do not try to redefine READ and READ-PRESERVING-WHITESPACE
+- always warap PRESENT-ed continuation in a new record (for consistency) 
+- STREAM-READ-CHAR correctly propagates :EOF from STREAM-READ-GESTURE
+- PRESENT applies keyword arguments to STREAM-PRESENT instead of funcalling it
+- PRESENTATION-SUBTYPEP does not treat specially completions
+- don't try to remove the same item twice on redefinition from the menu
+- refactor "tables with borders" demo
+
+** Various changes
+
+- WITH-ROOM-FOR-GRAPHICS always places the record on a text line
+- implement text selection with Control+LeftPointerButtonDrag
+- implement area selection with Control+RightPointerButtonDrag
+- add adjustment knobs for text and area selection to use afterwards
+- dnd translator: add args destination-event, destination-x and destination-y
+- improve drawing ovals and rounded rectangles (fix off-by-one errors)
+- improve implementation of borders (padding, outlines, highlight)
+- implement MAKE-DESIGN-FROM-OUTPUT-RECORD (missing operator)
+- dnd translator uses double buffering to avoid unnecessary flicker
+- highlight obeys now the recording and drawing flags on the stream
+- encapsulating streams have more trampoline methods for various operators
+- FIND-CHILD-OUTPUT-RECORD respects the record type
+- issue child-changed notification when records are redisplayed
+- change default end of line action to :WRAP in the interactor
+
+- LISTENER-VIEW inherits from GADGET-VIEW (instead of TEXTUAL-VIEW)
+- add an experimental menu item type :ACTION that allows creating callbacks
+
+** New examples and demos
+
+*** Modifier demo by Andrea De Michele
 
 A demo demonstrates the use of a modifier of a presentation.
 
 (clim-demo:demodemo) > "Modifier" button
 
-**** Slider Test by Charlie McMackin
+*** Slider Test by Charlie McMackin
 
 This demo shows new capabilities of slider gadgets including tick marks and
 label styles.
 
 (clim-demo:demodemo) > "Slider Test" button
 
-- fix radar-gadget rendering by Charlie McMackin
+*** Borders and Outlines
 
-*** Redisplay and UPDATING-OUTPUT changes
+This demo allows interactively experimenting with various border
+options. Moreover it shows a difference between "normal" borders and outlines.
+
+(clim-demo:demodemo) > "Borders and Outlines" button
+
+** Redisplay and UPDATING-OUTPUT changes
 - retain updating output records until they need to be removed
 - ensure cache consistency when both parent and child are redisplayed
+- handle correctly old and new record sets in recursive redisplay
+- rewrite COMPUTE-DIFFERENCE-SET protocol for correctness
+- allow nesting REDISPLAY-OUTPUT-RECORD calls
+- allow mapping over new records during redisplay
 
-*** Internal input editor changes
+** Internal input editor changes
 - allow for non-character elements in the buffer
 - don't bypass sheet trampolines in gadgets to include all drawing options
+- use cluffer update protocol to minimize work when editing input
+- allow shift-modifier for erase/delete/space actions
 
 * Changes in mcclim-0.9.9 "Ostara" relative to 0.9.8 "Yule":
 
