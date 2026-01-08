@@ -940,7 +940,7 @@
         do (handler-case
                (return (accept-from-string or-type string :view view))
              (parse-error ()))
-        finally (simple-parse-error "Input type is not one of ~S" types)))
+        finally (simple-parse-error "Can't parse ~S as one of ~S" string types)))
 
 ;;; Standard presentation type `and'
 ;;;
