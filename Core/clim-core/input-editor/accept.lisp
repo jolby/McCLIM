@@ -266,7 +266,7 @@
     (if defaultp
         (return-from accept-from-string
           (values default default-type 0))
-        (simple-parse-error "Empty string.")))
+        (empty-input-for-type type)))
   (let ((stream (make-instance 'string-input-stream
                                :string string :start start :end end)))
     (multiple-value-bind (val ptype)

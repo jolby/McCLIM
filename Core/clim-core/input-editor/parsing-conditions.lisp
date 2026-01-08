@@ -58,6 +58,12 @@ parsed object or an unparsed token (a string). `Type' is a
 presentation type specifier. Does not return."
   (error 'input-not-of-required-type :string object :type type))
 
+(define-condition empty-input-for-type (input-not-of-required-type)
+  ())
+
+(defun empty-input-for-type (type)
+  (error 'empty-input-for-type :string "" :type type))
+
 (define-condition simple-completion-error (simple-parse-error)
   ((input-so-far :reader completion-error-input-so-far
                  :initarg :input-so-far))
