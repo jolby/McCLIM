@@ -342,7 +342,7 @@
                   (arc-height (if backp
                                   (* 2/10 (- x2 x1))
                                   0))
-                  (design     (mcclim-bezier:make-bezier-curve*
+                  (design     (clime:make-polybezier*
                                (list x1              y1
                                      (lerp .3 x1 x2) (+ (lerp .3 y1 y2) arc-height)
                                      (lerp .7 x1 x2) (+ (lerp .7 y1 y2) arc-height)

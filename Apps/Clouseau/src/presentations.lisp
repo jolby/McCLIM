@@ -126,7 +126,7 @@
          (draw-arc-arrow (stream from to ink)
            (multiple-value-bind (x1 y1) (bounding-rectangle-position from)
              (multiple-value-bind (x2 y2) (bounding-rectangle-position to)
-               (let ((design (mcclim-bezier:make-bezier-curve*
+               (let ((design (clime:make-polybezier*
                               (list x1              y1
                                     (lerp .3 x1 x2) y1
                                     x2              (lerp .7 y1 y2)
