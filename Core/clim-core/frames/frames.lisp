@@ -500,14 +500,67 @@
 
 (defparameter +default-prompt-style+ (make-text-style nil :bold nil))
 
+(defgeneric default-frame-top-level/process-command (frame stream &key prompt)
+  (:method :around ((frame application-frame) stream  &key prompt)
+    (declare (ignore prompt))
+    (restart-case (call-next-method)
+      (abort ()
+        :report "Return to application command loop."
+        ;; FRAME-QUERY-IO could have changed while executing the command.
+        (let ((stream (frame-query-io frame)))
+          (if (typep stream 'interactor-pane)
+              (format stream "~&Command aborted.~&")
+              (beep stream)))
+        nil)))
+  (:method ((frame application-frame) stream &key prompt)
+    (declare (ignore prompt))
+    (when-let ((command (read-frame-command frame :stream stream)))
+      (execute-frame-command frame command)
+      t))
+  (:method ((frame application-frame) (stream interactor-pane) &key prompt)
+    (let ((cursor (stream-text-cursor stream)))
+      (flet ((update-prompt-p ()
+               (if-let ((record (interactor-last-prompt-record stream)))
+                 (multiple-value-bind (x y)
+                     (output-record-end-cursor-position record)
+                   (multiple-value-bind (cx cy)
+                       (cursor-position cursor)
+                     (not (and (= x cx) (= y cy)))))
+                 t))
+             (prompt-for-command ()
+               (with-text-style (stream +default-prompt-style+)
+                 (if (stringp prompt)
+                     (write-string prompt stream)
+                     (funcall prompt stream frame)))
+               (finish-output stream)))
+        (when (and prompt (update-prompt-p))
+          (fresh-line stream)
+          (setf (interactor-last-prompt-record stream)
+                (updating-output (stream)
+                  (prompt-for-command))))
+        ;; These cursor sheningans are to ensure that the cursor position does
+        ;; not change when command is not printed (:echo nil) and when the
+        ;; command does not output to the stream itself. The cursor position
+        ;; is later checked by update-prompt-p to decide whether we need to
+        ;; print a new line and the prompt again or not. -- jd 2026-01-19
+        (when-let ((command (read-frame-command frame :stream stream)))
+          (multiple-value-bind (prev-cx prev-cy) (cursor-position cursor)
+            (fresh-line stream)
+            (multiple-value-bind (next-cx next-cy) (cursor-position cursor)
+              (execute-frame-command frame command)
+              (fresh-line stream)
+              (finish-output stream)
+              (multiple-value-bind (last-cx last-cy) (cursor-position cursor)
+                (when (and (= next-cx last-cx) (= next-cy last-cy))
+                  (setf (cursor-position cursor) (values prev-cx prev-cy))))))
+          t)))))
+
 (defmethod default-frame-top-level
     ((frame application-frame)
      &key command-parser command-unparser partial-command-parser
           (prompt "Command: "))
   ;; Give each pane a fresh start first time through.
-  (let ((needs-redisplay t)
-        (last-cursor-x nil)
-        (last-cursor-y nil))
+  (let ((needs-redisplay t))
     (loop
       ;; The variables are rebound each time through the loop because the
       ;; values of frame-standard-input et al. might be changed by a command.
@@ -537,48 +590,11 @@
                    (if interactorp
                        #'command-line-read-remaining-arguments-for-partial-command
                        #'menu-read-remaining-arguments-for-partial-command))))
-        (restart-case
-            (flet ((prompt-for-command ()
-                     (when interactorp
-                       (let ((cursor (stream-text-cursor frame-query-io)))
-                         (setf (cursor-visibility cursor) nil)
-                         ;; When the cursor didn't move, we don't need to print
-                         ;; the cursor again. This is to account for clicked
-                         ;; commands when the option :ECHO NIL is specified.
-                         ;; -- jd 2025-11-12
-                         (multiple-value-bind (cx cy) (cursor-position cursor)
-                           (when (and (eql cx last-cursor-x)
-                                      (eql cy last-cursor-y))
-                             (return-from prompt-for-command)))
-                         (fresh-line frame-query-io)
-                         (when prompt
-                           (with-text-style (frame-query-io +default-prompt-style+)
-                             (if (stringp prompt)
-                                 (write-string prompt frame-query-io)
-                                 (funcall prompt frame-query-io frame))
-                             (force-output frame-query-io)))
-                         (multiple-value-setq (last-cursor-x last-cursor-y)
-                           (cursor-position cursor)))))
-                   (execute-command ()
-                     (when-let ((command (read-frame-command frame :stream frame-query-io)))
-                       (setq needs-redisplay t)
-                       (execute-frame-command frame command))))
-              (when needs-redisplay
-                (redisplay-frame-panes frame)
-                (setq needs-redisplay nil))
-              (prompt-for-command)
-              (unwind-protect (execute-command)
-                ;; The command may have set the frame's query I/O, in which case
-                ;; the values of FRAME-QUERY-IO and INTERACTORP would be
-                ;; outdated; the other stream variables could be outdated as
-                ;; well, but they are not used after executing the command.
-                (setf frame-query-io (frame-query-io frame)
-                      interactorp (typep frame-query-io 'interactor-pane))))
-          (abort ()
-            :report "Return to application command loop."
-            (if interactorp
-                (format frame-query-io "~&Command aborted.~&")
-                (beep))))))))
+        (when needs-redisplay
+          (redisplay-frame-panes frame))
+        (setq needs-redisplay
+              (default-frame-top-level/process-command
+               frame frame-query-io :prompt prompt))))))
 
 (defmethod read-frame-command :around
     ((frame application-frame) &key (stream *standard-input*))

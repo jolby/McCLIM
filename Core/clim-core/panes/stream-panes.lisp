@@ -189,7 +189,7 @@
 ;;; INTERACTOR PANES
 
 (defclass interactor-pane (clim-stream-pane)
-  ()
+  ((last-prompt :initform nil :accessor interactor-last-prompt-record))
   (:default-initargs :end-of-line-action :wrap
                      :incremental-redisplay t))
 
