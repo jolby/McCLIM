@@ -141,12 +141,21 @@
 
 ;;; Redisplays all queries incrementally (keeping current values).
 (defun accept-values-redisplay-dialog (stream)
-  (redisplay-output-record (av-record stream) stream))
+  (let* ((av-record (av-record stream))
+         (av-old-br (copy-bounding-rectangle av-record)))
+    (redisplay-output-record (av-record stream) stream)
+    (dispatch-repaint (encapsulating-stream-stream* stream)
+                      (region-union av-old-br av-record))))
 
 ;;; Redisplays requested queries incrementally.
 (defun accept-values-redisplay-queries (stream &rest queries)
-  (loop for query in queries when query do
-    (redisplay-output-record (query-record query) stream)))
+  (let* ((av-record (av-record stream))
+         (av-old-br (copy-bounding-rectangle av-record)))
+    (dolist (query queries)
+      (when query
+        (redisplay-output-record (query-record query) stream)))
+    (dispatch-repaint (encapsulating-stream-stream* stream)
+                      (region-union av-old-br av-record))))
 
 ;;; Redisplays all queries from scratch and then updates the frame. Depending on
 ;;; values of :DISPLAY-TIME it may redisplay this and other streams.
