@@ -778,10 +778,8 @@
 
 
 ;;; Frames
-;;; FIXME some initargs are for the frame (frame-class, command-table, ...), and
-;;; some are for the stream (scroll-bars, width, height, ...). -- jd 2025-09-23
-(define-application-frame accept-values
-    (standard-application-frame)
+
+(define-application-frame accept-values ()
   (;; Initargs :FRAME-CLASS, :COMMAND-TABLE, :X-POSITION, :LEFT, :Y-POSITION
    ;; :RIGHT, :WIDTH, :HEIGHT and :RESIZE-FRAME are STANDARD-APPLICATION-FRAME.
    ;;
@@ -817,22 +815,29 @@
   (:menu-bar nil)
   (:panes (av (with-application-frame (frame)
                 (with-slots (scroll-bars label view continuation align-prompts) frame
-                  (make-clim-stream-pane :type 'accept-values-pane
-                                         :continuation continuation
-                                         :align-prompts align-prompts
-                                         :scroll-bars scroll-bars
-                                         :label label
-                                         :default-view view
-                                         :width 480 :height 360))))))
+                  (make-clim-stream-pane
+                   :type 'accept-values-pane
+                   :continuation continuation
+                   :align-prompts align-prompts
+                   :scroll-bars scroll-bars
+                   :label label
+                   :default-view view
+                   :width 480 :height 360
+                   :display-function `(accept-values-pane-displayer
+                                       :displayer ,continuation)))))))
+
+(defmethod frame-standard-output ((frame accept-values))
+  (find-pane-of-type (frame-panes frame) 'accept-values-pane))
+
+(defmethod frame-standard-input ((frame accept-values))
+  (find-pane-of-type (frame-panes frame) 'accept-values-pane))
 
 (defmethod note-frame-enabled :after (fm (frame accept-values))
   (setf (av-stream frame)
         (get-frame-pane frame 'av)))
 
-(defmethod run-frame-top-level ((frame accept-values) &key &allow-other-keys)
-  (accept-values-top-level frame))
-
-(defun accept-values-top-level (frame)
+(defmethod default-frame-top-level ((frame accept-values) &rest args)
+  (declare (ignore args))
   (let* ((*command-parser* #'menu-command-parser)
          (*partial-command-parser* #'menu-read-remaining-arguments-for-partial-command)
          (stream (av-stream frame))
@@ -864,7 +869,7 @@
             (layout-frame frame))
           (setq needs-redisplay nil))
         (when-let ((results (last-results av-stream)))
-          (return-from accept-values-top-level
+          (return-from default-frame-top-level
             (apply #'values (last-results av-stream))))
         (execute-command)))))
 
@@ -913,7 +918,7 @@
                   (if view
                       (ensure-dialog-view view)
                       (ensure-dialog-view (stream-default-view stream))))
-            (unwind-protect (accept-values-top-level frame)
+            (unwind-protect (default-frame-top-level frame)
               (when-let ((record (av-record av-stream)))
                 (multiple-value-bind (cx cy)
                     (output-record-start-cursor-position record)
