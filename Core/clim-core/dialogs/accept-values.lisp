@@ -103,7 +103,7 @@
     :initform nil)
    ;; Stream options (applicable only when OWN-WINDOW is true).
    (view
-    :initarg :default-view
+    :initarg :default-view :initarg :view
     :initform +gadget-dialog-view+
     :accessor stream-default-view)
    (label
@@ -901,7 +901,9 @@
           (letf (((frame-command-table pane-frame) (frame-command-table frame))
                  ((frame-pretty-name pane-frame) new-pretty))
             (setf (stream-default-view av-stream)
-                  (or view (ensure-dialog-view (stream-default-view stream))))
+                  (if view
+                      (ensure-dialog-view view)
+                      (ensure-dialog-view (stream-default-view stream))))
             (unwind-protect (accept-values-top-level frame)
               (when-let ((record (av-record av-stream)))
                 (multiple-value-bind (cx cy)
