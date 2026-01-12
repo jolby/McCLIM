@@ -84,19 +84,18 @@
    :query-current-value (alexandria:required-argument :query-current-value)
    :query-current-ptype (alexandria:required-argument :query-current-ptype)))
 
+;;; Redisplays all queries incrementally (keeping current values).
 (defun accept-values-redisplay-dialog (stream)
-  ;; This calls the continuation to update fields. Side effects follow. Old
-  ;; queries and their values are reused.
-  (xxx ("refreshing stream ~s~%" stream))
   (redisplay-output-record (av-record stream) stream))
 
+;;; Redisplays requested queries incrementally.
 (defun accept-values-redisplay-queries (stream &rest queries)
   (loop for query in queries when query do
-    (xxx ("resynchronizing query ~s~%" (query-identifier query)))
     (redisplay-output-record (query-record query) stream)))
 
+;;; Redisplays all queries from scratch and then updates the frame. Depending on
+;;; values of :DISPLAY-TIME it may redisplay this and other streams.
 (defmethod accept-values-resynchronize ((av accept-values-mixin))
-  (xxx ("resynchronizing stream ~s~%" av))
   (accept-values-redisplay-dialog av)
   ;; This call advances the command loop, effectively it may delete and recreate
   ;; queries anew for certain display-time values.
@@ -108,7 +107,6 @@
       (apply #'accept-values-redisplay-queries stream queries)))
 
 (defun accept-values-reset-queries (av)
-  (xxx ("resetting stream ~s~%" av))
   (clrhash (query-from-id av))
   (setf (fill-pointer (queries av)) 0))
 

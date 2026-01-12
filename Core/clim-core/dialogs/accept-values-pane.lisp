@@ -170,7 +170,7 @@
        (redisplay-frame-pane *application-frame* av :force-p t)))
     (:exit
      (when-let ((av (av-stream *application-frame*)))
-       (accept-values-resynchronize av)
+       (accept-values-redisplay-dialog av)
        (let ((all-good-p t))
          (domap (query (queries av))
            (unless (av-query-ok-p query)
