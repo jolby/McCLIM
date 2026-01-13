@@ -1106,7 +1106,7 @@ if you are interested in fixing this."))
 				    :command-table filesystem-commands
                                     :menu t
 				    :provide-output-destination-keyword t)
-    ((pathname 'pathname :prompt "pathname")
+    ((pathname 'pathname :prompt "pathname" :default *default-pathname-defaults*)
      &key
      (sort-by '(member name size modify none) :default 'name)
      (show-hidden  'boolean :default nil :prompt "show hidden")
