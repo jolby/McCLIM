@@ -200,14 +200,22 @@
     (funcall (the-parser parser) arg-parser del-parser stream)
     (error 'type-error :expected-type 'command-name :datum command-name)))
 
-(defun partial-command-from-name (command-name)
-  (if-let ((parsers (gethash command-name *command-parser-table*)))
-    (cons command-name
-          (mapcar #'(lambda (foo)
-                      (declare (ignore foo))
-                      *unsupplied-argument-marker*)
-                  (required-args parsers)))
-    (error 'type-error :expected-type 'command-name :datum command-name)))
+(defun expand-partial-command (command)
+  (destructuring-bind (command-name . command-args) (ensure-list command)
+    (let ((parsers (gethash command-name *command-parser-table*)))
+      (unless parsers
+        (error 'type-error :expected-type 'command-name :datum command-name))
+      (flet ((arg-value (req-arg)
+               (destructuring-bind (req-name ptype . args) req-arg
+                 (declare (ignore req-name ptype))
+                 (if command-args
+                     (pop command-args)
+                     (eval (getf args :default '*unsupplied-argument-marker*))))))
+        (list* command-name
+               ;; When the command has more arguments then they are keyword args
+               ;; and must be included.
+               (append (mapcar #'arg-value (required-args parsers))
+                       command-args))))))
 
 ;;; Vanilla define-command, as defined by the standard
 (defmacro %define-command (name-and-options args &body body)

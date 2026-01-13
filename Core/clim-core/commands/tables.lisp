@@ -522,9 +522,7 @@ menu item to see if it is `:menu'."
     (when (command-enabled (command-name command) *application-frame*)
       (return-from lookup-keystroke-command-item
         (substitute-numeric-argument-marker
-         (if (symbolp command)
-             (partial-command-from-name command)
-             command)
+         (expand-partial-command command)
          numeric-arg))))
   gesture)
 

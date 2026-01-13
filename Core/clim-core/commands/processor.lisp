@@ -232,20 +232,12 @@
 (defun ensure-complete-command (command command-table stream)
   (unless command
     (return-from ensure-complete-command))
-  (unless (consp command)
-    (setf command (list command)))
-  (let ((canonical (partial-command-from-name (car command))))
-    ;; When the command has more arguments than its "canonical form", that is
-    ;; the command with all required arguments filled, that means that it has
-    ;; all required arguments *and* some optional arguments.
-    (unless (> (length command) (length canonical))
-      (map-into canonical #'identity command)
-      (setf command canonical))
-    (if (partial-command-p command)
-        (funcall *partial-command-parser*
-                 command-table stream command
-                 (position *unsupplied-argument-marker* command))
-        command)))
+  (setf command (expand-partial-command command))
+  (if (partial-command-p command)
+      (funcall *partial-command-parser*
+               command-table stream command
+               (position *unsupplied-argument-marker* command))
+      command))
 
 (defun read-command (command-table &rest args
                      &key (stream *standard-input*)
