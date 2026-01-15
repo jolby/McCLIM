@@ -498,9 +498,13 @@
           (av-stream stream))
       (setf (av-record stream)
             (updating-output (stream)
-              (display-av-label frame av-stream view)
-              (display-av-queries frame av-stream view)
-              (display-exit-boxes frame av-stream view)
+              (formatting-item-list (av-stream :n-columns 1)
+                (formatting-cell (av-stream)
+                  (display-av-label frame av-stream view))
+                (formatting-cell (av-stream)
+                  (display-av-queries frame av-stream view))
+                (formatting-cell (av-stream)
+                 (display-exit-boxes frame av-stream view)))
               (fresh-line av-stream))))))
 
 (defmethod invoke-accept-values-command-button

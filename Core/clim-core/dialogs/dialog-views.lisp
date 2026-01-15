@@ -226,7 +226,7 @@
             (and (realp low) (realp high))))
      +slider-view+)
     ((presentation-subtypep type 'string)
-     +text-editor-view+)
+     +text-field-view+)
     (t
      +textual-dialog-view+)))
 
