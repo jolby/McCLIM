@@ -187,26 +187,44 @@
    (stream-add-output-record stream record)
    record))
 
-(defmethod note-output-record-child-changed :before
-    ((record table-output-record)
-     child mode old-position old-bounding-rectangle stream
-     &key difference-set check-overlapping)
-  (declare (ignore difference-set check-overlapping))
-  (format-output-record record stream))
+(defmethod propagate-output-record-changes-p
+    ((self table-output-record) child mode old-position old-bounding-rectangle)
+  (declare (ignore self child  mode old-position old-bounding-rectangle))
+  t)
 
-(defmethod note-output-record-child-changed :before
-    ((record item-list-output-record)
-     child mode old-position old-bounding-rectangle stream
-     &key difference-set check-overlapping)
-  (declare (ignore difference-set check-overlapping))
-  (format-output-record record stream))
+(defmethod propagate-output-record-changes
+    ((record table-output-record) child mode
+     &optional old-position old-bounding-rectangle difference-set check-overlapping)
+  (declare (ignore old-position old-bounding-rectangle))
+  (when-let ((stream (find-output-record-sheet record)))
+    (format-output-record record stream))
+  (values difference-set check-overlapping))
 
-(defmethod note-output-record-child-changed :before
-    ((record text-displayed-output-record)
-     child mode old-position old-bounding-rectangle stream
-     &key difference-set check-overlapping)
-  (declare (ignore difference-set check-overlapping))
-  (rewrap-text-output-record stream record))
+(defmethod propagate-output-record-changes-p
+    ((self item-list-output-record) child mode old-position old-bounding-rectangle)
+  (declare (ignore self child  mode old-position old-bounding-rectangle))
+  t)
+
+(defmethod propagate-output-record-changes
+    ((record item-list-output-record) child mode
+     &optional old-position old-bounding-rectangle difference-set check-overlapping)
+  (declare (ignore old-position old-bounding-rectangle))
+  (when-let ((stream (find-output-record-sheet record)))
+    (format-output-record record stream))
+  (values difference-set check-overlapping))
+
+(defmethod propagate-output-record-changes-p
+    ((self text-displayed-output-record) child mode old-position old-bounding-rectangle)
+  (declare (ignore self child  mode old-position old-bounding-rectangle))
+  t)
+
+(defmethod propagate-output-record-changes
+    ((record text-displayed-output-record) child mode
+     &optional old-position old-bounding-rectangle difference-set check-overlapping)
+  (declare (ignore old-position old-bounding-rectangle))
+  (when-let ((stream (find-output-record-sheet record)))
+    (rewrap-text-output-record stream record))
+  (values difference-set check-overlapping))
 
 
 ;;; Generic block formatting

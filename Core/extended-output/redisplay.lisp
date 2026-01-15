@@ -530,6 +530,7 @@
        (or (null old-bounding-rectangle)
            (not (region-equal child old-bounding-rectangle)))))
 
+;;; FIXME DIFFERENCE-SET may change depending on the method.
 (defmethod propagate-output-record-changes
     (record child mode &optional old-position old-bounding-rectangle
                                  difference-set check-overlapping)
