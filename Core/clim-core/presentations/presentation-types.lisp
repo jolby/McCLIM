@@ -591,6 +591,9 @@ supertypes of TYPE that are presentation types"))
     (presentation-ptype-supers ptype)
     nil))
 
+(defmethod presentation-ptype-supers ((type presentation-type-info))
+  nil)
+
 (defmethod presentation-ptype-supers ((type presentation-type-class))
   (mapcan #'(lambda (class)
               (typecase class
