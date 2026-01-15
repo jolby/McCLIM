@@ -1433,6 +1433,21 @@ if you are interested in fixing this."))
             (format t "Image format ~A not recognized" type))))
       (format t "No such file: ~A" image-pathname)))
 
+(define-presentation-to-command-translator display-image
+    (pathname com-display-image filesystem-commands
+     :gesture :select
+     :pointer-documentation ((object stream)
+                             (format stream "Display Image ~A" object))
+     :documentation ((object stream)
+                     (declare (ignore object))
+                     (format stream "Display Image"))
+     :tester ((object)
+              (let* ((type (string-upcase (pathname-type object)))
+                     (format (find-symbol type :keyword)))
+                (climi::bitmap-format-supported-p format))))
+    (object)
+  (list object))
+
 (define-command (com-edit-definition :name "Edit Definition"
 				     :command-table lisp-commands
                                      :menu t
