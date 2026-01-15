@@ -126,11 +126,7 @@
              (frame-top-level-sheet frame)
            (changing-space-requirements ()
              (with-look-and-feel-realization (fm frame)
-               (disown-frame-panes fm frame)
-               (generate-panes fm frame)
-               (adopt-frame-panes fm frame (frame-current-layout frame))
-               ;; Update frame-current-panes and the special pane slots.
-               (update-frame-pane-lists frame))
+               (generate-panes fm frame))
              (layout-frame frame width height)))
          ;; This is to ensure that we start a new iteration of the top-level
          ;; loop with new bindings etc.
